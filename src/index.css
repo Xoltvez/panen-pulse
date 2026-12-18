@@ -6,8 +6,8 @@
 
   /* Brand & Primary */
   --color-forest: #174C38;
-  --color-forest-deep: #103B2D;
-  --color-fresh-green: #269B68;
+  --color-forest-deep: #174C38;
+  --color-fresh-green: #1D9A5C;
   --color-lime-accent: #B8E986;
 
   /* Surfaces (Clean Stone & Crisp White Bento Hierarchy) */
@@ -23,7 +23,7 @@
   --color-text-muted: #9AA49D;
 
   /* Semantic Status */
-  --color-status-healthy: #269B68;
+  --color-status-healthy: #1D9A5C;
   --color-status-warning: #D99A35;
   --color-status-danger: #D65B58;
   --color-status-info: #5588C8;
@@ -78,17 +78,17 @@ html[data-reduce-motion="true"] *::after {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #174C38 0%, #269B68 100%);
+  background: linear-gradient(180deg, #174C38 0%, #1D9A5C 100%);
   border-radius: 9999px;
   border: 2px solid var(--color-bg-main);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #103B2D 0%, #174C38 100%);
+  background: linear-gradient(180deg, #174C38 0%, #174C38 100%);
 }
 
 ::-webkit-scrollbar-thumb:active {
-  background: #103B2D;
+  background: #174C38;
 }
 
 ::-webkit-scrollbar-corner {
@@ -247,13 +247,13 @@ html[data-admin-theme="dark"] ::-webkit-scrollbar-corner {
 }
 
 html[data-admin-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #1f5c43 0%, #269b68 100%);
+  background: linear-gradient(180deg, #1f5c43 0%, #1D9A5C 100%);
   border-color: #0c120f;
 }
 
 @supports not selector(::-webkit-scrollbar) {
   html[data-admin-theme="dark"] {
-    scrollbar-color: #269b68 #0c120f;
+    scrollbar-color: #1D9A5C #0c120f;
   }
 }
 
@@ -505,7 +505,7 @@ html[data-admin-theme="dark"] .text-\[\#174C38\]\/80,
 html[data-admin-theme="dark"] .text-\[\#143D2D\],
 html[data-admin-theme="dark"] .text-\[\#14532D\],
 html[data-admin-theme="dark"] .text-\[\#15593B\],
-html[data-admin-theme="dark"] .text-\[\#15803D\],
+html[data-admin-theme="dark"] .text-\[\#1D9A5C\],
 html[data-admin-theme="dark"] .text-\[\#166534\],
 html[data-admin-theme="dark"] .text-\[\#1A744D\] {
   color: #7ce6ad;
@@ -604,7 +604,7 @@ html[data-admin-theme="dark"] .focus\:bg-white:focus {
 }
 
 html[data-admin-theme="dark"] .focus\:border-\[\#174C38\]:focus {
-  border-color: #269b68;
+  border-color: #1D9A5C;
 }
 
 html[data-admin-theme="dark"] input,

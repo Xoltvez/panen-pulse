@@ -863,7 +863,7 @@ export function createSymptomLeafTexture(
       grad.addColorStop(1, '#5fa166');
     } else if (disease === 'Healthy') {
       grad.addColorStop(0, '#4ade80');
-      grad.addColorStop(1, '#15803d');
+      grad.addColorStop(1, '#1D9A5C');
     } else {
       grad.addColorStop(0, '#58c973');
       grad.addColorStop(1, '#1e7647');

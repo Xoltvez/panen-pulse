@@ -446,7 +446,7 @@ export function FarmsPage() {
 
                       <div className="mt-3 flex flex-wrap items-center gap-1.5">
                         <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE5DA] bg-[#F7FAF6] px-2.5 py-0.5 text-[11px] font-medium text-[#18231D]">
-                          <Sprout className="h-3 w-3 text-[#269B68]" />
+                          <Sprout className="h-3 w-3 text-[#1D9A5C]" />
                           {summary.planted}/{summary.total} petak ditanam
                         </span>
                         {summary.planted > 0 && (

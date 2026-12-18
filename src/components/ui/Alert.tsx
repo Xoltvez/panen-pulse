@@ -10,8 +10,8 @@ const toneStyles: Record<AlertTone, { container: string; icon: ReactNode }> = {
     icon: <Info className="h-4 w-4 shrink-0 text-[#5588C8]" />,
   },
   healthy: {
-    container: 'border-[#269B68]/25 bg-[#269B68]/8 text-[#15593B]',
-    icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-[#269B68]" />,
+    container: 'border-[#1D9A5C]/25 bg-[#1D9A5C]/8 text-[#15593B]',
+    icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1D9A5C]" />,
   },
   warning: {
     container: 'border-[#D99A35]/30 bg-[#D99A35]/10 text-[#6F4B0C]',

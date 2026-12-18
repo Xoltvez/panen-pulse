@@ -249,7 +249,7 @@ function buildReportHtml({
       color: #18231D;
     }
     .kpi-card.ok .kpi-value {
-      color: #15803D;
+      color: #1D9A5C;
     }
     .kpi-card.alert .kpi-value {
       color: #B91C1C;
@@ -356,7 +356,7 @@ function buildReportHtml({
     }
     .badge-ok {
       background: #DCFCE7;
-      color: #15803D;
+      color: #1D9A5C;
     }
     .badge-alert {
       background: #FEE2E2;

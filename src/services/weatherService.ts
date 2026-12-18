@@ -319,7 +319,7 @@ export function assessEnvironmentalDiseaseRisk(
         ? 'tinggi'
         : 'sedang',
     summary:
-      'Indikator lingkungan menunjukkan kewaspadaan penyakit daun. Data cuaca bukan diagnosis pasti — periksa kondisi daun secara langsung.',
+      'Indikator lingkungan menunjukkan kewaspadaan penyakit daun. Data cuaca bukan diagnosis pasti · periksa kondisi daun secara langsung.',
     factors,
   };
 }

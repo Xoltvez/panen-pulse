@@ -20,7 +20,7 @@ export function Card({
 }: CardProps) {
   const toneClasses =
     tone === 'green'
-      ? 'border-[#34B876]/50 bg-gradient-to-br from-[#1FA363] to-[#167A4A] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_14px_30px_-8px_rgba(22,122,74,0.32)]'
+      ? 'border-[#174C38] bg-[#174C38] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_14px_30px_-8px_rgba(22,122,74,0.32)]'
       : tone === 'soft'
         ? 'border-[#DCE3D9] bg-[#F5F7F3]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_6px_20px_-6px_rgba(20,38,28,0.06)]'
         : tone === 'glass'
@@ -30,7 +30,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-[22px] border',
+        'rounded-[24px] border',
         toneClasses,
         padded && 'p-5',
         interactive &&

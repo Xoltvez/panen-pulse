@@ -972,7 +972,7 @@ export function DiagnosisPage() {
                                     item.category === 'Bakterisida'
                                       ? 'bg-[#FEF2F2] text-[#B91C1C]'
                                       : item.category === 'Hayati / Organik'
-                                        ? 'bg-[#ECFDF5] text-[#15803D]'
+                                        ? 'bg-[#ECFDF5] text-[#1D9A5C]'
                                         : item.category === 'Fungisida Kontak'
                                           ? 'bg-[#EEF5F0] text-[#174C38]'
                                           : 'bg-[#FFFBEB] text-[#B45309]'
@@ -1148,7 +1148,7 @@ export function DiagnosisPage() {
                                           const dotClass = !slotData
                                             ? 'bg-[#A38F78]'
                                             : slotData.disease === 'Healthy'
-                                              ? 'bg-[#269B68]'
+                                              ? 'bg-[#1D9A5C]'
                                               : 'bg-[#D65B58]';
 
                                           return (

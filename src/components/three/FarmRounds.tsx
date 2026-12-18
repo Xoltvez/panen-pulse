@@ -30,7 +30,7 @@ export function FarmRounds({
         e.label +
         ' · ' +
         outcomes[e.outcome] +
-        (includeNotes && e.note ? ' — ' + e.note : '')
+        (includeNotes && e.note ? ' · ' + e.note : '')
     ),
     question.trim(),
   ].join('\n');

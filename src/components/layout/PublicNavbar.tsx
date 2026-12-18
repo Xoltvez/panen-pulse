@@ -47,7 +47,7 @@ export function PublicNavbar({ className }: { className?: string }) {
   return (
     <header className={cn('sticky top-0 z-40 pt-3', className)}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-14 sm:h-15 items-center justify-between gap-2 rounded-full border border-white/75 bg-white/88 px-3.5 sm:px-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_30px_-8px_rgba(16,36,26,0.12)] backdrop-blur-md">
+        <div className="flex h-14 sm:h-15 items-center justify-between gap-2 rounded-2xl border border-white/75 bg-white/88 px-3.5 sm:px-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_30px_-8px_rgba(16,36,26,0.12)] backdrop-blur-md">
           <BrandLogo to="/" className="shrink-0" />
 
           <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-[#5E6D64]">
@@ -88,7 +88,7 @@ export function PublicNavbar({ className }: { className?: string }) {
               <Link to="/dashboard">
                 <Button
                   size="sm"
-                  className="rounded-full px-4 bg-[#10241A] hover:bg-[#174C38]"
+                  className="rounded-2xl px-4 bg-[#174C38] hover:bg-[#174C38]"
                   rightIcon={
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#B8E986]" />
                   }
@@ -102,7 +102,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="rounded-full px-4"
+                    className="rounded-2xl px-4"
                   >
                     Masuk
                   </Button>
@@ -110,7 +110,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                 <Link to="/diagnosis" className="shrink-0">
                   <Button
                     size="sm"
-                    className="whitespace-nowrap rounded-full px-3.5 sm:px-4.5 bg-[#10241A] hover:bg-[#174C38] text-xs sm:text-[13px]"
+                    className="whitespace-nowrap rounded-2xl px-3.5 sm:px-4.5 bg-[#174C38] hover:bg-[#174C38] text-xs sm:text-[13px]"
                     rightIcon={
                       <ArrowUpRight className="h-3.5 w-3.5 text-[#B8E986]" />
                     }
@@ -128,7 +128,7 @@ export function PublicNavbar({ className }: { className?: string }) {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={mobileOpen}
-            className="md:hidden flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E2E8DF] bg-[#F7F9F6] text-[#18231D] hover:bg-[#EFF2EC] transition-colors cursor-pointer"
+            className="md:hidden flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#E2E8DF] bg-[#F7F9F6] text-[#18231D] hover:bg-[#EFF2EC] transition-colors cursor-pointer"
           >
             <span className="relative flex h-4 w-4 flex-col items-center justify-center">
               <motion.span
@@ -137,7 +137,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                   rotate: mobileOpen ? 45 : 0,
                 }}
                 transition={barTransition}
-                className="absolute h-[1.75px] w-4 rounded-full bg-[#18231D]"
+                className="absolute h-[1.75px] w-4 rounded-2xl bg-[#18231D]"
               />
               <motion.span
                 animate={{
@@ -145,7 +145,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                   scaleX: mobileOpen ? 0.2 : 1,
                 }}
                 transition={barTransition}
-                className="absolute h-[1.75px] w-4 rounded-full bg-[#18231D]"
+                className="absolute h-[1.75px] w-4 rounded-2xl bg-[#18231D]"
               />
               <motion.span
                 animate={{
@@ -153,7 +153,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                   rotate: mobileOpen ? -45 : 0,
                 }}
                 transition={barTransition}
-                className="absolute h-[1.75px] w-4 rounded-full bg-[#18231D]"
+                className="absolute h-[1.75px] w-4 rounded-2xl bg-[#18231D]"
               />
             </span>
           </motion.button>
@@ -170,7 +170,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.22, ease: 'easeOut' }}
                 onClick={() => setMobileOpen(false)}
-                className="fixed inset-0 z-[-1] md:hidden bg-[#10241A]/12 backdrop-blur-[2px]"
+                className="fixed inset-0 z-[-1] md:hidden bg-[#174C38]/12 backdrop-blur-[2px]"
               />
               <motion.div
                 key="mobile-nav-dropdown"
@@ -248,7 +248,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                     >
                       <Button
                         size="md"
-                        className="w-full rounded-full bg-[#10241A] hover:bg-[#174C38]"
+                        className="w-full rounded-2xl bg-[#174C38] hover:bg-[#174C38]"
                         rightIcon={
                           <ArrowUpRight className="h-4 w-4 text-[#B8E986]" />
                         }
@@ -266,7 +266,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                         <Button
                           variant="outline"
                           size="md"
-                          className="w-full rounded-full"
+                          className="w-full rounded-2xl"
                         >
                           Masuk
                         </Button>
@@ -278,7 +278,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                       >
                         <Button
                           size="md"
-                          className="w-full rounded-full bg-[#10241A] hover:bg-[#174C38]"
+                          className="w-full rounded-2xl bg-[#174C38] hover:bg-[#174C38]"
                           rightIcon={
                             <ArrowUpRight className="h-4 w-4 text-[#B8E986]" />
                           }

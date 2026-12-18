@@ -135,7 +135,7 @@ export const DISEASE_GUIDES: Record<TomatoDiseaseClass, DiseaseGuide> = {
       'Rotasikan fungisida kontak (FRAC M3/M5) dan sistemik (FRAC 3/11) agar jamur tidak kebal. Selalu ikuti dosis resmi pada label kemasan dan patuhi masa tunggu sebelum panen (PHI).',
     references: [
       {
-        title: 'Tomato Diseases — Early Blight (Alternaria solani)',
+        title: 'Tomato Diseases · Early Blight (Alternaria solani)',
         source: 'Cornell University Vegetable MD Online',
       },
       {

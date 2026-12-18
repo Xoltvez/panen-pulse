@@ -83,7 +83,7 @@ const NAV_SECTIONS: NavSection[] = [
         activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
         activeText: 'text-[#B8E986]',
         mobileBg: 'bg-[#ECFDF5]',
-        mobileAccent: 'text-[#15803D]',
+        mobileAccent: 'text-[#1D9A5C]',
       },
     ],
   },
@@ -233,7 +233,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             onClick={handleToggleExpand}
             title={expanded ? 'Ciutkan navigasi' : 'Perluas navigasi'}
             aria-label={expanded ? 'Ciutkan navigasi' : 'Perluas navigasi'}
-            className="absolute -right-3.5 top-5 z-40 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#F3F4F1] bg-[#174C38] text-white shadow-[0_4px_12px_rgba(23,76,56,0.28)] hover:bg-[#103B2D] transition-colors cursor-pointer"
+            className="absolute -right-3.5 top-5 z-40 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#F3F4F1] bg-[#174C38] text-white shadow-[0_4px_12px_rgba(23,76,56,0.28)] hover:bg-[#174C38] transition-colors cursor-pointer"
           >
             {expanded ? (
               <ChevronLeft className="h-3.5 w-3.5 stroke-[2.5]" />
@@ -328,7 +328,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          {/* Bottom Sidebar Controls — Pure Grey at Rest, Colored + Animated When Clicked/Active */}
+          {/* Bottom Sidebar Controls · Pure Grey at Rest, Colored + Animated When Clicked/Active */}
           <div className="border-t border-[#E6E8E3] px-3 py-2.5 space-y-1">
             <Link
               to="/settings"
@@ -534,7 +534,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             data-tour="mobile-scan"
             aria-label="AI Diagnosis"
             className={cn(
-              'relative flex shrink-0 -mt-5 mx-1 h-13 w-13 items-center justify-center rounded-2xl border-2 border-white bg-gradient-to-br from-[#1FA363] to-[#174C38] text-white shadow-[0_10px_24px_rgba(23,76,56,0.38)] transition-all duration-200 active:scale-95',
+              'relative flex shrink-0 -mt-5 mx-1 h-13 w-13 items-center justify-center rounded-2xl border-2 border-white bg-gradient-to-br from-[#1D9A5C] to-[#174C38] text-white shadow-[0_10px_24px_rgba(23,76,56,0.38)] transition-all duration-200 active:scale-95',
               isDiagnosisActive && 'ring-3 ring-[#B8E986] scale-105'
             )}
           >
@@ -616,8 +616,8 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                 to: '/plants',
                 label: 'Data Tanaman',
                 icon: Leaf,
-                activeBg: 'bg-[#ECFDF5] border-[#15803D]/30 text-[#14532D]',
-                activeTile: 'bg-[#15803D] text-white',
+                activeBg: 'bg-[#ECFDF5] border-[#1D9A5C]/30 text-[#14532D]',
+                activeTile: 'bg-[#1D9A5C] text-white',
               },
               {
                 to: '/insights',

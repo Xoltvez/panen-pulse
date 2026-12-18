@@ -36,7 +36,7 @@ export function WateringPruningLab() {
           <span
             className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${
               isRecommended
-                ? 'border-[#BFE4CE] bg-[#ECFDF5] text-[#15803D]'
+                ? 'border-[#BFE4CE] bg-[#ECFDF5] text-[#1D9A5C]'
                 : 'border-[#F3DEB4] bg-[#FFFBEB] text-[#B45309]'
             }`}
           >
@@ -66,7 +66,7 @@ export function WateringPruningLab() {
             onClick={() => setPrunedLower((p) => !p)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               prunedLower
-                ? 'border-[#1D9A5C] bg-[#ECFDF5] text-[#15803D]'
+                ? 'border-[#1D9A5C] bg-[#ECFDF5] text-[#1D9A5C]'
                 : 'border-[#DCE5DA] bg-[#F7FAF6] text-[#5E6D64]'
             }`}
           >

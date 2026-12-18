@@ -120,7 +120,7 @@ function drawPhoneCanvas(
     ctx.arc(w / 2, h / 2 - 28, 38, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#0C1C14';
+    ctx.fillStyle = '#174C38';
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText('SCAN', w / 2, h / 2 - 21);
 
@@ -296,7 +296,7 @@ function drawPhoneCanvas(
   ctx.roundRect(36, cardY + cardH - 52, w - 72, 36, 18);
   ctx.fill();
 
-  ctx.fillStyle = '#0C1C14';
+  ctx.fillStyle = '#174C38';
   ctx.font = 'bold 13px sans-serif';
   ctx.fillText('Ketuk · Detail & Penanganan', w / 2, cardY + cardH - 29);
 }

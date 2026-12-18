@@ -1,10 +1,10 @@
 .garden-studio {
   --ink: #173629;
-  --pine: #174c38;
+  --pine: var(--color-forest);
   --quiet: #52685d;
   --card: #fff;
   --mist: #f3f6f0;
-  --edge: #dce5da;
+  --edge: var(--color-border-soft);
   color: var(--ink);
   font-size: 13px;
 }
@@ -106,7 +106,7 @@
   font-weight: 650;
   min-height: 42px;
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: 16px;
 }
 .farm-primary,
 .route-chip[aria-pressed='true'] {
@@ -115,7 +115,7 @@
 }
 .farm-primary:hover,
 .route-chip[aria-pressed='true']:hover {
-  background: #126643;
+  background: #174c38;
 }
 .farm-soft,
 .route-chip {
@@ -134,7 +134,7 @@
   position: relative;
   height: clamp(390px, 55dvh, 650px);
   overflow: hidden;
-  border-radius: 23px;
+  border-radius: 24px;
   isolation: isolate;
   background: radial-gradient(ellipse at 52% 42%, #f2f7df, #dce9ca 64%, #c5d8bc);
   box-shadow: inset 0 0 0 1px #244c3310;
@@ -210,7 +210,7 @@
   font-size: 12px;
   color: #123d2e;
   background: white;
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: 0 2px 6px #15271844;
   min-width: 26px;
   height: 26px;

@@ -40,7 +40,7 @@ export function SporeMicroclimateLab() {
           }
         : {
             level: 'Kondisi Aman',
-            badge: 'border-[#BFE4CE] bg-[#ECFDF5] text-[#15803D]',
+            badge: 'border-[#BFE4CE] bg-[#ECFDF5] text-[#1D9A5C]',
             summary:
               'Sirkulasi udara mengalir lancar sehingga permukaan daun cepat kering dan spora sulit menempel.',
             action: 'Pertahankan jarak tanam 50–60 cm serta pemantauan rutin.',

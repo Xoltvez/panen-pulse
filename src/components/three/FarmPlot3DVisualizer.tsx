@@ -16,6 +16,7 @@ import {
   createTomatoTrussStemGeometry,
 } from './buildFarmPlotEnvironment';
 import {
+  Wind,
   Play,
   Pause,
   Box,
@@ -74,6 +75,7 @@ import {
   type TomatoDiseaseClass,
 } from '@/types/domain';
 import { cn } from '@/lib/utils';
+import { createGardenWind } from './gardenWind';
 import { buildDiorama } from './farmDiorama';
 import { FarmRounds } from './FarmRounds';
 import { useFarmRounds } from '@/hooks/useFarmRounds';
@@ -113,7 +115,7 @@ const DISEASE_VISUALS: Record<TomatoDiseaseClass, DiseaseVisualStyle> = {
     youngFruitHex: 0x7bc244,
     ringHex: 0x269b68,
     pinHex: 0x269b68,
-    dotClass: 'bg-[#269B68]',
+    dotClass: 'bg-[#1D9A5C]',
     badgeTone: 'healthy',
   },
   'Early Blight': {
@@ -304,7 +306,7 @@ function createDiseaseBadgeSpriteTexture(
 
     const leafGrad = ctx.createLinearGradient(60, 196, 204, 48);
     leafGrad.addColorStop(0, '#5BD182');
-    leafGrad.addColorStop(1, '#167A4A');
+    leafGrad.addColorStop(1, '#1D9A5C');
     ctx.fillStyle = leafGrad;
     ctx.fillRect(40, 36, 180, 180);
 
@@ -734,6 +736,11 @@ export function FarmPlot3DVisualizer({
   const changeCamera = useRef<
     ((v: GardenView, animate: boolean) => void) | null
   >(null);
+  const [breeze, setBreeze] = useState(true);
+  const windEnabled = useRef(true);
+  windEnabled.current = breeze && !schematic;
+  const wakeScene = useRef<(() => void) | null>(null);
+  useEffect(() => { wakeScene.current?.(); }, [breeze, schematic]);
   const relight = useRef<((late: boolean) => void) | null>(null);
   const pick = (idx: number) => {
     setSelectedIndex(idx);
@@ -1034,6 +1041,7 @@ export function FarmPlot3DVisualizer({
       ])
     ) as Record<DiseasedClass, THREE.SpriteMaterial>;
 
+    const wind = createGardenWind();
     const plotGroup = new THREE.Group();
     scene.add(plotGroup);
 
@@ -1680,6 +1688,9 @@ export function FarmPlot3DVisualizer({
         ...alertSprites
       );
 
+      for (const mesh of [stemInst, branchInst, trussStemInst, calyxInst, flowerInst, tomatoInst]) wind.attach(mesh);
+      wind.attach(leafInst, 0.009);
+
       activeLayers = {
         bedCount,
         rowsPerBed,
@@ -1793,9 +1804,20 @@ export function FarmPlot3DVisualizer({
       if (!rafId && inViewport && !document.hidden)
         rafId = requestAnimationFrame(renderLoop);
     }
-    function renderLoop() {
+    let lastFrame = 0;
+    let windTime = 0;
+    function renderLoop(now = performance.now()) {
       rafId = 0;
       if (!inViewport || document.hidden) return;
+      const blowing = windEnabled.current && !motionOff();
+      if (blowing && !dirty && !flying && now - lastFrame < 32) {
+        rafId = requestAnimationFrame(renderLoop);
+        return;
+      }
+      windTime += Math.min((now - lastFrame) / 1000, 0.05);
+      lastFrame = now;
+      wind.time.value = windTime;
+      wind.strength.value = blowing ? 1 : 0;
       dirty = false;
       if (flying) {
         camera.position.lerp(destination, 0.18);
@@ -1813,6 +1835,7 @@ export function FarmPlot3DVisualizer({
       renderer.render(scene, camera);
       positionMarkers();
       if (flying || moved || dirty) invalidate();
+      else if (blowing) rafId = requestAnimationFrame(renderLoop);
     }
     const interrupt = () => {
       flying = false;
@@ -1832,11 +1855,19 @@ export function FarmPlot3DVisualizer({
     );
     io.observe(container);
 
+    wakeScene.current = syncLoop;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    motionQuery.addEventListener('change', syncLoop);
+    const motionObserver = new MutationObserver(syncLoop);
+    motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
     const onVisibility = () => syncLoop();
     document.addEventListener('visibilitychange', onVisibility);
     syncLoop();
 
     return () => {
+      wakeScene.current = null;
+      motionObserver.disconnect();
+      motionQuery.removeEventListener('change', syncLoop);
       controls.removeEventListener('change', invalidate);
       controls.removeEventListener('start', interrupt);
       changeCamera.current = null;
@@ -2171,6 +2202,7 @@ export function FarmPlot3DVisualizer({
                     : 'Kosong'}
                 </span>
                 <div className="view-tools">
+                  <button aria-label="Animasi angin" title="Animasi angin" aria-pressed={breeze} onClick={() => setBreeze(!breeze)}><Wind size={17} /><span>Angin</span></button>
                   <button
                     title="Atur ulang kamera"
                     aria-label="Atur ulang kamera"
@@ -2304,7 +2336,7 @@ export function FarmPlot3DVisualizer({
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-[#5E6D64]">Muncul Buah</span>
-                            <span className="font-semibold text-[#15803D] tabular-nums">
+                            <span className="font-semibold text-[#1D9A5C] tabular-nums">
                               {selectedPhenology.daysToFruitSet === 0
                                 ? 'Sudah muncul buah!'
                                 : `${selectedPhenology.daysToFruitSet} hr lagi`}
@@ -2749,7 +2781,7 @@ export function FarmPlot3DVisualizer({
                     <div className="rounded-2xl border border-[#CBE4D2] bg-white p-3.5">
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#174C38]">
-                          <Sparkles className="h-3.5 w-3.5 text-[#269B68]" />
+                          <Sparkles className="h-3.5 w-3.5 text-[#1D9A5C]" />
                           Estimasi Muncul Buah & Panen
                         </span>
                         <span className="text-[11px] font-semibold text-[#174C38] tabular-nums">
@@ -2759,7 +2791,7 @@ export function FarmPlot3DVisualizer({
 
                       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E8EFE9]">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#4ADE80] via-[#269B68] to-[#174C38] transition-all duration-300"
+                          className="h-full rounded-full bg-gradient-to-r from-[#4ADE80] via-[#1D9A5C] to-[#174C38] transition-all duration-300"
                           style={{ width: `${selectedPhenology.progressPct}%` }}
                         />
                       </div>
@@ -2778,7 +2810,7 @@ export function FarmPlot3DVisualizer({
                           <span className="font-semibold text-[#14532D]">
                             Muncul Buah
                           </span>
-                          <span className="font-semibold text-[#15803D] tabular-nums">
+                          <span className="font-semibold text-[#1D9A5C] tabular-nums">
                             {selectedPhenology.daysToFruitSet === 0
                               ? 'Sudah muncul buah!'
                               : `${selectedPhenology.daysToFruitSet} hr lagi (${formatShortIdDate(selectedPhenology.fruitSetDate)})`}

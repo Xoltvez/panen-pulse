@@ -250,7 +250,7 @@ export function DashboardPage() {
               <Link
                 to="/register"
                 onClick={() => void signOut()}
-                className="rounded-full bg-[#174C38] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#103B2D] transition-colors"
+                className="rounded-full bg-[#174C38] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#174C38] transition-colors"
               >
                 Buat Akun Permanen
               </Link>
@@ -395,7 +395,7 @@ export function DashboardPage() {
                 Kondisi Sehat
               </p>
               <p className="mt-1 font-display text-3xl font-semibold tabular-nums">
-                {stats.total > 0 ? `${stats.healthyPct}%` : '—'}
+                {stats.total > 0 ? `${stats.healthyPct}%` : 'Belum ada'}
               </p>
               <p className="mt-1 text-xs leading-snug text-white/85">
                 {stats.total > 0
@@ -485,7 +485,7 @@ export function DashboardPage() {
                 Risiko Cuaca
               </p>
               <p className="mt-1 font-display text-xl font-semibold uppercase text-[#18231D]">
-                {risk ? risk.level : '—'}
+                {risk ? risk.level : 'Belum ada'}
               </p>
               <p className="mt-1 text-xs text-[#66766D]">
                 {weather
@@ -612,7 +612,7 @@ export function DashboardPage() {
                   <span className="text-sm font-semibold text-[#18231D] truncate">
                     {latestDiagnosis.predictedClass}
                   </span>
-                  <span className="shrink-0 rounded-full border border-[#BFE4CE] bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-semibold text-[#15803D] tabular-nums">
+                  <span className="shrink-0 rounded-full border border-[#BFE4CE] bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-semibold text-[#1D9A5C] tabular-nums">
                     {formatConfidencePercent(latestDiagnosis.confidence)}
                   </span>
                 </div>

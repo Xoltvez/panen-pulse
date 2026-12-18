@@ -67,7 +67,7 @@ export function PhotoAngleLab() {
           <span
             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${
               active.isGood
-                ? 'border-[#BFE4CE] bg-[#ECFDF5] text-[#15803D]'
+                ? 'border-[#BFE4CE] bg-[#ECFDF5] text-[#1D9A5C]'
                 : 'border-[#F3C5C4] bg-[#FEF2F2] text-[#B91C1C]'
             }`}
           >

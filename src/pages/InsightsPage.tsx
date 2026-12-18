@@ -563,7 +563,7 @@ export function InsightsPage() {
                             <span className="font-semibold text-[#18231D] tabular-nums">
                               {item.planted > 0 || item.scanCount > 0
                                 ? `${item.healthPct}%`
-                                : '—'}
+                                : 'Belum ada'}
                             </span>
                           </div>
                           <div className="h-2 w-full overflow-hidden rounded-full bg-[#E6ECE5]">
@@ -600,7 +600,7 @@ export function InsightsPage() {
                               className={`mt-0.5 text-xs font-semibold tabular-nums ${
                                 item.diseasedPlants > 0
                                   ? 'text-[#B91C1C]'
-                                  : 'text-[#15803D]'
+                                  : 'text-[#1D9A5C]'
                               }`}
                             >
                               {item.diseasedPlants} pohon
@@ -613,7 +613,7 @@ export function InsightsPage() {
                             <p className="mt-0.5 text-xs font-semibold text-[#174C38] tabular-nums">
                               {item.planted > 0
                                 ? `${item.estimatedYieldKgMin}–${item.estimatedYieldKgMax} kg`
-                                : '—'}
+                                : 'Belum ada'}
                             </p>
                           </div>
                         </div>

@@ -996,7 +996,7 @@ export function SettingsPage() {
                           previewBg: '#0C120F',
                           previewSidebar: '#111A15',
                           previewCard: '#17241D',
-                          previewAccent: '#269B68',
+                          previewAccent: '#1D9A5C',
                           previewLine: '#2A3D33',
                         },
                       ] as const

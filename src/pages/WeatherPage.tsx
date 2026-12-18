@@ -517,7 +517,7 @@ export function WeatherPage() {
               <Card className="min-w-0 lg:col-span-8">
                 <CardHeader
                   title="Prakiraan Suhu & Kelembapan (12 Jam)"
-                  description="Data prakiraan (forecast) — bukan pembacaan sensor fisik di lahan."
+                  description="Data prakiraan (forecast) · bukan pembacaan sensor fisik di lahan."
                 />
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">

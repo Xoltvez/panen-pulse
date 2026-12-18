@@ -1,0 +1,313 @@
+.disease-library {
+  --pine: var(--color-forest);
+  --line: var(--color-border-soft);
+  color: var(--color-text-primary);
+}
+.disease-intro {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 4px 0 28px;
+}
+.library-icon {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: #e8f1e8;
+  color: var(--pine);
+  flex-shrink: 0;
+}
+.library-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--pine);
+  font-weight: 700;
+}
+.disease-intro h2 {
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+.disease-intro p {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.library-count {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.disease-filters {
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.disease-search {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex: 1;
+  padding: 0 10px;
+  color: var(--color-text-secondary);
+}
+.disease-search input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  background: transparent;
+  color: var(--color-text-primary);
+  outline: none;
+  font-size: 13px;
+}
+.disease-search:focus-within {
+  outline: 2px solid var(--pine);
+  border-radius: 12px;
+}
+.disease-pills {
+  display: flex;
+  gap: 4px;
+}
+.disease-pills button {
+  min-height: 42px;
+  padding: 9px 15px;
+  border-radius: 12px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.disease-pills button[aria-pressed="true"] {
+  background: var(--pine);
+  color: white;
+}
+.library-results {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  margin: 20px 2px 12px;
+}
+.disease-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.disease-entry {
+  overflow: hidden;
+  box-shadow: 0 4px 16px #174c3805;
+}
+.disease-entry.is-open {
+  grid-column: 1/-1;
+  border-color: #b5cdbd;
+}
+.disease-summary {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  gap: 18px;
+  padding: 24px;
+  cursor: pointer;
+}
+.disease-summary > svg {
+  flex-shrink: 0;
+  color: var(--pine);
+  margin-top: 8px;
+  transition: transform 0.3s;
+}
+.disease-summary-copy {
+  flex: 1;
+  min-width: 0;
+}
+.disease-summary h2 {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+  margin: 9px 0 6px;
+}
+.disease-summary p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  max-width: 680px;
+}
+.disease-open-label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--pine);
+  font-size: 11px;
+  font-weight: 650;
+  margin-top: 18px;
+}
+.disease-summary:hover {
+  background: var(--color-surface-soft);
+}
+.disease-detail {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line);
+  padding: 28px;
+  gap: 40px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.disease-detail h3 {
+  font-weight: 650;
+  color: var(--pine);
+  margin-bottom: 8px;
+}
+.disease-care section {
+  margin-bottom: 22px;
+}
+.disease-care li {
+  list-style: disc;
+  margin: 6px 0 6px 18px;
+  color: var(--color-text-secondary);
+}
+.scientific-name {
+  font-style: italic;
+  color: var(--color-text-secondary);
+  margin-bottom: 20px;
+}
+.disease-treatment {
+  padding: 22px;
+  border-radius: 16px;
+  background: var(--color-surface-soft);
+  align-self: start;
+}
+.treatment-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--pine);
+}
+.treatment-title h3 {
+  margin: 0;
+}
+.treatment-lead {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  margin: 10px 0 18px;
+}
+.treatment-option {
+  border-top: 1px solid var(--line);
+}
+.treatment-option summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.treatment-option small {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  margin-top: 4px;
+}
+.treatment-option summary svg {
+  flex-shrink: 0;
+  transition: transform 0.25s;
+}
+.treatment-option[open] summary svg {
+  transform: rotate(180deg);
+}
+.treatment-option > div {
+  padding: 0 0 14px;
+}
+.treatment-option p {
+  margin-bottom: 12px;
+  color: var(--color-text-secondary);
+}
+.treatment-note {
+  font-size: 11px;
+  line-height: 1.8;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  color: var(--color-text-secondary);
+}
+.disease-references {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.disease-references summary {
+  cursor: pointer;
+  color: var(--pine);
+  font-weight: 600;
+}
+.disease-references p {
+  margin-top: 10px;
+}
+@media (max-width: 767px) {
+  .disease-intro {
+    gap: 12px;
+    align-items: flex-start;
+    margin-top: 8px;
+  }
+  .library-count {
+    display: none;
+  }
+  .disease-intro h2 {
+    font-size: 22px;
+  }
+  .library-icon {
+    width: 46px;
+    height: 46px;
+  }
+  .disease-filters {
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .disease-search input {
+    font-size: 16px;
+  }
+  .disease-pills {
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  .disease-pills button {
+    flex: 1;
+    padding: 8px;
+  }
+  .library-results span {
+    display: none;
+  }
+  .disease-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .disease-summary {
+    padding: 18px;
+    gap: 12px;
+  }
+  .disease-summary h2 {
+    font-size: 17px;
+  }
+  .disease-summary > div:first-child {
+    max-width: 48px;
+    max-height: 48px;
+  }
+  .disease-detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 18px;
+  }
+  .disease-treatment {
+    padding: 16px;
+  }
+}

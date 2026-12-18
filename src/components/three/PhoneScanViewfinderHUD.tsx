@@ -211,7 +211,7 @@ export function PhoneScanViewfinderHUD({
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold',
                     guide.severity === 'healthy'
-                      ? 'bg-[#269B68]/25 text-[#86EFAC]'
+                      ? 'bg-[#1D9A5C]/25 text-[#86EFAC]'
                       : guide.severity === 'danger'
                         ? 'bg-[#D65B58]/25 text-[#FCA5A5]'
                         : 'bg-[#D99A35]/25 text-[#FCD34D]'
@@ -262,7 +262,7 @@ export function PhoneScanViewfinderHUD({
                   className={cn(
                     'rounded-full py-1 text-center transition-colors cursor-pointer',
                     activeTab === key
-                      ? 'bg-[#B8E986] font-semibold text-[#0C1C14]'
+                      ? 'bg-[#B8E986] font-semibold text-[#174C38]'
                       : 'text-white/70 hover:text-white'
                   )}
                 >
@@ -306,7 +306,7 @@ export function PhoneScanViewfinderHUD({
 
               <Link
                 to="/diagnosis"
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#B8E986] px-3 py-1.5 text-[11px] font-semibold text-[#0C1C14] hover:bg-[#c8f29d] transition-colors"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#B8E986] px-3 py-1.5 text-[11px] font-semibold text-[#174C38] hover:bg-[#c8f29d] transition-colors"
               >
                 <span>Uji Foto</span>
                 <ArrowUpRight className="h-3 w-3" />

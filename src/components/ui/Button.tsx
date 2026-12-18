@@ -27,7 +27,7 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const waveClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-[#269B68]/45',
+  primary: 'bg-[#1D9A5C]/45',
   secondary: 'bg-[#174C38]/12',
   outline: 'bg-current/12',
   ghost: 'bg-[#174C38]/10',
@@ -36,8 +36,8 @@ const waveClasses: Record<ButtonVariant, string> = {
 
 const sizeClasses: Record<ButtonSize, string> = {
   sm: 'h-9 px-3.5 text-xs rounded-xl gap-1.5',
-  md: 'h-11 px-4 text-sm rounded-[13px] gap-2',
-  lg: 'h-12 px-6 text-sm sm:text-base rounded-[14px] gap-2.5',
+  md: 'h-11 px-4 text-sm rounded-2xl gap-2',
+  lg: 'h-12 px-6 text-sm sm:text-base rounded-2xl gap-2.5',
 };
 
 export function Button({

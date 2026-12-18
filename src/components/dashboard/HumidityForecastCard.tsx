@@ -34,9 +34,9 @@ function getHumidityStatus(rh: number) {
   return {
     label: 'Kondisi Aman',
     shortLabel: 'Aman',
-    badgeClass: 'border-[#BFE4CE] bg-[#ECFDF5] text-[#15803D]',
+    badgeClass: 'border-[#BFE4CE] bg-[#ECFDF5] text-[#1D9A5C]',
     dotClass: 'bg-[#1D9A5C]',
-    barGradient: 'from-[#4ADE80] via-[#22C55E] to-[#15803D]',
+    barGradient: 'from-[#4ADE80] via-[#22C55E] to-[#1D9A5C]',
     activeRing: 'ring-[#1D9A5C]/35',
   };
 }
@@ -69,7 +69,7 @@ export function HumidityForecastCard({
           hour: '2-digit',
           minute: '2-digit',
         })
-    : '—';
+    : 'Belum ada';
 
   return (
     <Card data-bento className="min-w-0 lg:col-span-5 flex flex-col justify-between p-5">
@@ -94,7 +94,7 @@ export function HumidityForecastCard({
             {currentRh}% · {currentStatus.shortLabel}
           </span>
         ) : (
-          <span className="shrink-0 text-xs font-medium text-[#808F86]">—</span>
+          <span className="shrink-0 text-xs font-medium text-[#808F86]">Belum ada</span>
         )}
       </div>
 

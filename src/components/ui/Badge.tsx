@@ -6,7 +6,7 @@ export type BadgeTone = 'neutral' | 'forest' | 'healthy' | 'warning' | 'danger' 
 const toneClasses: Record<BadgeTone, string> = {
   neutral: 'bg-[#F0F3EE] text-[#5C6660] border-[#E3E7DF]',
   forest: 'bg-[#174C38]/10 text-[#174C38] border-[#174C38]/20',
-  healthy: 'bg-[#269B68]/12 text-[#1A744D] border-[#269B68]/25',
+  healthy: 'bg-[#1D9A5C]/12 text-[#1A744D] border-[#1D9A5C]/25',
   warning: 'bg-[#D99A35]/14 text-[#9A6914] border-[#D99A35]/30',
   danger: 'bg-[#D65B58]/12 text-[#A83835] border-[#D65B58]/25',
   info: 'bg-[#5588C8]/12 text-[#336098] border-[#5588C8]/25',

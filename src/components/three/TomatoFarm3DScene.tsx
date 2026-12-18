@@ -1174,7 +1174,7 @@ export function TomatoFarm3DScene({
                 className={cn(
                   'inline-flex h-8.5 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-medium cursor-pointer transition-all backdrop-blur-sm shadow-[0_6px_18px_rgba(16,36,26,0.1)]',
                   povMode === 'phone'
-                    ? 'border-[#27A666]/60 bg-[#174C38]/92 text-white'
+                    ? 'border-[#1D9A5C]/60 bg-[#174C38]/92 text-white'
                     : 'border-white/65 bg-white/90 text-[#18231D]'
                 )}
               >
@@ -1197,7 +1197,7 @@ export function TomatoFarm3DScene({
               className={cn(
                 'inline-flex h-8.5 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-medium cursor-pointer transition-all backdrop-blur-sm shadow-[0_6px_18px_rgba(16,36,26,0.1)]',
                 showAnalog
-                  ? 'border-[#27A666]/60 bg-[#174C38]/92 text-white'
+                  ? 'border-[#1D9A5C]/60 bg-[#174C38]/92 text-white'
                   : 'border-white/65 bg-white/90 text-[#18231D]'
               )}
             >
@@ -1208,7 +1208,7 @@ export function TomatoFarm3DScene({
             {continueHref && !isFullscreen && (
               <a
                 href={continueHref}
-                className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/25 bg-[#10241A]/92 px-3 text-xs font-medium text-white hover:bg-[#174C38] transition-colors backdrop-blur-sm shadow-[0_6px_18px_rgba(16,36,26,0.18)]"
+                className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/25 bg-[#174C38]/92 px-3 text-xs font-medium text-white hover:bg-[#174C38] transition-colors backdrop-blur-sm shadow-[0_6px_18px_rgba(16,36,26,0.18)]"
               >
                 <span className="hidden sm:inline">Lanjut Gulir</span>
                 <span className="sm:hidden">Lanjut</span>
@@ -1220,7 +1220,7 @@ export function TomatoFarm3DScene({
               <button
                 type="button"
                 onClick={() => setIsFullscreen((prev) => !prev)}
-                className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/25 bg-[#10241A]/92 px-3 text-xs font-medium text-white hover:bg-[#174C38] transition-colors cursor-pointer backdrop-blur-sm shadow-[0_6px_18px_rgba(16,36,26,0.18)]"
+                className="inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/25 bg-[#174C38]/92 px-3 text-xs font-medium text-white hover:bg-[#174C38] transition-colors cursor-pointer backdrop-blur-sm shadow-[0_6px_18px_rgba(16,36,26,0.18)]"
               >
                 {isFullscreen ? (
                   <>
@@ -1253,7 +1253,7 @@ export function TomatoFarm3DScene({
             <button
               type="button"
               onClick={() => selectStation(nearbyStationIdx)}
-              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#174C38] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(23,76,56,0.32)] hover:bg-[#103B2D] cursor-pointer"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#174C38] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(23,76,56,0.32)] hover:bg-[#174C38] cursor-pointer"
             >
               <ScanLine className="h-3.5 w-3.5 text-[#B8E986]" />
               <span>Pindai {nearbyStationClass} [E]</span>

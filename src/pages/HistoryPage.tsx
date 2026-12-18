@@ -537,7 +537,7 @@ export function HistoryPage() {
               <div className="rounded-2xl bg-[#F6F7F4] p-3">
                 <p className="text-[#718078]">Durasi Inferensi</p>
                 <p className="mt-0.5 font-semibold text-[#18231D]">
-                  {selectedRecord.inferenceDurationMs ?? '—'} ms
+                  {selectedRecord.inferenceDurationMs ?? 'Belum ada'} ms
                 </p>
               </div>
             </div>

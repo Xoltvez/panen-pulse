@@ -810,7 +810,7 @@ export function FarmSlotPicker3D({
       <div className="pointer-events-none absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/88 px-2.5 py-1 text-[10px] font-medium text-[#5E6D64] backdrop-blur-sm">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-[#269B68]" />
+            <span className="h-2 w-2 rounded-full bg-[#1D9A5C]" />
             Sehat
           </span>
           <span className="inline-flex items-center gap-1">
