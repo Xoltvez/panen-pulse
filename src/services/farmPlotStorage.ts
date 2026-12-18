@@ -68,13 +68,10 @@ export const TOMATO_VARIETY_LIST: TomatoVarietySpec[] = [
 ];
 
 export type GrowthStage =
-  | 'seedling'
-  | 'vegetative'
-  | 'flowering'
-  | 'fruiting'
-  | 'harvest';
+  'seedling' | 'vegetative' | 'flowering' | 'fruiting' | 'harvest';
 
 export interface PlantSlotData {
+  cycleId?: string;
   plantedAt: string; // YYYY-MM-DD
   variety: TomatoVarietyId;
   disease: TomatoDiseaseClass;
@@ -315,14 +312,16 @@ export function predictPlantPhenology(
   };
 }
 
-function isValidDiseaseClass(value: unknown): value is TomatoDiseaseClass {
+export function isValidDiseaseClass(
+  value: unknown
+): value is TomatoDiseaseClass {
   return (
     typeof value === 'string' &&
     (TOMATO_DISEASE_CLASSES as readonly string[]).includes(value)
   );
 }
 
-function isValidVariety(value: unknown): value is TomatoVarietyId {
+export function isValidVariety(value: unknown): value is TomatoVarietyId {
   return (
     value === 'servo' ||
     value === 'tymoti' ||
@@ -332,25 +331,25 @@ function isValidVariety(value: unknown): value is TomatoVarietyId {
 }
 
 function createInitialLayout(farmId: string): FarmPlotLayout {
-  const today = getTodayIsoDate();
-  const nowIso = new Date().toISOString();
-  // Start with 2 beds × 3 rows (12 holes), with the first 4 holes freshly planted so new users immediately see both planted & empty holes!
-  const slots: Record<number, PlantSlotData> = {};
-  for (let i = 0; i < 4; i++) {
-    slots[i] = {
-      plantedAt: today,
-      variety: 'servo',
-      disease: 'Healthy',
-      updatedAt: nowIso,
-    };
-  }
   return {
     farmId,
     bedCount: DEFAULT_BEDS,
     rowsPerBed: DEFAULT_ROWS_PER_BED,
-    slots,
-    updatedAt: nowIso,
+    slots: {},
+    updatedAt: new Date().toISOString(),
   };
+}
+
+// A saved but empty layout is an intentional choice, including in the demo.
+export function canSeedFarmPlot(farmId: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return [STORAGE_PREFIX_V2, STORAGE_PREFIX_V1].every(
+      (prefix) => window.localStorage.getItem(prefix + farmId) === null
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function loadFarmPlotLayout(farmId: string): FarmPlotLayout {
@@ -379,6 +378,8 @@ export function loadFarmPlotLayout(farmId: string): FarmPlotLayout {
             typeof slot === 'object'
           ) {
             cleanedSlots[idx] = {
+              cycleId:
+                typeof slot.cycleId === 'string' ? slot.cycleId : undefined,
               plantedAt:
                 typeof slot.plantedAt === 'string' && slot.plantedAt.length >= 8
                   ? slot.plantedAt
@@ -466,8 +467,8 @@ export function loadFarmPlotLayout(farmId: string): FarmPlotLayout {
   }
 }
 
-export function saveFarmPlotLayout(layout: FarmPlotLayout): void {
-  if (typeof window === 'undefined') return;
+export function saveFarmPlotLayout(layout: FarmPlotLayout): boolean {
+  if (typeof window === 'undefined') return false;
   const bedCount = clampBeds(layout.bedCount);
   const rowsPerBed = clampRowsPerBed(layout.rowsPerBed);
   const { totalSlots } = getPlotGridMetrics(bedCount, rowsPerBed);
@@ -493,8 +494,9 @@ export function saveFarmPlotLayout(layout: FarmPlotLayout): void {
       `${STORAGE_PREFIX_V2}${layout.farmId}`,
       JSON.stringify(normalized)
     );
+    return true;
   } catch {
-    // Ignore storage quota errors gracefully
+    return false;
   }
 }
 
@@ -520,10 +522,7 @@ export function summarizeFarmPlot(
     const pred = predictPlantPhenology(slot, previewOffsetDays);
     if (pred.stage === 'fruiting' || pred.stage === 'harvest') {
       fruitingOrReady++;
-    } else if (
-      nextFruitDays === null ||
-      pred.daysToFruitSet < nextFruitDays
-    ) {
+    } else if (nextFruitDays === null || pred.daysToFruitSet < nextFruitDays) {
       nextFruitDays = pred.daysToFruitSet;
     }
   }
@@ -532,8 +531,7 @@ export function summarizeFarmPlot(
   const empty = Math.max(0, totalSlots - planted);
   const diseased = diseasedIndices.length;
   const healthy = Math.max(0, planted - diseased);
-  const healthyPct =
-    planted > 0 ? Math.round((healthy / planted) * 100) : 100;
+  const healthyPct = planted > 0 ? Math.round((healthy / planted) * 100) : 100;
 
   return {
     total: totalSlots,
@@ -557,33 +555,37 @@ export function applyDiagnosisToFarmSlot(
   farmId: string,
   slotIndex: number,
   disease: TomatoDiseaseClass,
-  note?: string
+  note?: string,
+  expectedUpdate?: string
 ): { layout: FarmPlotLayout; label: string } {
   const layout = loadFarmPlotLayout(farmId);
   const { totalSlots } = getPlotGridMetrics(layout.bedCount, layout.rowsPerBed);
-  const safeIdx = Math.max(0, Math.min(slotIndex, totalSlots - 1));
-  const placement = getPlantPlacement(safeIdx, layout.bedCount, layout.rowsPerBed);
+  const safeIdx = slotIndex;
+  const placement = getPlantPlacement(
+    safeIdx,
+    layout.bedCount,
+    layout.rowsPerBed
+  );
   const existing = layout.slots[safeIdx];
+  if (
+    !Number.isInteger(slotIndex) ||
+    slotIndex < 0 ||
+    slotIndex >= totalSlots ||
+    !existing ||
+    (expectedUpdate && existing.updatedAt !== expectedUpdate)
+  ) {
+    throw new Error(
+      'Riwayat tersimpan, tetapi petak berubah. Periksa kembali denah kebun.'
+    );
+  }
   const nowIso = new Date().toISOString();
-  const trimmedNote = note?.trim();
-
-  const nextSlot: PlantSlotData = existing
-    ? {
-        ...existing,
-        disease,
-        diseaseSource: 'ai',
-        note: trimmedNote || existing.note,
-        updatedAt: nowIso,
-      }
-    : {
-        plantedAt: getTodayIsoDate(),
-        variety: 'servo',
-        disease,
-        diseaseSource: 'ai',
-        note: trimmedNote || undefined,
-        updatedAt: nowIso,
-      };
-
+  const nextSlot: PlantSlotData = {
+    ...existing,
+    disease,
+    diseaseSource: 'ai',
+    note: note?.trim() || existing.note,
+    updatedAt: nowIso,
+  };
   const nextLayout: FarmPlotLayout = {
     ...layout,
     slots: {
@@ -593,7 +595,10 @@ export function applyDiagnosisToFarmSlot(
     updatedAt: nowIso,
   };
 
-  saveFarmPlotLayout(nextLayout);
+  if (!saveFarmPlotLayout(nextLayout))
+    throw new Error(
+      'Riwayat tersimpan tetapi denah lokal tidak dapat diperbarui.'
+    );
   return { layout: nextLayout, label: placement.label };
 }
 

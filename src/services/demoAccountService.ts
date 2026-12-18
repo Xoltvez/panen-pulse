@@ -8,6 +8,7 @@ import type {
   WeatherSnapshot,
 } from '@/types/domain';
 import {
+  canSeedFarmPlot,
   loadFarmPlotLayout,
   offsetIsoDate,
   saveFarmPlotLayout,
@@ -83,8 +84,11 @@ function seedDemoFarmAndPlotIfNeeded(): void {
       window.localStorage.setItem(DEMO_FARMS_KEY, JSON.stringify(starterFarms));
     }
 
-    const layout = loadFarmPlotLayout(DEMO_DEFAULT_FARM_ID);
-    if (Object.keys(layout.slots).length === 0) {
+    if (
+      canSeedFarmPlot(DEMO_DEFAULT_FARM_ID) &&
+      readJsonArray<Farm>(DEMO_FARMS_KEY).some((f) => f.id === DEMO_DEFAULT_FARM_ID)
+    ) {
+      const layout = loadFarmPlotLayout(DEMO_DEFAULT_FARM_ID);
       const today = getTodayIsoDate();
       const nowIso = new Date().toISOString();
       saveFarmPlotLayout({
@@ -93,10 +97,10 @@ function seedDemoFarmAndPlotIfNeeded(): void {
         rowsPerBed: 4,
         slots: {
           0: {
-            plantedAt: offsetIsoDate(today, -42),
+            plantedAt: offsetIsoDate(today, -68),
             variety: 'servo',
             disease: 'Healthy',
-            note: 'Fase berbuah muda, kanopi rimbun',
+            note: 'Contoh tanaman dewasa',
             updatedAt: nowIso,
           },
           1: {
@@ -113,10 +117,52 @@ function seedDemoFarmAndPlotIfNeeded(): void {
             updatedAt: nowIso,
           },
           4: {
-            plantedAt: offsetIsoDate(today, -62),
+            plantedAt: offsetIsoDate(today, -64),
             variety: 'servo',
             disease: 'Healthy',
-            note: 'Siap panen minggu ini',
+            note: 'Contoh fase panen',
+            updatedAt: nowIso,
+          },
+          5: {
+            plantedAt: offsetIsoDate(today, -35),
+            variety: 'gondol',
+            disease: 'Healthy',
+            updatedAt: nowIso,
+          },
+          6: {
+            plantedAt: offsetIsoDate(today, -66),
+            variety: 'servo',
+            disease: 'Healthy',
+            updatedAt: nowIso,
+          },
+          10: {
+            plantedAt: offsetIsoDate(today, -39),
+            variety: 'cherry',
+            disease: 'Healthy',
+            updatedAt: nowIso,
+          },
+          11: {
+            plantedAt: offsetIsoDate(today, -58),
+            variety: 'tymoti',
+            disease: 'Healthy',
+            updatedAt: nowIso,
+          },
+          13: {
+            plantedAt: offsetIsoDate(today, -61),
+            variety: 'cherry',
+            disease: 'Healthy',
+            updatedAt: nowIso,
+          },
+          14: {
+            plantedAt: offsetIsoDate(today, -28),
+            variety: 'servo',
+            disease: 'Healthy',
+            updatedAt: nowIso,
+          },
+          15: {
+            plantedAt: offsetIsoDate(today, -69),
+            variety: 'servo',
+            disease: 'Healthy',
             updatedAt: nowIso,
           },
           8: {
@@ -126,7 +172,7 @@ function seedDemoFarmAndPlotIfNeeded(): void {
             updatedAt: nowIso,
           },
           9: {
-            plantedAt: offsetIsoDate(today, -36),
+            plantedAt: offsetIsoDate(today, -60),
             variety: 'cherry',
             disease: 'Healthy',
             updatedAt: nowIso,
@@ -148,7 +194,9 @@ export function enableDemoSession(): void {
     // Ignore storage errors
   }
   seedDemoFarmAndPlotIfNeeded();
-  window.dispatchEvent(new CustomEvent(DEMO_AUTH_CHANGE_EVENT, { detail: true }));
+  window.dispatchEvent(
+    new CustomEvent(DEMO_AUTH_CHANGE_EVENT, { detail: true })
+  );
 }
 
 export function disableDemoSession(): void {
@@ -180,12 +228,17 @@ function writeJson(key: string, value: unknown): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage quota errors
+    throw new Error(
+      'Data demo belum tersimpan. Periksa ruang penyimpanan perangkat ini.'
+    );
   }
 }
 
 function generateLocalId(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -249,7 +302,9 @@ export function deleteDemoFarm(farmId: string): void {
 // ============================================================================
 // Demo Diagnoses CRUD (Stores ONLY real ONNX inference results run by user)
 // ============================================================================
-async function createCompactThumbnailDataUrl(file: File): Promise<string | null> {
+async function createCompactThumbnailDataUrl(
+  file: File
+): Promise<string | null> {
   if (typeof document === 'undefined' || typeof URL === 'undefined') {
     return null;
   }
@@ -262,7 +317,10 @@ async function createCompactThumbnailDataUrl(file: File): Promise<string | null>
       el.src = objectUrl;
     });
     const maxDim = 320;
-    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+    const scale = Math.min(
+      1,
+      maxDim / Math.max(img.width || 1, img.height || 1)
+    );
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));
     const canvas = document.createElement('canvas');
@@ -291,7 +349,7 @@ export async function saveDemoDiagnosisRecord(params: {
 }): Promise<DiagnosisRecord> {
   const farms = listDemoFarms();
   const matchedFarm = params.farmId
-    ? farms.find((f) => f.id === params.farmId) ?? null
+    ? (farms.find((f) => f.id === params.farmId) ?? null)
     : null;
   const thumbUrl = params.imageFile
     ? await createCompactThumbnailDataUrl(params.imageFile)
@@ -390,7 +448,7 @@ export function saveDemoWeatherRecord(
 ): void {
   const farms = listDemoFarms();
   const matchedFarm = farmId
-    ? farms.find((f) => f.id === farmId) ?? null
+    ? (farms.find((f) => f.id === farmId) ?? null)
     : null;
   const parsedObserved = new Date(snapshot.current.observedAt);
   const safeObservedAt = Number.isNaN(parsedObserved.getTime())
@@ -416,10 +474,10 @@ export function saveDemoWeatherRecord(
     createdAt: new Date().toISOString(),
   };
 
-  const next = [record, ...readJsonArray<WeatherRecord>(DEMO_WEATHER_KEY)].slice(
-    0,
-    40
-  );
+  const next = [
+    record,
+    ...readJsonArray<WeatherRecord>(DEMO_WEATHER_KEY),
+  ].slice(0, 40);
   writeJson(DEMO_WEATHER_KEY, next);
 }
 

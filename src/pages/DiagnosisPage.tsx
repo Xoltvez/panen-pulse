@@ -83,7 +83,7 @@ const HELD_OUT_SAMPLES = [
 ] as const;
 
 export function DiagnosisPage() {
-  const { user, isLoading: isAuthLoading, isConfigured, signInAsDemo } = useAuth();
+  const { user, isLoading: isAuthLoading, isConfigured, signInAsDemo, isDemo } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -96,6 +96,7 @@ export function DiagnosisPage() {
   const [modelState, setModelState] = useState<ModelAvailabilityState>({
     status: 'loading',
   });
+  const exampleFile = useRef<File|null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageDimensions, setImageDimensions] = useState<{
     width: number;
@@ -131,6 +132,8 @@ export function DiagnosisPage() {
     'management'
   );
   const [notes, setNotes] = useState('');
+  const isExample = selectedFile !== null && selectedFile === exampleFile.current
+  const canMark = selectedSlotIndex !== null && !!farmPlotLayout?.slots[selectedSlotIndex] && !!result && !result.isUncertain && !isExample
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [savedFarmLink, setSavedFarmLink] = useState<{
@@ -343,6 +346,7 @@ export function DiagnosisPage() {
       setSelectedFile(file);
       setImageDimensions({ width: qc.width, height: qc.height });
 
+      exampleFile.current=file;
       await handleAnalyze(objectUrl);
     } catch (err) {
       setFileError(
@@ -352,14 +356,14 @@ export function DiagnosisPage() {
   };
 
   const handleSaveDiagnosis = async () => {
-    if (!result || !user || !isConfigured) return;
+    if (!result || !user || !isConfigured || isExample || isSaving) return;
     setIsSaving(true);
     setSaveError(null);
     setSaveMessage(null);
     setSavedFarmLink(null);
 
     const activeSlotLabel =
-      selectedFarmId && selectedSlotIndex !== null && farmPlotLayout
+      canMark && selectedFarmId && selectedSlotIndex !== null && farmPlotLayout
         ? getPlantPlacement(
             selectedSlotIndex,
             farmPlotLayout.bedCount,
@@ -382,12 +386,13 @@ export function DiagnosisPage() {
         imageDimensions,
       });
 
-      if (selectedFarmId && selectedSlotIndex !== null) {
+      if (canMark && selectedFarmId && selectedSlotIndex !== null) {
         const updated = applyDiagnosisToFarmSlot(
           selectedFarmId,
           selectedSlotIndex,
           result.predictedClass,
-          trimmedNotes || undefined
+          trimmedNotes || undefined,
+          farmPlotLayout?.slots[selectedSlotIndex]?.updatedAt
         );
         setFarmPlotLayout(updated.layout);
         setSavedFarmLink({
@@ -396,7 +401,7 @@ export function DiagnosisPage() {
           label: updated.label,
         });
         setSaveMessage(
-          `Hasil diagnosis tersimpan ke Supabase dan status daun Petak ${updated.label} di Kebun Saya telah diperbarui.`
+          `Hasil skrining tersimpan di ${isDemo?"browser ini":"Supabase"} dan status daun Petak ${updated.label} di Kebun Saya telah diperbarui.`
         );
       } else {
         if (selectedFarmId) {
@@ -407,7 +412,7 @@ export function DiagnosisPage() {
           });
         }
         setSaveMessage(
-          'Hasil diagnosis dan foto daun berhasil disimpan ke Supabase.'
+          isDemo ? 'Hasil skrining dan pratinjau foto tersimpan di browser ini.' : 'Hasil diagnosis dan foto daun berhasil disimpan ke Supabase.'
         );
       }
     } catch (err) {
@@ -904,7 +909,7 @@ export function DiagnosisPage() {
                 </div>
               </div>
 
-              {guide && (
+              {guide && !result.isUncertain && (
                 <div className="rounded-2xl border border-[#E6E8E3] bg-white p-4 space-y-3">
                   {guide.recommendedTreatments.length > 0 ? (
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1018,7 +1023,7 @@ export function DiagnosisPage() {
                 <p className="text-xs font-semibold text-[#18231D]">
                   Simpan ke Riwayat Kebun
                 </p>
-                {!isConfigured || !user ? (
+                {isExample ? <p className="text-sm text-[#52665B]">Foto latihan tidak disimpan dan tidak mengubah kebun. Pilih Ganti Foto untuk memindai daun Anda.</p> : !isConfigured || !user ? (
                   <p className="text-xs text-[#718078]">
                     <Link to="/login" className="font-semibold text-[#174C38] underline">
                       Masuk ke akun Supabase
@@ -1031,7 +1036,7 @@ export function DiagnosisPage() {
                       <SelectDropdown
                         ariaLabel="Pilih Kebun"
                         value={selectedFarmId}
-                        onChange={setSelectedFarmId}
+                        onChange={id=>{setSelectedSlotIndex(null);setSelectedFarmId(id)}}
                         className="w-full"
                         options={[
                           { value: '', label: 'Tanpa Kebun Spesifik' },
@@ -1050,7 +1055,7 @@ export function DiagnosisPage() {
                         className="h-10 rounded-xl border border-[#E3E7DF] bg-white px-3 text-xs text-[#18231D] placeholder:text-[#9AA49D] focus:border-[#174C38] focus:outline-none"
                       />
                     </div>
-                    {selectedFarmId && farmPlotLayout && (
+                    {selectedFarmId && farmPlotLayout && !result.isUncertain && (
                       <div className="rounded-xl border border-[#DCE3D9] bg-white p-3 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold text-[#18231D]">
@@ -1190,6 +1195,7 @@ export function DiagnosisPage() {
                             ).label;
                             const existingSlot =
                               farmPlotLayout.slots[selectedSlotIndex] ?? null;
+                            if(!existingSlot)return <p className="text-xs text-[#52665B]">Petak kosong. Hasil hanya tersimpan di riwayat tanpa menambah tanaman.</p>
                             const existingDiseaseName = existingSlot
                               ? (DISEASE_GUIDES[
                                   existingSlot.disease
@@ -1274,7 +1280,7 @@ export function DiagnosisPage() {
                       isLoading={isSaving}
                       leftIcon={<Save className="h-3.5 w-3.5" />}
                     >
-                      {selectedSlotIndex !== null && farmPlotLayout
+                      {canMark && selectedSlotIndex !== null && farmPlotLayout
                         ? (() => {
                             const slotLabel = getPlantPlacement(
                               selectedSlotIndex,

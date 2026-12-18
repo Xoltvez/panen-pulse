@@ -378,7 +378,7 @@ export function HistoryPage() {
               </div>
             </Card>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {filtered.map((item) => {
                 const guide = DISEASE_GUIDES[item.predictedClass];
                 const tone =
@@ -399,7 +399,7 @@ export function HistoryPage() {
                   <Card
                     key={item.id}
                     interactive
-                    className="flex flex-col justify-between p-4"
+                    className="flex min-w-0 flex-col justify-between p-4"
                   >
                     <div className="flex gap-3">
                       <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-[#F6F7F4] flex items-center justify-center">
@@ -433,7 +433,7 @@ export function HistoryPage() {
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E6E8E3] pt-3">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E8E3] pt-3">
                       <div className="flex items-center gap-3">
                         <button
                           type="button"

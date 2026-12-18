@@ -39,6 +39,7 @@ import {
 } from '@/services/farmService';
 import {
   loadFarmPlotLayout,
+  parseFarmSlotFromNotes,
   saveFarmPlotLayout,
   summarizeFarmPlot,
   type FarmPlotLayout,
@@ -59,7 +60,15 @@ export function FarmsPage() {
   useBentoReveal(containerRef);
 
   const requestedFarmId = searchParams.get('farmId');
-  const requestedSlotParam = searchParams.get('slot');
+  const label = searchParams.get('petak');
+  const qrIndex =
+    requestedFarmId && label && /^B[1-6]-([1-9]|1[0-6])$/.test(label)
+      ? parseFarmSlotFromNotes(requestedFarmId, '[Petak ' + label + ']')
+          ?.slotIndex
+      : undefined;
+  const requestedSlotParam = label
+    ? (qrIndex?.toString() ?? null)
+    : searchParams.get('slot');
   const initialSlotIndex = useMemo(() => {
     if (requestedSlotParam === null || requestedSlotParam.trim() === '') {
       return null;
@@ -96,7 +105,9 @@ export function FarmsPage() {
       const data = await listFarms();
       setFarms(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat daftar kebun.');
+      setError(
+        err instanceof Error ? err.message : 'Gagal memuat daftar kebun.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -109,14 +120,16 @@ export function FarmsPage() {
   const selectedFarm = useMemo(
     () =>
       selectedFarmId
-        ? farms.find((f) => f.id === selectedFarmId) ?? null
+        ? (farms.find((f) => f.id === selectedFarmId) ?? null)
         : null,
     [farms, selectedFarmId]
   );
 
   useEffect(() => {
     if (!requestedFarmId || farms.length === 0) return;
-    if (deepLinkedRef.current === `${requestedFarmId}:${requestedSlotParam ?? ''}`) {
+    if (
+      deepLinkedRef.current === `${requestedFarmId}:${requestedSlotParam ?? ''}`
+    ) {
       return;
     }
     const matched = farms.find((f) => f.id === requestedFarmId);
@@ -128,7 +141,11 @@ export function FarmsPage() {
   }, [requestedFarmId, requestedSlotParam, farms]);
 
   useEffect(() => {
-    if (selectedFarmId && !farms.some((f) => f.id === selectedFarmId) && !isLoading) {
+    if (
+      selectedFarmId &&
+      !farms.some((f) => f.id === selectedFarmId) &&
+      !isLoading
+    ) {
       setSelectedFarmId(null);
       setPlotLayout(null);
     }
@@ -146,8 +163,14 @@ export function FarmsPage() {
   };
 
   const handleChangePlotLayout = useCallback((next: FarmPlotLayout) => {
+    if (!saveFarmPlotLayout(next)) {
+      setError(
+        'Denah belum tersimpan. Periksa ruang penyimpanan perangkat ini.'
+      );
+      return;
+    }
+    setError(null);
     setPlotLayout(next);
-    saveFarmPlotLayout(next);
     setLayoutVersion((v) => v + 1);
   }, []);
 
@@ -206,9 +229,7 @@ export function FarmsPage() {
       setFarms((prev) => prev.filter((item) => item.id !== farmToDelete.id));
       setFarmToDelete(null);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal menghapus kebun.'
-      );
+      setError(err instanceof Error ? err.message : 'Gagal menghapus kebun.');
     } finally {
       setIsDeleting(false);
     }
@@ -216,10 +237,11 @@ export function FarmsPage() {
 
   return (
     <AppShell
+      compactHeader={!!selectedFarm}
       title={selectedFarm ? selectedFarm.name : 'Kebun Saya'}
       subtitle={
         selectedFarm
-          ? `${selectedFarm.location}${selectedFarm.notes ? ` · ${selectedFarm.notes}` : ''}`
+          ? selectedFarm.location
           : 'Pilih kartu kebun untuk memetakan bibit baru di 3D, mengatur bedengan, dan memantau prediksi muncul buah.'
       }
       headerRight={
@@ -229,20 +251,22 @@ export function FarmsPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-10 rounded-full bg-white px-4"
+                className="h-10 rounded-full bg-white px-3 sm:px-4"
+                aria-label="Daftar Kebun"
                 onClick={handleCloseFarm3D}
                 leftIcon={<ArrowLeft className="h-4 w-4" />}
               >
-                Daftar Kebun
+                <span className="hidden sm:inline">Daftar Kebun</span>
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 className="h-10 rounded-full bg-white px-3.5"
+                aria-label="Ubah Info"
                 onClick={() => openEditModal(selectedFarm)}
                 leftIcon={<Pencil className="h-3.5 w-3.5" />}
               >
-                Ubah Info
+                <span className="hidden sm:inline">Ubah Info</span>
               </Button>
             </div>
           ) : (
@@ -275,13 +299,26 @@ export function FarmsPage() {
       ) : selectedFarm && plotLayout ? (
         <div className="space-y-4">
           {error && <Alert tone="danger">{error}</Alert>}
+          {label &&
+            selectedFarm.id === requestedFarmId &&
+            qrIndex === undefined && (
+              <Alert tone="warning">
+                Petak QR tidak ditemukan pada denah perangkat ini. Periksa
+                ukuran bedengan.
+              </Alert>
+            )}
 
-          <Suspense fallback={<Skeleton className="h-[480px] rounded-[24px]" />}>
+          <Suspense
+            fallback={<Skeleton className="h-[480px] rounded-[24px]" />}
+          >
             <FarmPlot3DVisualizer
+              key={user.id + selectedFarm.id}
               farmName={selectedFarm.name}
               farmLocation={selectedFarm.location}
               layout={plotLayout}
-              initialSlotIndex={initialSlotIndex}
+              initialSlotIndex={
+                selectedFarm.id === requestedFarmId ? initialSlotIndex : null
+              }
               onChangeLayout={handleChangePlotLayout}
             />
           </Suspense>
@@ -304,7 +341,7 @@ export function FarmsPage() {
             <Card data-bento>
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <MetricIllustration kind="farm" size="lg" />
-                <h3 className="mt-4 text-base font-semibold text-[#18231D]">
+                <h3 className="mt-4 break-words text-base font-semibold text-[#18231D]">
                   Belum Ada Kebun Terdaftar
                 </h3>
                 <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#718078]">
@@ -324,28 +361,56 @@ export function FarmsPage() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {farms.map((farm) => {
-                const summary = summarizeFarmPlot(loadFarmPlotLayout(farm.id));
+                const farmLayout = loadFarmPlotLayout(farm.id);
+                const summary = summarizeFarmPlot(farmLayout);
 
                 return (
                   <Card
                     key={farm.id}
                     data-bento
                     interactive
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => handleOpenFarm3D(farm.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleOpenFarm3D(farm.id);
-                      }
-                    }}
-                    className="group flex flex-col justify-between transition-all cursor-pointer select-none hover:border-[#174C38]/40"
+                    className="group relative min-w-0 flex flex-col justify-between transition-all cursor-pointer select-none hover:border-[#174C38]/40"
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <MetricIllustration kind="farm" size="md" />
-                        <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div
+                          className="flex gap-1.5 items-center rounded-2xl bg-[#ECF5E6] px-3 py-2"
+                          aria-hidden="true"
+                        >
+                          {Array.from(
+                            { length: farmLayout.bedCount },
+                            (_, bed) => (
+                              <div
+                                className="grid grid-cols-2 gap-0.5 rounded-md bg-[#D3E4CB] p-1"
+                                key={bed}
+                              >
+                                {Array.from(
+                                  { length: farmLayout.rowsPerBed * 2 },
+                                  (_, i) => {
+                                    const slot =
+                                      farmLayout.slots[
+                                        bed * farmLayout.rowsPerBed * 2 + i
+                                      ];
+                                    return (
+                                      <i
+                                        key={i}
+                                        className="block size-1.5 rounded-full"
+                                        style={{
+                                          background: !slot
+                                            ? '#fff'
+                                            : slot.disease === 'Healthy'
+                                              ? '#347251'
+                                              : '#c57422',
+                                        }}
+                                      />
+                                    );
+                                  }
+                                )}
+                              </div>
+                            )
+                          )}
+                        </div>
+                        <div className="relative z-10 flex items-center gap-1">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -374,7 +439,7 @@ export function FarmsPage() {
                       <h3 className="mt-4 text-base font-semibold text-[#18231D] group-hover:text-[#174C38] transition-colors">
                         {farm.name}
                       </h3>
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#718078]">
+                      <p className="mt-1 inline-flex max-w-full items-center gap-1.5 text-xs break-all text-[#52665B]">
                         <MapPin className="h-3.5 w-3.5 text-[#174C38]" />
                         {farm.location}
                       </p>
@@ -406,7 +471,7 @@ export function FarmsPage() {
                             ? 'Lahan kosong'
                             : summary.diseased > 0
                               ? `${summary.diseased} bergejala`
-                              : 'Semua sehat'}
+                              : 'Tanpa gejala tercatat'}
                         </Badge>
                       </div>
 
@@ -417,13 +482,19 @@ export function FarmsPage() {
                       )}
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E6E8E3] pt-3">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E8E3] pt-3">
                       <p className="text-[11px] text-[#9AA49D]">
                         Diperbarui: {formatIndonesianDate(farm.updatedAt)}
                       </p>
                       <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE3DA] bg-[#F7F9F6] px-2.5 py-1 text-[11px] font-semibold text-[#174C38] group-hover:bg-[#174C38] group-hover:text-white transition-colors">
                         <SlidersHorizontal className="h-3 w-3" />
-                        <span>Kelola Kebun</span>
+                        <button
+                          className="cursor-pointer after:absolute after:inset-0 after:rounded-[22px]"
+                          aria-label={'Buka Kebun 3D ' + farm.name}
+                          onClick={() => handleOpenFarm3D(farm.id)}
+                        >
+                          Kebun 3D
+                        </button>
                       </span>
                     </div>
                   </Card>

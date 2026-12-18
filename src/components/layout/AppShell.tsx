@@ -749,22 +749,24 @@ export function AppShell({
   title,
   subtitle,
   headerRight,
+  compactHeader,
   children,
 }: {
   title: string;
   subtitle?: string;
   headerRight?: ReactNode;
+  compactHeader?: boolean;
   children: ReactNode;
 }) {
   return (
     <>
-      <div className="mb-5 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#18231D]">
+      <div className={compactHeader ? "mb-3 flex items-center justify-between gap-2 sm:mb-5" : "mb-5 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"}>
+        <div className="min-w-0">
+          <h1 className={compactHeader ? "truncate text-lg font-semibold tracking-tight text-[#18231D] sm:text-2xl" : "font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#18231D]"}>
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-0.5 text-xs sm:text-[13px] text-[#718078]">
+            <p className={compactHeader?"mt-0.5 truncate text-xs text-[#52665B]":"mt-0.5 text-xs sm:text-[13px] text-[#718078]"}>
               {subtitle}
             </p>
           )}

@@ -297,6 +297,7 @@ export function PlantsPage() {
       slots: {
         ...layout.slots,
         [slotIdx]: {
+          cycleId: existing ? existing.cycleId : nowIso,
           plantedAt: plantedAt || todayIso,
           variety,
           disease,
@@ -311,7 +312,10 @@ export function PlantsPage() {
       updatedAt: nowIso,
     };
 
-    saveFarmPlotLayout(nextLayout);
+    if (!saveFarmPlotLayout(nextLayout)) {
+      setFormError('Tanaman belum tersimpan. Periksa ruang penyimpanan perangkat.');
+      return;
+    }
     setVersion((v) => v + 1);
     setModalOpen(false);
   };
