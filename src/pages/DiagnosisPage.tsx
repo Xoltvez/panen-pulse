@@ -23,7 +23,6 @@ import {
   FlaskConical,
   Lock,
   LogIn,
-  Sparkles,
   UserPlus,
   History,
   Sprout,
@@ -501,7 +500,6 @@ export function DiagnosisPage() {
               size="md"
               className="rounded-full border-[#174C38]/35 bg-[#F4FAF6] px-6 font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
               onClick={signInAsDemo}
-              leftIcon={<Sparkles className="h-4 w-4 text-[#1D9A5C]" />}
             >
               Coba Akun Demo
             </Button>

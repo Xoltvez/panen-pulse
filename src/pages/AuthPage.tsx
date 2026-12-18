@@ -1,13 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Circle,
-  Eye,
-  EyeOff,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -494,19 +487,14 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               </div>
 
               <div className="rounded-2xl border border-[#CBEAD6] bg-[#F4FAF6] p-3.5 space-y-2.5">
-                <div className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#174C38] text-[#B8E986]">
-                    <Sparkles className="h-3.5 w-3.5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#18231D]">
-                      Coba Langsung dengan Akun Demo
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
-                      Masuk ke Dashboard, AI Diagnosis, Kebun 3D, dan Analitik
-                      tanpa registrasi. Data demo tersimpan lokal di browser ini.
-                    </p>
-                  </div>
+                <div>
+                  <p className="text-xs font-semibold text-[#18231D]">
+                    Coba Langsung dengan Akun Demo
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+                    Masuk ke Dashboard, AI Diagnosis, Kebun 3D, dan Analitik
+                    tanpa registrasi. Data demo tersimpan lokal di browser ini.
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -517,7 +505,6 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                     signInAsDemo();
                     navigate(redirectTarget, { replace: true });
                   }}
-                  leftIcon={<Sparkles className="h-4 w-4 text-[#1D9A5C]" />}
                 >
                   Masuk dengan Akun Demo
                 </Button>
