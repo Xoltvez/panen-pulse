@@ -36,7 +36,7 @@ import type { DiagnosisRecord, Farm, WeatherSnapshot } from '@/types/domain';
 import { formatConfidencePercent, formatIndonesianDate } from '@/lib/utils';
 
 export function DashboardPage() {
-  const { user, isConfigured, isLoading: authLoading } = useAuth();
+  const { user, isConfigured, isLoading: authLoading, isDemo, signOut } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement>(null);
   useBentoReveal(containerRef);
@@ -240,6 +240,24 @@ export function DashboardPage() {
       }
     >
       <div ref={containerRef}>
+        {isDemo && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#CBEAD6] bg-[#ECFDF5] px-4 py-2.5 text-xs text-[#14532D]">
+            <p className="leading-relaxed">
+              <strong>Mode Akun Demo aktif</strong> (<code>demo@panenpulse.id</code>)
+              {' · '}Seluruh fitur terbuka dengan data lokal sementara di browser ini.
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/register"
+                onClick={() => void signOut()}
+                className="rounded-full bg-[#174C38] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#103B2D] transition-colors"
+              >
+                Buat Akun Permanen
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Row 1: Weather + Greenhouse Hero Scanner */}
         <div
           data-tour="dashboard-weather-scanner"

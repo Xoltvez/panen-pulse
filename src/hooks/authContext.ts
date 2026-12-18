@@ -7,6 +7,8 @@ export interface AuthContextValue {
   session: Session | null;
   isLoading: boolean;
   isConfigured: boolean;
+  isDemo: boolean;
+  signInAsDemo: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -15,5 +17,7 @@ export const AuthContext = createContext<AuthContextValue>({
   session: null,
   isLoading: false,
   isConfigured: isSupabaseConfigured,
+  isDemo: false,
+  signInAsDemo: () => {},
   signOut: async () => {},
 });

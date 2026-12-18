@@ -5,6 +5,14 @@ import {
   getCachedData,
   invalidateCacheByPrefix,
 } from '@/lib/dataCache';
+import {
+  deleteDemoWeatherRecord,
+  getDemoProfile,
+  isDemoModeActive,
+  listDemoWeatherRecords,
+  saveDemoWeatherRecord,
+  upsertDemoProfile,
+} from '@/services/demoAccountService';
 import type { UserProfile, WeatherRecord, WeatherSnapshot } from '@/types/domain';
 
 interface ProfileRow {
@@ -38,6 +46,7 @@ export async function getUserProfile(
   userId: string,
   options?: { force?: boolean }
 ): Promise<UserProfile | null> {
+  if (isDemoModeActive()) return getDemoProfile();
   if (!supabase) return null;
   return fetchWithCache<UserProfile | null>(
     `profile:${userId}`,
@@ -72,6 +81,7 @@ export async function ensureFarmerProfile(
   userId: string,
   fallbackFullName?: string
 ): Promise<UserProfile | null> {
+  if (isDemoModeActive()) return getDemoProfile();
   if (!supabase) return null;
   const existing = await getUserProfile(userId);
   if (existing) return existing;
@@ -104,6 +114,10 @@ export async function upsertUserProfile(
   userId: string,
   input: { fullName: string; defaultLocation: string }
 ): Promise<UserProfile> {
+  if (isDemoModeActive()) {
+    invalidateCacheByPrefix(`profile:${userId}`);
+    return upsertDemoProfile(input);
+  }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
 
   const { data, error } = await supabase
@@ -132,6 +146,11 @@ export async function saveWeatherRecord(
   snapshot: WeatherSnapshot,
   farmId?: string | null
 ): Promise<void> {
+  if (isDemoModeActive()) {
+    saveDemoWeatherRecord(snapshot, farmId);
+    invalidateCacheByPrefix('weather-records:');
+    return;
+  }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
 
   const parsedObserved = new Date(snapshot.current.observedAt);
@@ -162,6 +181,7 @@ export function getCachedWeatherRecords(
   limit = 20,
   farmId?: string
 ): WeatherRecord[] | undefined {
+  if (isDemoModeActive()) return listDemoWeatherRecords(limit, farmId);
   const key = `weather-records:${farmId ?? 'all'}`;
   const cached = getCachedData<WeatherRecord[]>(key);
   return cached ? cached.slice(0, limit) : undefined;
@@ -172,6 +192,7 @@ export async function listWeatherRecords(
   farmId?: string,
   options?: { force?: boolean }
 ): Promise<WeatherRecord[]> {
+  if (isDemoModeActive()) return listDemoWeatherRecords(limit, farmId);
   if (!supabase) return [];
 
   const cacheKey = `weather-records:${farmId ?? 'all'}`;
@@ -239,6 +260,11 @@ export async function listWeatherRecords(
 }
 
 export async function deleteWeatherRecord(recordId: string): Promise<void> {
+  if (isDemoModeActive()) {
+    deleteDemoWeatherRecord(recordId);
+    invalidateCacheByPrefix('weather-records:');
+    return;
+  }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
   const { error } = await supabase
     .from('weather_records')

@@ -5,6 +5,12 @@ import {
   getCachedData,
   invalidateCacheByPrefix,
 } from '@/lib/dataCache';
+import {
+  deleteDemoDiagnosisRecord,
+  isDemoModeActive,
+  listDemoDiagnoses,
+  saveDemoDiagnosisRecord,
+} from '@/services/demoAccountService';
 import type {
   ClassProbability,
   DiagnosisRecord,
@@ -40,6 +46,7 @@ function sanitizeFileName(name: string): string {
 }
 
 export function getCachedDiagnoses(limit = 50): DiagnosisRecord[] | undefined {
+  if (isDemoModeActive()) return listDemoDiagnoses(limit);
   const cached = getCachedData<DiagnosisRecord[]>(DIAGNOSES_CACHE_KEY);
   return cached ? cached.slice(0, limit) : undefined;
 }
@@ -48,6 +55,7 @@ export async function listDiagnoses(
   limit = 50,
   options?: { force?: boolean }
 ): Promise<DiagnosisRecord[]> {
+  if (isDemoModeActive()) return listDemoDiagnoses(limit);
   if (!supabase) return [];
 
   const fetchLimit = Math.max(limit, DEFAULT_DIAGNOSES_FETCH_LIMIT);
@@ -129,6 +137,11 @@ export async function saveDiagnosisRecord(params: {
   imageFile?: File | null;
   imageDimensions?: { width: number; height: number } | null;
 }): Promise<DiagnosisRecord> {
+  if (isDemoModeActive()) {
+    const saved = await saveDemoDiagnosisRecord(params);
+    invalidateCacheByPrefix('diagnoses:');
+    return saved;
+  }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
 
   const {
@@ -217,6 +230,11 @@ export async function saveDiagnosisRecord(params: {
 }
 
 export async function deleteDiagnosisRecord(record: DiagnosisRecord): Promise<void> {
+  if (isDemoModeActive()) {
+    deleteDemoDiagnosisRecord(record.id);
+    invalidateCacheByPrefix('diagnoses:');
+    return;
+  }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
 
   if (record.imagePath) {

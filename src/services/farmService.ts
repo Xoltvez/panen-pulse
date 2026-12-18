@@ -5,6 +5,13 @@ import {
   getCachedData,
   invalidateCacheByPrefix,
 } from '@/lib/dataCache';
+import {
+  createDemoFarm,
+  deleteDemoFarm,
+  isDemoModeActive,
+  listDemoFarms,
+  updateDemoFarm,
+} from '@/services/demoAccountService';
 import type { Farm } from '@/types/domain';
 
 const FARMS_CACHE_KEY = 'farms:list';
@@ -32,10 +39,12 @@ function mapFarm(row: FarmRow): Farm {
 }
 
 export function getCachedFarms(): Farm[] | undefined {
+  if (isDemoModeActive()) return listDemoFarms();
   return getCachedData<Farm[]>(FARMS_CACHE_KEY);
 }
 
 export async function listFarms(options?: { force?: boolean }): Promise<Farm[]> {
+  if (isDemoModeActive()) return listDemoFarms();
   if (!supabase) return [];
   return fetchWithCache<Farm[]>(
     FARMS_CACHE_KEY,
@@ -58,6 +67,10 @@ export async function createFarm(input: {
   location: string;
   notes?: string;
 }): Promise<Farm> {
+  if (isDemoModeActive()) {
+    invalidateCacheByPrefix('farms:');
+    return createDemoFarm(input);
+  }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
 
   const { data, error } = await supabase
@@ -79,6 +92,10 @@ export async function updateFarm(
   farmId: string,
   input: { name: string; location: string; notes?: string }
 ): Promise<Farm> {
+  if (isDemoModeActive()) {
+    invalidateCacheByPrefix('farms:');
+    return updateDemoFarm(farmId, input);
+  }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
 
   const { data, error } = await supabase
@@ -98,6 +115,11 @@ export async function updateFarm(
 }
 
 export async function deleteFarm(farmId: string): Promise<void> {
+  if (isDemoModeActive()) {
+    deleteDemoFarm(farmId);
+    invalidateCacheByPrefix('farms:');
+    return;
+  }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
 
   const { error } = await supabase.from('farms').delete().eq('id', farmId);

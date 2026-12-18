@@ -167,7 +167,7 @@ const USAGE_GUIDE_STEPS = [
 ];
 
 export function SettingsPage() {
-  const { user, isConfigured, signOut } = useAuth();
+  const { user, isConfigured, isDemo, signOut } = useAuth();
   const navigate = useNavigate();
   const [activeCategory, setActiveCategory] =
     useState<SettingsCategoryId>('account');
@@ -305,7 +305,11 @@ export function SettingsPage() {
     setSaveError(null);
     try {
       await upsertUserProfile(user.id, { fullName, defaultLocation });
-      setSaveMessage('Profil petani berhasil diperbarui di Supabase.');
+      setSaveMessage(
+        isDemo
+          ? 'Profil Akun Demo berhasil diperbarui di browser ini.'
+          : 'Profil petani berhasil diperbarui di Supabase.'
+      );
     } catch (err) {
       setSaveError(
         err instanceof Error ? err.message : 'Gagal menyimpan profil.'
@@ -585,9 +589,16 @@ export function SettingsPage() {
                   <span className="shrink-0 text-xs text-[#718078]">
                     Pengguna Saat Ini
                   </span>
-                  <span className="min-w-0 truncate text-right text-xs font-semibold text-[#18231D]">
-                    {user?.email ?? 'Belum Masuk'}
-                  </span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isDemo && (
+                      <Badge tone="forest" className="shrink-0">
+                        Akun Demo
+                      </Badge>
+                    )}
+                    <span className="min-w-0 truncate text-right text-xs font-semibold text-[#18231D]">
+                      {user?.email ?? 'Belum Masuk'}
+                    </span>
+                  </div>
                 </div>
 
                 {user && isConfigured ? (
@@ -660,7 +671,13 @@ export function SettingsPage() {
                   title="Ganti Kata Sandi"
                   description="Perbarui kata sandi akun Anda secara berkala untuk menjaga keamanan."
                 />
-                {user && isConfigured ? (
+                {isDemo ? (
+                  <Alert tone="info">
+                    Penggantian kata sandi tidak tersedia pada Akun Demo. Daftar
+                    akun permanen untuk menyimpan data dan keamanan akun di
+                    cloud Supabase.
+                  </Alert>
+                ) : user && isConfigured ? (
                   <form onSubmit={handleUpdatePassword} className="space-y-3">
                     {passwordMessage && (
                       <Alert tone="healthy">{passwordMessage}</Alert>

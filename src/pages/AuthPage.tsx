@@ -1,6 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  Eye,
+  EyeOff,
+  Sparkles,
+} from 'lucide-react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -50,7 +57,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTarget = resolveSafeRedirectPath(searchParams.get('redirect'));
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, signInAsDemo } = useAuth();
   const [rememberMe, setRememberMe] = useState(
     () => readRememberedEmailSync().rememberMe
   );
@@ -476,6 +483,47 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   : 'Kirim Tautan Reset'}
             </Button>
           </form>
+
+          {mode !== 'forgot' && (
+            <div className="mt-5 space-y-3">
+              <div className="relative flex items-center justify-center">
+                <div className="w-full border-t border-[#E3E7DF]" />
+                <span className="absolute bg-white px-3 text-[11px] font-medium text-[#808F86]">
+                  atau akses instan
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-[#CBEAD6] bg-[#F4FAF6] p-3.5 space-y-2.5">
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#174C38] text-[#B8E986]">
+                    <Sparkles className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#18231D]">
+                      Coba Langsung dengan Akun Demo
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+                      Masuk ke Dashboard, AI Diagnosis, Kebun 3D, dan Analitik
+                      tanpa registrasi. Data demo tersimpan lokal di browser ini.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
+                  onClick={() => {
+                    signInAsDemo();
+                    navigate(redirectTarget, { replace: true });
+                  }}
+                  leftIcon={<Sparkles className="h-4 w-4 text-[#1D9A5C]" />}
+                >
+                  Masuk dengan Akun Demo
+                </Button>
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 flex flex-col gap-2 border-t border-[#E3E7DF] pt-4 text-center text-xs text-[#718078]">
             {mode === 'login' && (

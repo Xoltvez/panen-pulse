@@ -23,6 +23,7 @@ import {
   FlaskConical,
   Lock,
   LogIn,
+  Sparkles,
   UserPlus,
   History,
   Sprout,
@@ -83,7 +84,7 @@ const HELD_OUT_SAMPLES = [
 ] as const;
 
 export function DiagnosisPage() {
-  const { user, isLoading: isAuthLoading, isConfigured } = useAuth();
+  const { user, isLoading: isAuthLoading, isConfigured, signInAsDemo } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -494,11 +495,21 @@ export function DiagnosisPage() {
                 Masuk ke Akun
               </Button>
             </Link>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              className="rounded-full border-[#174C38]/35 bg-[#F4FAF6] px-6 font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
+              onClick={signInAsDemo}
+              leftIcon={<Sparkles className="h-4 w-4 text-[#1D9A5C]" />}
+            >
+              Coba Akun Demo
+            </Button>
             <Link to="/register">
               <Button
                 variant="outline"
                 size="md"
-                className="rounded-full bg-white px-6"
+                className="rounded-full bg-white px-5"
                 leftIcon={<UserPlus className="h-4 w-4" />}
               >
                 Daftar Akun Baru
