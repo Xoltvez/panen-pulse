@@ -53,7 +53,7 @@ const NAV_SECTIONS: NavSection[] = [
         to: '/dashboard',
         label: 'Dashboard',
         icon: LayoutGrid,
-        activeBadge: 'bg-[#1D9A5C]/25 text-[#B8E986]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
         activeText: 'text-[#B8E986]',
         mobileBg: 'bg-[#EAF4EE]',
         mobileAccent: 'text-[#174C38]',
@@ -62,8 +62,8 @@ const NAV_SECTIONS: NavSection[] = [
         to: '/diagnosis',
         label: 'AI Diagnosis',
         icon: ScanLine,
-        activeBadge: 'bg-[#10B981]/25 text-[#6EE7B7]',
-        activeText: 'text-[#6EE7B7]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
+        activeText: 'text-[#B8E986]',
         mobileBg: 'bg-[#E6F7EE]',
         mobileAccent: 'text-[#1D9A5C]',
       },
@@ -71,17 +71,17 @@ const NAV_SECTIONS: NavSection[] = [
         to: '/farms',
         label: 'Kebun Saya',
         icon: Sprout,
-        activeBadge: 'bg-[#14B8A6]/25 text-[#5EEAD4]',
-        activeText: 'text-[#5EEAD4]',
-        mobileBg: 'bg-[#E7F6F5]',
-        mobileAccent: 'text-[#0D9488]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
+        activeText: 'text-[#B8E986]',
+        mobileBg: 'bg-[#E6F7EE]',
+        mobileAccent: 'text-[#174C38]',
       },
       {
         to: '/plants',
         label: 'Data Tanaman',
         icon: Leaf,
-        activeBadge: 'bg-[#22C55E]/25 text-[#86EFAC]',
-        activeText: 'text-[#86EFAC]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
+        activeText: 'text-[#B8E986]',
         mobileBg: 'bg-[#ECFDF5]',
         mobileAccent: 'text-[#15803D]',
       },
@@ -94,28 +94,28 @@ const NAV_SECTIONS: NavSection[] = [
         to: '/weather',
         label: 'Cuaca',
         icon: CloudSun,
-        activeBadge: 'bg-[#3B82F6]/28 text-[#93C5FD]',
-        activeText: 'text-[#93C5FD]',
-        mobileBg: 'bg-[#EBF4FD]',
-        mobileAccent: 'text-[#2563EB]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
+        activeText: 'text-[#B8E986]',
+        mobileBg: 'bg-[#E6F7EE]',
+        mobileAccent: 'text-[#174C38]',
       },
       {
         to: '/history',
         label: 'Riwayat',
         icon: History,
-        activeBadge: 'bg-[#6366F1]/28 text-[#A5B4FC]',
-        activeText: 'text-[#A5B4FC]',
-        mobileBg: 'bg-[#EEF0FD]',
-        mobileAccent: 'text-[#4F46E5]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
+        activeText: 'text-[#B8E986]',
+        mobileBg: 'bg-[#E6F7EE]',
+        mobileAccent: 'text-[#174C38]',
       },
       {
         to: '/insights',
         label: 'Analitik',
         icon: BarChart3,
-        activeBadge: 'bg-[#F59E0B]/28 text-[#FCD34D]',
-        activeText: 'text-[#FCD34D]',
-        mobileBg: 'bg-[#FEF5E6]',
-        mobileAccent: 'text-[#D97706]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
+        activeText: 'text-[#B8E986]',
+        mobileBg: 'bg-[#E6F7EE]',
+        mobileAccent: 'text-[#174C38]',
       },
     ],
   },
@@ -126,19 +126,19 @@ const NAV_SECTIONS: NavSection[] = [
         to: '/diseases',
         label: 'Info Penyakit',
         icon: BookOpen,
-        activeBadge: 'bg-[#EF4444]/28 text-[#FCA5A5]',
-        activeText: 'text-[#FCA5A5]',
-        mobileBg: 'bg-[#FDECEC]',
-        mobileAccent: 'text-[#DC2626]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
+        activeText: 'text-[#B8E986]',
+        mobileBg: 'bg-[#E6F7EE]',
+        mobileAccent: 'text-[#174C38]',
       },
       {
         to: '/education',
         label: 'Edukasi',
         icon: GraduationCap,
-        activeBadge: 'bg-[#10B981]/28 text-[#6EE7B7]',
-        activeText: 'text-[#6EE7B7]',
+        activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
+        activeText: 'text-[#B8E986]',
         mobileBg: 'bg-[#E6F7EE]',
-        mobileAccent: 'text-[#15803D]',
+        mobileAccent: 'text-[#174C38]',
       },
     ],
   },
@@ -295,7 +295,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                         <motion.span
                           layoutId="desktop-sidebar-active-pill"
                           transition={SPRING_SLIDE}
-                          className="absolute inset-0 rounded-[13px] bg-[#18231D] shadow-[0_4px_12px_rgba(24,35,29,0.2)]"
+                          className="absolute inset-0 rounded-[13px] bg-gradient-to-r from-[#174C38] to-[#1D7A52] shadow-[0_6px_16px_rgba(23,76,56,0.28)]"
                         />
                       )}
                       <motion.span
@@ -350,7 +350,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                 <motion.span
                   layoutId="desktop-sidebar-active-pill"
                   transition={SPRING_SLIDE}
-                  className="absolute inset-0 rounded-[13px] bg-[#18231D] shadow-[0_4px_12px_rgba(24,35,29,0.2)]"
+                  className="absolute inset-0 rounded-[13px] bg-gradient-to-r from-[#174C38] to-[#1D7A52] shadow-[0_6px_16px_rgba(23,76,56,0.28)]"
                 />
               )}
               <motion.span
@@ -363,7 +363,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                 className={cn(
                   'relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-200',
                   isSettingsActive
-                    ? 'bg-[#14B8A6]/25 text-[#5EEAD4]'
+                    ? 'bg-[#B8E986]/22 text-[#B8E986]'
                     : 'bg-transparent'
                 )}
               >
@@ -371,7 +371,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                   className={cn(
                     'h-[18px] w-[18px] transition-colors duration-200',
                     isSettingsActive
-                      ? 'text-[#5EEAD4]'
+                      ? 'text-[#B8E986]'
                       : 'text-[#7C867F] group-hover:text-[#3C4640]'
                   )}
                 />
