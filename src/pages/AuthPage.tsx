@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { Card } from '@/components/ui/Card';
@@ -37,8 +37,19 @@ function getPasswordCredentialCtor(): PasswordCredentialConstructor | null {
     : null;
 }
 
+function resolveSafeRedirectPath(raw: string | null): string {
+  if (!raw) return '/dashboard';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
+    return '/dashboard';
+  }
+  return trimmed;
+}
+
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTarget = resolveSafeRedirectPath(searchParams.get('redirect'));
   const { user, isLoading } = useAuth();
   const [rememberMe, setRememberMe] = useState(
     () => readRememberedEmailSync().rememberMe
@@ -117,9 +128,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
   useEffect(() => {
     if (!isLoading && user && mode !== 'forgot') {
-      navigate('/dashboard', { replace: true });
+      navigate(redirectTarget, { replace: true });
     }
-  }, [user, isLoading, mode, navigate]);
+  }, [user, isLoading, mode, navigate, redirectTarget]);
 
   const passwordChecks = [
     { id: 'length', label: 'Minimal 8 karakter', met: password.length >= 8 },
@@ -224,7 +235,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           }
         }
 
-        navigate('/dashboard');
+        navigate(redirectTarget, { replace: true });
       } else if (mode === 'register') {
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
@@ -289,6 +300,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               Variabel <code>VITE_SUPABASE_URL</code> dan{' '}
               <code>VITE_SUPABASE_ANON_KEY</code> belum diatur. Fitur akun
               memerlukan proyek Supabase aktif.
+            </Alert>
+          )}
+
+          {mode === 'login' && redirectTarget.startsWith('/diagnosis') && (
+            <Alert tone="info" className="mt-4">
+              Masuk ke akun Anda terlebih dahulu untuk melanjutkan pemindaian
+              daun tomat dengan AI Diagnosis.
             </Alert>
           )}
 

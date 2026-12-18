@@ -7,7 +7,7 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   Upload,
   Camera,
@@ -21,6 +21,11 @@ import {
   Box,
   LayoutGrid,
   FlaskConical,
+  Lock,
+  LogIn,
+  UserPlus,
+  History,
+  Sprout,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { AppShell } from '@/components/layout/AppShell';
@@ -78,10 +83,15 @@ const HELD_OUT_SAMPLES = [
 ] as const;
 
 export function DiagnosisPage() {
-  const { user, isConfigured } = useAuth();
+  const { user, isLoading: isAuthLoading, isConfigured } = useAuth();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  const loginRedirectUrl = `/login?redirect=${encodeURIComponent(
+    `${location.pathname}${location.search}`
+  )}`;
 
   const [modelState, setModelState] = useState<ModelAvailabilityState>({
     status: 'loading',
@@ -152,8 +162,9 @@ export function DiagnosisPage() {
   };
 
   useEffect(() => {
+    if (!user) return;
     initModel();
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (!user || !isConfigured) return;
@@ -177,6 +188,7 @@ export function DiagnosisPage() {
   }, [selectedFarmId]);
 
   useEffect(() => {
+    if (!user) return;
     let active = true;
     const activeFarm = farms.find((f) => f.id === selectedFarmId);
     const request = activeFarm?.location
@@ -191,7 +203,7 @@ export function DiagnosisPage() {
     return () => {
       active = false;
     };
-  }, [farms, selectedFarmId]);
+  }, [user, farms, selectedFarmId]);
 
   useEffect(() => {
     return () => {
@@ -432,6 +444,101 @@ export function DiagnosisPage() {
     : null;
 
   const guide = result ? DISEASE_GUIDES[result.predictedClass] : null;
+
+  if (isAuthLoading) {
+    return (
+      <AppShell
+        title="AI Diagnosis Daun Tomat"
+        subtitle="Deteksi penyakit daun tomat secara cepat langsung dari perangkat Anda."
+      >
+        <div className="grid gap-4 lg:grid-cols-12">
+          <Skeleton className="h-96 lg:col-span-6 rounded-[22px]" />
+          <Skeleton className="h-96 lg:col-span-6 rounded-[22px]" />
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AppShell
+        title="AI Diagnosis Daun Tomat"
+        subtitle="Deteksi penyakit daun tomat secara cepat langsung dari perangkat Anda."
+      >
+        <Card className="mx-auto max-w-2xl p-6 sm:p-8 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#DCE5DA] bg-[#F4FAF6] text-[#174C38]">
+            <Lock className="h-7 w-7" />
+          </div>
+
+          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[#CBEAD6] bg-[#ECFDF5] px-3 py-1 text-[11px] font-semibold text-[#174C38]">
+            <span>Khusus Pengguna Terdaftar</span>
+          </div>
+
+          <h2 className="mt-3 font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#18231D]">
+            Masuk Terlebih Dahulu untuk Scan Daun AI
+          </h2>
+
+          <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm leading-relaxed text-[#5E6D64]">
+            Silakan masuk ke akun PANENPULSE Anda sebelum memindai daun tomat agar
+            hasil diagnosis, rekomendasi penanganan, riwayat pemindaian, dan
+            penandaan petak Kebun 3D tersimpan rapi ke akun Anda.
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <Link to={loginRedirectUrl}>
+              <Button
+                size="md"
+                className="rounded-full px-6"
+                leftIcon={<LogIn className="h-4 w-4" />}
+              >
+                Masuk ke Akun
+              </Button>
+            </Link>
+            <Link to="/register">
+              <Button
+                variant="outline"
+                size="md"
+                className="rounded-full bg-white px-6"
+                leftIcon={<UserPlus className="h-4 w-4" />}
+              >
+                Daftar Akun Baru
+              </Button>
+            </Link>
+          </div>
+
+          <div className="mt-7 grid gap-2.5 border-t border-[#E6E8E3] pt-5 text-left sm:grid-cols-3">
+            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5">
+              <Cpu className="h-4 w-4 text-[#174C38]" />
+              <p className="mt-2 text-xs font-semibold text-[#18231D]">
+                Deteksi 6 Kondisi Daun
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+                Skrining otomatis langsung dari kamera atau galeri ponsel Anda.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5">
+              <Sprout className="h-4 w-4 text-[#1D9A5C]" />
+              <p className="mt-2 text-xs font-semibold text-[#18231D]">
+                Sinkron ke Kebun 3D
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+                Tandai petak tanaman sakit langsung di denah 3D kebun Anda.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5">
+              <History className="h-4 w-4 text-[#4F46E5]" />
+              <p className="mt-2 text-xs font-semibold text-[#18231D]">
+                Riwayat &amp; Laporan PDF
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+                Simpan riwayat scan dan unduh laporan A4 kapan saja.
+              </p>
+            </div>
+          </div>
+        </Card>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell
