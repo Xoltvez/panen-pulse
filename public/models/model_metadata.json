@@ -1,0 +1,36 @@
+{
+  "modelName": "PANENPULSE Tomato Leaf Classifier",
+  "architecture": "MobileNetV3Small",
+  "modelVersion": "v1.0.0",
+  "inputSize": [
+    224,
+    224
+  ],
+  "classes": [
+    "Healthy",
+    "Early Blight",
+    "Late Blight",
+    "Bacterial Spot",
+    "Leaf Mold",
+    "Target Spot"
+  ],
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "confidenceThreshold": 0.6,
+  "trainedOn": "Project-AgML/tomato_leaf_disease (6-Class Stratified Subset)",
+  "evaluationSummary": {
+    "testAccuracy": 0.9852,
+    "macroF1": 0.9851,
+    "modelSizeMb": 5.82
+  }
+}

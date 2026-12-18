@@ -1,0 +1,12 @@
+{
+  "github-auto-push": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/auto-push.mjs",
+        "timeout": 25
+      }
+    ]
+  }
+}

@@ -1,0 +1,650 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Brand & Primary */
+  --color-forest: #174C38;
+  --color-forest-deep: #103B2D;
+  --color-fresh-green: #269B68;
+  --color-lime-accent: #B8E986;
+
+  /* Surfaces (Clean Stone & Crisp White Bento Hierarchy) */
+  --color-bg-main: #F3F4F1;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F6F7F4;
+  --color-surface-pill: #EFF1EC;
+  --color-border-soft: #E6E8E3;
+
+  /* Text */
+  --color-text-primary: #18231D;
+  --color-text-secondary: #718078;
+  --color-text-muted: #9AA49D;
+
+  /* Semantic Status */
+  --color-status-healthy: #269B68;
+  --color-status-warning: #D99A35;
+  --color-status-danger: #D65B58;
+  --color-status-info: #5588C8;
+}
+
+@layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-bg-main);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Custom Branded Scrollbar (Right-edge viewport & scrollable panels) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg-main);
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #174C38 0%, #269B68 100%);
+  border-radius: 9999px;
+  border: 2px solid var(--color-bg-main);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #103B2D 0%, #174C38 100%);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: #103B2D;
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--color-bg-main);
+}
+
+/* Slim dark-surface scrollbar for dark botanical cards */
+.dark-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 9999px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(184, 233, 134, 0.35);
+  border: none;
+  border-radius: 9999px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(184, 233, 134, 0.65);
+}
+
+/* Firefox fallback (scoped so Chromium keeps custom rounded ::-webkit-scrollbar) */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: #174C38 #F3F4F1;
+  }
+}
+
+/* Subtle hardware-accelerated motion utilities for 3D Bento illustrations */
+@keyframes pp-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.6px); }
+}
+
+@keyframes pp-sun-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.24; }
+  50% { transform: scale(1.1); opacity: 0.36; }
+}
+
+@keyframes pp-rain-drop {
+  0% { transform: translateY(-3px); opacity: 0.2; }
+  45% { opacity: 1; }
+  100% { transform: translateY(4.5px); opacity: 0; }
+}
+
+@keyframes pp-scan-sweep {
+  0%, 100% { transform: translateY(-10px); opacity: 0.55; }
+  50% { transform: translateY(11px); opacity: 0.95; }
+}
+
+@keyframes pp-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes pp-bar-pulse {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.84); }
+}
+
+.pp-anim-float {
+  animation: pp-float 3.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pp-anim-sun {
+  animation: pp-sun-breathe 3.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pp-anim-rain-1 {
+  animation: pp-rain-drop 1.5s ease-in infinite;
+}
+
+.pp-anim-rain-2 {
+  animation: pp-rain-drop 1.5s ease-in 0.45s infinite;
+}
+
+.pp-anim-rain-3 {
+  animation: pp-rain-drop 1.5s ease-in 0.85s infinite;
+}
+
+.pp-anim-scan {
+  animation: pp-scan-sweep 2.4s ease-in-out infinite;
+}
+
+.pp-anim-sway {
+  animation: pp-sway 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+
+.pp-anim-bar-1 {
+  animation: pp-bar-pulse 2.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+
+.pp-anim-bar-2 {
+  animation: pp-bar-pulse 2.2s ease-in-out 0.35s infinite;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+
+.pp-anim-bar-3 {
+  animation: pp-bar-pulse 2.2s ease-in-out 0.7s infinite;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================================
+ * ADMIN DASHBOARD DARK THEME ("Forest Obsidian")
+ * Scoped strictly to `html[data-admin-theme="dark"]` (active only on AppShell
+ * dashboard/admin routes; Landing Page & Auth remain untouched).
+ * ========================================================================== */
+html[data-admin-theme="dark"] {
+  --color-bg-main: #0c120f;
+  --color-surface: #15201a;
+  --color-surface-soft: #1b2821;
+  --color-surface-pill: #203027;
+  --color-border-soft: #25362d;
+  --color-text-primary: #edf3ee;
+  --color-text-secondary: #9fb0a6;
+  --color-text-muted: #76887e;
+  background-color: #0c120f;
+  color: #edf3ee;
+}
+
+html[data-admin-theme="dark"] body {
+  background-color: #0c120f;
+  color: #edf3ee;
+}
+
+/* Dark mode scrollbar */
+html[data-admin-theme="dark"] ::-webkit-scrollbar-track,
+html[data-admin-theme="dark"] ::-webkit-scrollbar-corner {
+  background: #0c120f;
+}
+
+html[data-admin-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #1f5c43 0%, #269b68 100%);
+  border-color: #0c120f;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html[data-admin-theme="dark"] {
+    scrollbar-color: #269b68 #0c120f;
+  }
+}
+
+/* 1. Page Canvas & Sidebar Shell */
+html[data-admin-theme="dark"] .bg-\[\#F3F4F1\] {
+  background-color: #0c120f;
+}
+
+html[data-admin-theme="dark"] .bg-\[\#F8F9F7\] {
+  background-color: #101814;
+}
+
+html[data-admin-theme="dark"] .border-\[\#F3F4F1\] {
+  border-color: #0c120f;
+}
+
+/* 2. Primary Elevated Surfaces (Cards, Modals, Inputs, Dropdowns, Mobile Header & Dock) */
+html[data-admin-theme="dark"] .bg-white,
+html[data-admin-theme="dark"] .bg-white\/98,
+html[data-admin-theme="dark"] .bg-white\/95,
+html[data-admin-theme="dark"] .bg-white\/92,
+html[data-admin-theme="dark"] .bg-white\/90 {
+  background-color: #15201a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 30px -10px rgba(0, 0, 0, 0.45);
+}
+
+html[data-admin-theme="dark"] .bg-white\/88,
+html[data-admin-theme="dark"] .bg-white\/86,
+html[data-admin-theme="dark"] .bg-white\/85,
+html[data-admin-theme="dark"] .bg-white\/84,
+html[data-admin-theme="dark"] .bg-white\/78,
+html[data-admin-theme="dark"] .bg-white\/74 {
+  background-color: rgba(21, 32, 26, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 32px -10px rgba(0, 0, 0, 0.5);
+}
+
+/* 3. Soft Nested Surfaces, Wells, Pills & Switches */
+html[data-admin-theme="dark"] .bg-\[\#F5F7F3\],
+html[data-admin-theme="dark"] .bg-\[\#F5F7F3\]\/95,
+html[data-admin-theme="dark"] .bg-\[\#F6F7F4\],
+html[data-admin-theme="dark"] .bg-\[\#F6F7F4\]\/70,
+html[data-admin-theme="dark"] .bg-\[\#F6F7F4\]\/60,
+html[data-admin-theme="dark"] .bg-\[\#F7F8F5\],
+html[data-admin-theme="dark"] .bg-\[\#F7F9F6\],
+html[data-admin-theme="dark"] .bg-\[\#F7FAF6\],
+html[data-admin-theme="dark"] .bg-\[\#F8FAF7\],
+html[data-admin-theme="dark"] .bg-\[\#FAFBF9\],
+html[data-admin-theme="dark"] .bg-\[\#F3F5F0\],
+html[data-admin-theme="dark"] .bg-\[\#F3F5F1\],
+html[data-admin-theme="dark"] .bg-\[\#F3F6F2\],
+html[data-admin-theme="dark"] .bg-\[\#F1F3EE\],
+html[data-admin-theme="dark"] .bg-\[\#F0F3EE\],
+html[data-admin-theme="dark"] .bg-\[\#EFF1EC\],
+html[data-admin-theme="dark"] .bg-\[\#EFF2EC\],
+html[data-admin-theme="dark"] .bg-\[\#EFF3EE\],
+html[data-admin-theme="dark"] .bg-\[\#EDF1EC\],
+html[data-admin-theme="dark"] .bg-\[\#EEF4EE\],
+html[data-admin-theme="dark"] .bg-\[\#EEF5F0\] {
+  background-color: #1b2821;
+}
+
+html[data-admin-theme="dark"] .bg-\[\#EAECE6\],
+html[data-admin-theme="dark"] .bg-\[\#EAECE7\],
+html[data-admin-theme="dark"] .bg-\[\#EAECE7\]\/80,
+html[data-admin-theme="dark"] .bg-\[\#E8EFE9\],
+html[data-admin-theme="dark"] .bg-\[\#E6ECE5\],
+html[data-admin-theme="dark"] .bg-\[\#E4EFE6\],
+html[data-admin-theme="dark"] .bg-\[\#E2E6DF\],
+html[data-admin-theme="dark"] .bg-\[\#DCE3D9\],
+html[data-admin-theme="dark"] .bg-\[\#DCE0D8\],
+html[data-admin-theme="dark"] .bg-\[\#CBD5CE\] {
+  background-color: #24352c;
+}
+
+/* 4. Semantic Tinted Surfaces (Green / Teal / Blue / Indigo / Amber / Red) */
+html[data-admin-theme="dark"] .bg-\[\#E8F5EE\],
+html[data-admin-theme="dark"] .bg-\[\#E6F7EE\],
+html[data-admin-theme="dark"] .bg-\[\#EAF4EE\],
+html[data-admin-theme="dark"] .bg-\[\#ECFDF5\],
+html[data-admin-theme="dark"] .bg-\[\#F4FAF6\],
+html[data-admin-theme="dark"] .bg-\[\#F4FBF6\],
+html[data-admin-theme="dark"] .bg-\[\#D8EAD6\],
+html[data-admin-theme="dark"] .bg-\[\#174C38\]\/12,
+html[data-admin-theme="dark"] .bg-\[\#174C38\]\/10,
+html[data-admin-theme="dark"] .bg-\[\#174C38\]\/5 {
+  background-color: rgba(29, 154, 92, 0.16);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#E7F6F5\] {
+  background-color: rgba(20, 184, 166, 0.16);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#EBF4FD\] {
+  background-color: rgba(59, 130, 246, 0.16);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#EEF0FD\] {
+  background-color: rgba(99, 102, 241, 0.18);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#FFFBF2\],
+html[data-admin-theme="dark"] .bg-\[\#FFFBEB\],
+html[data-admin-theme="dark"] .bg-\[\#FEF5E6\],
+html[data-admin-theme="dark"] .bg-\[\#FBF8F5\] {
+  background-color: rgba(217, 154, 53, 0.14);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#FEF2F2\],
+html[data-admin-theme="dark"] .bg-\[\#FEF2F2\]\/60,
+html[data-admin-theme="dark"] .bg-\[\#FDECEC\],
+html[data-admin-theme="dark"] .bg-\[\#C53929\]\/10,
+html[data-admin-theme="dark"] .bg-\[\#C53929\]\/5 {
+  background-color: rgba(214, 91, 88, 0.16);
+}
+
+/* Active dark pills (Sidebar active pill & active filter tabs) */
+html[data-admin-theme="dark"] .bg-\[\#18231D\] {
+  background-color: #1f4d3a;
+  box-shadow:
+    inset 0 1px 0 rgba(184, 233, 134, 0.18),
+    0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* 5. Light Gradient Card & Disease Tile Remaps */
+html[data-admin-theme="dark"] .from-\[\#FFFFFF\],
+html[data-admin-theme="dark"] .from-\[\#F8FBF7\] {
+  background-image: linear-gradient(180deg, #18251e 0%, #131e18 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 28px -10px rgba(0, 0, 0, 0.45);
+}
+
+html[data-admin-theme="dark"] .from-\[\#F2FBF5\] {
+  background-image: linear-gradient(135deg, #153123 0%, #11261c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(124, 230, 173, 0.14),
+    0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+html[data-admin-theme="dark"] .from-\[\#FFF8F8\],
+html[data-admin-theme="dark"] .from-\[\#FFF9F6\] {
+  background-image: linear-gradient(135deg, #321a1b 0%, #251315 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(252, 165, 165, 0.14),
+    0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+html[data-admin-theme="dark"] .from-\[\#FFFAF3\],
+html[data-admin-theme="dark"] .from-\[\#FFFDF5\],
+html[data-admin-theme="dark"] .from-\[\#FEFEF4\] {
+  background-image: linear-gradient(135deg, #312716 0%, #241d11 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(252, 211, 77, 0.14),
+    0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* 6. Borders */
+html[data-admin-theme="dark"] .border-white,
+html[data-admin-theme="dark"] .border-white\/90,
+html[data-admin-theme="dark"] .border-white\/85,
+html[data-admin-theme="dark"] .border-white\/80,
+html[data-admin-theme="dark"] .border-white\/70,
+html[data-admin-theme="dark"] .border-white\/65,
+html[data-admin-theme="dark"] .border-white\/60,
+html[data-admin-theme="dark"] .border-\[\#E6E8E3\],
+html[data-admin-theme="dark"] .border-\[\#E6E8E3\]\/70,
+html[data-admin-theme="dark"] .border-\[\#E5EAE2\],
+html[data-admin-theme="dark"] .border-\[\#E4E7E0\],
+html[data-admin-theme="dark"] .border-\[\#E3EAE1\],
+html[data-admin-theme="dark"] .border-\[\#E3E7DF\],
+html[data-admin-theme="dark"] .border-\[\#E2E8DF\],
+html[data-admin-theme="dark"] .border-\[\#DCE5DA\],
+html[data-admin-theme="dark"] .border-\[\#DCE3DA\],
+html[data-admin-theme="dark"] .border-\[\#DCE3D9\],
+html[data-admin-theme="dark"] .border-\[\#D7DDD2\],
+html[data-admin-theme="dark"] .border-\[\#D5DDD2\],
+html[data-admin-theme="dark"] .border-\[\#C5D5C4\],
+html[data-admin-theme="dark"] .border-\[\#C5D3C2\],
+html[data-admin-theme="dark"] .border-\[\#C5D1C1\],
+html[data-admin-theme="dark"] .border-\[\#B9C8BA\],
+html[data-admin-theme="dark"] .border-\[\#B8CABA\],
+html[data-admin-theme="dark"] .border-\[\#B6C8B4\] {
+  border-color: #25362d;
+}
+
+html[data-admin-theme="dark"] .border-\[\#BFE4CE\],
+html[data-admin-theme="dark"] .border-\[\#CBE0D2\],
+html[data-admin-theme="dark"] .border-\[\#CBE4D2\],
+html[data-admin-theme="dark"] .border-\[\#CBEAD6\],
+html[data-admin-theme="dark"] .border-\[\#174C38\]\/15,
+html[data-admin-theme="dark"] .border-\[\#174C38\]\/20,
+html[data-admin-theme="dark"] .border-\[\#174C38\]\/30,
+html[data-admin-theme="dark"] .border-\[\#174C38\]\/35,
+html[data-admin-theme="dark"] .border-\[\#174C38\]\/40,
+html[data-admin-theme="dark"] .border-\[\#174C38\]\/50 {
+  border-color: rgba(52, 184, 118, 0.34);
+}
+
+html[data-admin-theme="dark"] .border-\[\#F3C5C4\],
+html[data-admin-theme="dark"] .border-\[\#EECECE\],
+html[data-admin-theme="dark"] .border-\[\#EED3C7\] {
+  border-color: rgba(214, 91, 88, 0.35);
+}
+
+html[data-admin-theme="dark"] .border-\[\#F2DDB6\],
+html[data-admin-theme="dark"] .border-\[\#F2DFB6\],
+html[data-admin-theme="dark"] .border-\[\#F3DEB4\],
+html[data-admin-theme="dark"] .border-\[\#F0D9BE\],
+html[data-admin-theme="dark"] .border-\[\#EFE2D5\],
+html[data-admin-theme="dark"] .border-\[\#EAE6B8\] {
+  border-color: rgba(217, 154, 53, 0.34);
+}
+
+/* 7. Typography & High-Contrast Semantic Text */
+html[data-admin-theme="dark"] .text-\[\#18231D\],
+html[data-admin-theme="dark"] .text-\[\#2D3B33\],
+html[data-admin-theme="dark"] .text-\[\#3C4640\],
+html[data-admin-theme="dark"] .text-\[\#45504A\],
+html[data-admin-theme="dark"] .text-\[\#45544B\] {
+  color: #edf3ee;
+}
+
+html[data-admin-theme="dark"] .text-\[\#526058\],
+html[data-admin-theme="dark"] .text-\[\#5C6660\],
+html[data-admin-theme="dark"] .text-\[\#5E6862\],
+html[data-admin-theme="dark"] .text-\[\#5E6D64\],
+html[data-admin-theme="dark"] .text-\[\#66766D\],
+html[data-admin-theme="dark"] .text-\[\#6B7A71\],
+html[data-admin-theme="dark"] .text-\[\#718078\],
+html[data-admin-theme="dark"] .text-\[\#7C867F\] {
+  color: #9fb0a6;
+}
+
+html[data-admin-theme="dark"] .text-\[\#808F86\],
+html[data-admin-theme="dark"] .text-\[\#8A968E\],
+html[data-admin-theme="dark"] .text-\[\#8E9A93\],
+html[data-admin-theme="dark"] .text-\[\#9AA49D\],
+html[data-admin-theme="dark"] .text-\[\#9AA69E\] {
+  color: #7c8f84;
+}
+
+/* Brand forest & healthy text brightened for dark cards */
+html[data-admin-theme="dark"] .text-\[\#174C38\],
+html[data-admin-theme="dark"] .text-\[\#174C38\]\/80,
+html[data-admin-theme="dark"] .text-\[\#143D2D\],
+html[data-admin-theme="dark"] .text-\[\#14532D\],
+html[data-admin-theme="dark"] .text-\[\#15593B\],
+html[data-admin-theme="dark"] .text-\[\#15803D\],
+html[data-admin-theme="dark"] .text-\[\#166534\],
+html[data-admin-theme="dark"] .text-\[\#1A744D\] {
+  color: #7ce6ad;
+}
+
+/* Teal / Blue / Indigo text brightened */
+html[data-admin-theme="dark"] .text-\[\#0D9488\],
+html[data-admin-theme="dark"] .text-\[\#115E59\] {
+  color: #5eead4;
+}
+
+html[data-admin-theme="dark"] .text-\[\#1D4ED8\],
+html[data-admin-theme="dark"] .text-\[\#244670\],
+html[data-admin-theme="dark"] .text-\[\#336098\] {
+  color: #93c5fd;
+}
+
+html[data-admin-theme="dark"] .text-\[\#4338CA\] {
+  color: #a5b4fc;
+}
+
+/* Warning / Danger text brightened */
+html[data-admin-theme="dark"] .text-\[\#6F4B0C\],
+html[data-admin-theme="dark"] .text-\[\#7A6338\],
+html[data-admin-theme="dark"] .text-\[\#92400E\],
+html[data-admin-theme="dark"] .text-\[\#9A6914\],
+html[data-admin-theme="dark"] .text-\[\#B45309\] {
+  color: #fcd34d;
+}
+
+html[data-admin-theme="dark"] .text-\[\#7C2725\],
+html[data-admin-theme="dark"] .text-\[\#7F1D1D\],
+html[data-admin-theme="dark"] .text-\[\#991B1B\],
+html[data-admin-theme="dark"] .text-\[\#A83835\],
+html[data-admin-theme="dark"] .text-\[\#B91C1C\],
+html[data-admin-theme="dark"] .text-\[\#C53929\] {
+  color: #fca5a5;
+}
+
+/* 8. Interactive Hover & Active States in Dark Mode */
+html[data-admin-theme="dark"] .hover\:bg-\[\#FAFBF9\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#F6F7F4\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#F5F7F3\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#F3F5F0\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#F3F6F2\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#EFF1EC\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#EFF2EC\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#EAECE7\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#EAECE7\]\/80:hover,
+html[data-admin-theme="dark"] .hover\:bg-white:hover {
+  background-color: #1f2f27;
+}
+
+html[data-admin-theme="dark"] .hover\:bg-\[\#ECFDF5\]:hover {
+  background-color: rgba(29, 154, 92, 0.24);
+}
+
+html[data-admin-theme="dark"] .hover\:bg-\[\#FEF2F2\]:hover,
+html[data-admin-theme="dark"] .active\:bg-\[\#FDECEC\]:active {
+  background-color: rgba(214, 91, 88, 0.24);
+}
+
+html[data-admin-theme="dark"] .hover\:text-\[\#18231D\]:hover,
+html[data-admin-theme="dark"] .hover\:text-\[\#3C4640\]:hover,
+html[data-admin-theme="dark"] .group:hover .group-hover\:text-\[\#3C4640\] {
+  color: #edf3ee;
+}
+
+html[data-admin-theme="dark"] .group:hover .group-hover\:text-\[\#174C38\] {
+  color: #7ce6ad;
+}
+
+html[data-admin-theme="dark"] .hover\:border-\[\#B6C8B4\]:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#B8CABA\]:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#B9C8BA\]:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#C5D1C1\]:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#C5D5C4\]:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#C5D3C2\]:hover {
+  border-color: #365043;
+}
+
+html[data-admin-theme="dark"] .hover\:shadow-\[inset_0_1px_0_rgba\(255\,255\,255\,0\.96\)\,0_18px_36px_-8px_rgba\(20\,38\,28\,0\.13\)\]:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 38px -8px rgba(0, 0, 0, 0.6);
+}
+
+/* 9. Form Inputs, Switch Thumbs, Gauge Tracks & Recharts Polish */
+html[data-admin-theme="dark"] [role="switch"] > span {
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+html[data-admin-theme="dark"] .focus\:bg-white:focus {
+  background-color: #15201a;
+}
+
+html[data-admin-theme="dark"] .focus\:border-\[\#174C38\]:focus {
+  border-color: #269b68;
+}
+
+html[data-admin-theme="dark"] input,
+html[data-admin-theme="dark"] textarea,
+html[data-admin-theme="dark"] select {
+  color-scheme: dark;
+}
+
+html[data-admin-theme="dark"] input::placeholder,
+html[data-admin-theme="dark"] textarea::placeholder {
+  color: #708378;
+}
+
+/* HealthyRatioCard SVG gauge tracks */
+html[data-admin-theme="dark"] svg path[stroke="#EAECE7"] {
+  stroke: #24352c;
+}
+
+html[data-admin-theme="dark"] svg path[stroke="#DCE5DA"] {
+  stroke: #2c4136;
+}
+
+/* Recharts dark grids, axis ticks, and tooltips */
+html[data-admin-theme="dark"] .recharts-cartesian-grid line {
+  stroke: #25362d;
+}
+
+html[data-admin-theme="dark"] .recharts-cartesian-axis-tick-value,
+html[data-admin-theme="dark"] .recharts-legend-item-text {
+  fill: #9fb0a6;
+  color: #9fb0a6 !important;
+}
+
+html[data-admin-theme="dark"] .recharts-default-tooltip {
+  background-color: #15201a !important;
+  border-color: #2c4136 !important;
+  color: #edf3ee !important;
+  border-radius: 14px;
+}
+
+html[data-admin-theme="dark"] .recharts-tooltip-label {
+  color: #edf3ee !important;
+}
