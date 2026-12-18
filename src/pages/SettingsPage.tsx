@@ -489,14 +489,14 @@ export function SettingsPage() {
       title="Pengaturan"
       subtitle="Pilih kategori pengaturan di bawah untuk mengelola akun, cuaca, keamanan, dan aplikasi."
     >
-      <div className="grid gap-5 lg:grid-cols-12 items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start min-w-0">
         {/* SUB-MENU KATEGORI: Horizontal pills di mobile, Vertical sidebar card di desktop */}
         <nav
           aria-label="Kategori Pengaturan"
-          className="lg:col-span-4"
+          className="min-w-0 max-w-full lg:col-span-4"
         >
           {/* Mobile horizontal tabs */}
-          <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
+          <div className="flex w-full max-w-full gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden">
             {SETTINGS_CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               const active = activeCategory === cat.id;
@@ -573,7 +573,7 @@ export function SettingsPage() {
         </nav>
 
         {/* MAIN CONTENT: Menampilkan hanya kategori yang dipilih */}
-        <div className="lg:col-span-8 space-y-5">
+        <div className="min-w-0 w-full lg:col-span-8 space-y-5">
           {activeCategory === 'account' && (
             <Card>
               <CardHeader
@@ -581,11 +581,11 @@ export function SettingsPage() {
                 description="Kelola informasi profil pengguna dan lokasi kebun default Anda."
               />
               <div className="space-y-3 text-sm">
-                <div className="flex items-center justify-between rounded-2xl bg-[#F6F7F4] px-4 py-3">
-                  <span className="text-xs text-[#718078]">
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F6F7F4] px-4 py-3">
+                  <span className="shrink-0 text-xs text-[#718078]">
                     Pengguna Saat Ini
                   </span>
-                  <span className="text-xs font-semibold text-[#18231D]">
+                  <span className="min-w-0 truncate text-right text-xs font-semibold text-[#18231D]">
                     {user?.email ?? 'Belum Masuk'}
                   </span>
                 </div>
@@ -853,7 +853,7 @@ export function SettingsPage() {
                               `Batas peringatan kelembapan diatur ke ${opt.value}%.`
                             )
                           }
-                          className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                          className={`rounded-xl border px-2 py-2 text-[11px] sm:px-3 sm:text-xs font-semibold transition-all cursor-pointer ${
                             active
                               ? 'border-[#174C38] bg-[#174C38] text-white shadow-xs'
                               : 'border-[#DCE5DA] bg-[#F7FAF6] text-[#5E6D64] hover:text-[#18231D]'
@@ -949,7 +949,10 @@ export function SettingsPage() {
                         </p>
                       </div>
                     </div>
-                    <Badge tone={prefs.dashboardTheme === 'dark' ? 'forest' : 'neutral'}>
+                    <Badge
+                      tone={prefs.dashboardTheme === 'dark' ? 'forest' : 'neutral'}
+                      className="shrink-0"
+                    >
                       {prefs.dashboardTheme === 'dark' ? 'Mode Gelap' : 'Mode Terang'}
                     </Badge>
                   </div>
