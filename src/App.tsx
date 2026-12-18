@@ -5,34 +5,33 @@ import {
   useEffect,
   useLayoutEffect,
   type ReactNode,
-} from 'react';
+} from "react";
 import {
   BrowserRouter,
   Navigate,
   Route,
   Routes,
   useLocation,
-} from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { AuthProvider } from '@/hooks/AuthProvider';
-import { PersistentAppChrome } from '@/components/layout/AppShell';
-import { LandingPage } from '@/pages/LandingPage';
+} from "react-router-dom";
+import { motion } from "framer-motion";
+import { AuthProvider } from "@/hooks/AuthProvider";
+import { PersistentAppChrome } from "@/components/layout/AppShell";
 import {
   applyDashboardThemeToDocument,
   loadUserPreferences,
   USER_PREFERENCES_CHANGE_EVENT,
-} from '@/services/userPreferences';
+} from "@/services/userPreferences";
 
 /**
  * Retries lazy chunk imports once and recovers cleanly from stale hashed chunks after deploys.
  */
 async function retryImport<T>(
   importer: () => Promise<T>,
-  chunkKey: string
+  chunkKey: string,
 ): Promise<T> {
   try {
     const mod = await importer();
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       window.sessionStorage.removeItem(`pp_chunk_reload_${chunkKey}`);
     }
     return mod;
@@ -41,10 +40,10 @@ async function retryImport<T>(
       await new Promise((r) => window.setTimeout(r, 250));
       return await importer();
     } catch {
-      if (typeof window !== 'undefined') {
+      if (typeof window !== "undefined") {
         const guardKey = `pp_chunk_reload_${chunkKey}`;
         if (!window.sessionStorage.getItem(guardKey)) {
-          window.sessionStorage.setItem(guardKey, '1');
+          window.sessionStorage.setItem(guardKey, "1");
           window.location.reload();
           return new Promise<T>(() => {});
         }
@@ -54,90 +53,105 @@ async function retryImport<T>(
   }
 }
 
+const LandingPage = lazy(() =>
+  retryImport(
+    () =>
+      import("@/pages/LandingPage").then((m) => ({ default: m.LandingPage })),
+    "landing",
+  ),
+);
 const AuthPage = lazy(() =>
   retryImport(
-    () => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })),
-    'auth'
-  )
+    () => import("@/pages/AuthPage").then((m) => ({ default: m.AuthPage })),
+    "auth",
+  ),
 );
 const DashboardPage = lazy(() =>
   retryImport(
     () =>
-      import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
-    'dashboard'
-  )
+      import("@/pages/DashboardPage").then((m) => ({
+        default: m.DashboardPage,
+      })),
+    "dashboard",
+  ),
 );
 const DiagnosisPage = lazy(() =>
   retryImport(
     () =>
-      import('@/pages/DiagnosisPage').then((m) => ({ default: m.DiagnosisPage })),
-    'diagnosis'
-  )
+      import("@/pages/DiagnosisPage").then((m) => ({
+        default: m.DiagnosisPage,
+      })),
+    "diagnosis",
+  ),
 );
 const DiseasesPage = lazy(() =>
   retryImport(
     () =>
-      import('@/pages/DiseasesPage').then((m) => ({ default: m.DiseasesPage })),
-    'diseases'
-  )
+      import("@/pages/DiseasesPage").then((m) => ({ default: m.DiseasesPage })),
+    "diseases",
+  ),
 );
 const EducationPage = lazy(() =>
   retryImport(
     () =>
-      import('@/pages/EducationPage').then((m) => ({ default: m.EducationPage })),
-    'education'
-  )
+      import("@/pages/EducationPage").then((m) => ({
+        default: m.EducationPage,
+      })),
+    "education",
+  ),
 );
 const WeatherPage = lazy(() =>
   retryImport(
-    () => import('@/pages/WeatherPage').then((m) => ({ default: m.WeatherPage })),
-    'weather'
-  )
+    () =>
+      import("@/pages/WeatherPage").then((m) => ({ default: m.WeatherPage })),
+    "weather",
+  ),
 );
 const FarmsPage = lazy(() =>
   retryImport(
-    () => import('@/pages/FarmsPage').then((m) => ({ default: m.FarmsPage })),
-    'farms'
-  )
+    () => import("@/pages/FarmsPage").then((m) => ({ default: m.FarmsPage })),
+    "farms",
+  ),
 );
 const PlantsPage = lazy(() =>
   retryImport(
-    () => import('@/pages/PlantsPage').then((m) => ({ default: m.PlantsPage })),
-    'plants'
-  )
+    () => import("@/pages/PlantsPage").then((m) => ({ default: m.PlantsPage })),
+    "plants",
+  ),
 );
 const HistoryPage = lazy(() =>
   retryImport(
-    () => import('@/pages/HistoryPage').then((m) => ({ default: m.HistoryPage })),
-    'history'
-  )
+    () =>
+      import("@/pages/HistoryPage").then((m) => ({ default: m.HistoryPage })),
+    "history",
+  ),
 );
 const InsightsPage = lazy(() =>
   retryImport(
     () =>
-      import('@/pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
-    'insights'
-  )
+      import("@/pages/InsightsPage").then((m) => ({ default: m.InsightsPage })),
+    "insights",
+  ),
 );
 const SettingsPage = lazy(() =>
   retryImport(
     () =>
-      import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
-    'settings'
-  )
+      import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+    "settings",
+  ),
 );
 
 const CHROME_PREFIXES = [
-  '/dashboard',
-  '/diagnosis',
-  '/diseases',
-  '/education',
-  '/weather',
-  '/farms',
-  '/plants',
-  '/history',
-  '/insights',
-  '/settings',
+  "/dashboard",
+  "/diagnosis",
+  "/diseases",
+  "/education",
+  "/weather",
+  "/farms",
+  "/plants",
+  "/history",
+  "/insights",
+  "/settings",
 ];
 
 function RouteFallback() {
@@ -197,7 +211,7 @@ class RouteErrorBoundary extends Component<
                 type="button"
                 onClick={() => {
                   this.setState({ hasError: false });
-                  window.location.assign('/');
+                  window.location.assign("/");
                 }}
                 className="rounded-full border border-[#DCE5DA] bg-[#F7FAF6] px-4 py-2 text-xs font-semibold text-[#18231D] hover:bg-white cursor-pointer"
               >
@@ -217,27 +231,27 @@ function AppRoutes() {
   const isChromeRoute = CHROME_PREFIXES.some(
     (prefix) =>
       location.pathname === prefix ||
-      location.pathname.startsWith(`${prefix}/`)
+      location.pathname.startsWith(`${prefix}/`),
   );
 
   useLayoutEffect(() => {
     const syncTheme = () => {
-      const wantsDark = loadUserPreferences().dashboardTheme === 'dark';
+      const wantsDark = loadUserPreferences().dashboardTheme === "dark";
       applyDashboardThemeToDocument(isChromeRoute && wantsDark);
     };
 
     syncTheme();
     window.addEventListener(USER_PREFERENCES_CHANGE_EVENT, syncTheme);
-    window.addEventListener('storage', syncTheme);
+    window.addEventListener("storage", syncTheme);
     return () => {
       window.removeEventListener(USER_PREFERENCES_CHANGE_EVENT, syncTheme);
-      window.removeEventListener('storage', syncTheme);
+      window.removeEventListener("storage", syncTheme);
     };
   }, [isChromeRoute]);
 
   useEffect(() => {
     if (!location.hash) {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }
   }, [location.pathname, location.hash]);
 
@@ -249,7 +263,7 @@ function AppRoutes() {
             key={location.pathname}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
           >
             <Routes location={location}>
               <Route path="/" element={<LandingPage />} />
@@ -275,7 +289,7 @@ function AppRoutes() {
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
             className="w-full min-w-0 overflow-x-clip"
           >
             <Routes location={location}>

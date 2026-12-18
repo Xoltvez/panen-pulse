@@ -1,66 +1,57 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ScanLine,
   ArrowUpRight,
   MapPin,
   Compass,
-} from 'lucide-react';
-import { AppShell } from '@/components/layout/AppShell';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { SelectDropdown } from '@/components/ui/SelectDropdown';
-import { WeatherIllustration } from '@/components/ui/WeatherIllustration';
-import { MetricIllustration } from '@/components/ui/MetricIllustration';
-import { HumidityForecastCard } from '@/components/dashboard/HumidityForecastCard';
-import { HealthyRatioCard } from '@/components/dashboard/HealthyRatioCard';
-import {
-  DASHBOARD_TOUR_STORAGE_KEY,
-  triggerAppTour,
-} from '@/lib/appTour';
-import { useAuth } from '@/hooks/useAuth';
-import { useBentoReveal } from '@/hooks/useBentoReveal';
+  Search,
+  ChevronDown,
+  ChevronRight,
+  ArrowRight,
+  Droplets,
+  Wind,
+  CloudSun,
+  Leaf,
+  Sprout,
+  ShieldCheck,
+  TriangleAlert,
+  ChartNoAxesColumnIncreasing,
+  BookOpen,
+  History,
+} from "lucide-react";
+import { WeatherIllustration } from "@/components/ui/WeatherIllustration";
+import { DiseaseLeafIllustration } from "@/components/ui/DiseaseLeafIllustration";
+import { DISEASE_GUIDES } from "@/data/diseases";
+import { triggerAppTour } from "@/lib/appTour";
+import { useAuth } from "@/hooks/useAuth";
+import { useBentoReveal } from "@/hooks/useBentoReveal";
 import {
   assessEnvironmentalDiseaseRisk,
   fetchWeatherForCurrentDeviceLocation,
   fetchWeatherForLocationName,
-} from '@/services/weatherService';
-import {
-  getCachedDiagnoses,
-  listDiagnoses,
-} from '@/services/diagnosisService';
-import { getCachedFarms, listFarms } from '@/services/farmService';
-import { getUserProfile } from '@/services/profileService';
-import type { DiagnosisRecord, Farm, WeatherSnapshot } from '@/types/domain';
-import { formatConfidencePercent, formatIndonesianDate } from '@/lib/utils';
-
+} from "@/services/weatherService";
+import { getCachedDiagnoses, listDiagnoses } from "@/services/diagnosisService";
+import { getCachedFarms, listFarms } from "@/services/farmService";
+import { getUserProfile } from "@/services/profileService";
+import type { DiagnosisRecord, Farm, WeatherSnapshot } from "@/types/domain";
+import { formatIndonesianDate } from "@/lib/utils";
+import "./dashboard.css";
 export function DashboardPage() {
-  const { user, isConfigured, isLoading: authLoading, isDemo, signOut } = useAuth();
+  const { user, isConfigured, isLoading: authLoading, isDemo } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement>(null);
   useBentoReveal(containerRef);
 
   useEffect(() => {
-    const requestedTour = searchParams.get('tour') === '1';
+    const requestedTour = searchParams.get("tour") === "1";
     if (requestedTour) {
       triggerAppTour();
       const next = new URLSearchParams(searchParams);
-      next.delete('tour');
+      next.delete("tour");
       setSearchParams(next, { replace: true });
       return;
     }
-
-    try {
-      const done = window.localStorage.getItem(DASHBOARD_TOUR_STORAGE_KEY);
-      if (!done) {
-        const timer = window.setTimeout(() => triggerAppTour(), 700);
-        return () => window.clearTimeout(timer);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    return undefined;
   }, [searchParams, setSearchParams]);
 
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
@@ -68,12 +59,13 @@ export function DashboardPage() {
   const [weatherError, setWeatherError] = useState<string | null>(null);
 
   const [farms, setFarms] = useState<Farm[]>(() => getCachedFarms() ?? []);
-  const [selectedFarmId, setSelectedFarmId] = useState<string>('all');
+  const [selectedFarmId, setSelectedFarmId] = useState<string>("all");
   const [diagnoses, setDiagnoses] = useState<DiagnosisRecord[]>(
-    () => getCachedDiagnoses(100) ?? []
+    () => getCachedDiagnoses(100) ?? [],
   );
-  const [profileLocation, setProfileLocation] = useState<string>('');
+  const [profileLocation, setProfileLocation] = useState<string>("");
   const [accountReady, setAccountReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -81,21 +73,22 @@ export function DashboardPage() {
     if (!user || !isConfigured) {
       setFarms([]);
       setDiagnoses([]);
-      setProfileLocation('');
+      setProfileLocation("");
       setAccountReady(true);
       return;
     }
 
     let active = true;
+    setLoadError(false);
     Promise.all([listFarms(), listDiagnoses(100), getUserProfile(user.id)])
       .then(([farmList, diagList, profile]) => {
         if (!active) return;
         setFarms(farmList);
         setDiagnoses(diagList);
-        setProfileLocation(profile?.defaultLocation ?? '');
+        setProfileLocation(profile?.defaultLocation ?? "");
       })
       .catch(() => {
-        // Keep empty arrays safely when tables aren't initialized yet
+        if (active) setLoadError(true);
       })
       .finally(() => {
         if (active) setAccountReady(true);
@@ -112,13 +105,18 @@ export function DashboardPage() {
     let active = true;
     const selectedFarm = farms.find((f) => f.id === selectedFarmId);
     const normalizedProfileLoc =
-      profileLocation.trim().toLowerCase() === 'lembang, jawa barat'
-        ? ''
+      profileLocation.trim().toLowerCase() === "lembang, jawa barat"
+        ? ""
         : profileLocation.trim();
     const targetLocation =
-      selectedFarm?.location || farms[0]?.location || normalizedProfileLoc || '';
+      selectedFarm?.location ||
+      farms[0]?.location ||
+      normalizedProfileLoc ||
+      "";
 
     setWeatherLoading(true);
+    setWeather(null);
+    setWeatherError(null);
     const request = targetLocation
       ? fetchWeatherForLocationName(targetLocation)
       : fetchWeatherForCurrentDeviceLocation();
@@ -133,7 +131,7 @@ export function DashboardPage() {
       .catch((err) => {
         if (active) {
           setWeatherError(
-            err instanceof Error ? err.message : 'Gagal memuat data cuaca.'
+            err instanceof Error ? err.message : "Gagal memuat data cuaca.",
           );
         }
       })
@@ -147,504 +145,525 @@ export function DashboardPage() {
   }, [farms, selectedFarmId, profileLocation, authLoading, accountReady]);
 
   const filteredDiagnoses = useMemo(() => {
-    if (selectedFarmId === 'all') return diagnoses;
+    if (selectedFarmId === "all") return diagnoses;
     return diagnoses.filter((d) => d.farmId === selectedFarmId);
   }, [diagnoses, selectedFarmId]);
 
   const stats = useMemo(() => {
     const total = filteredDiagnoses.length;
     const healthy = filteredDiagnoses.filter(
-      (d) => d.predictedClass === 'Healthy'
+      (d) => !d.isUncertain && d.predictedClass === "Healthy",
     ).length;
-    const suspected = total - healthy;
+    const suspected = filteredDiagnoses.filter(
+      (d) => !d.isUncertain && d.predictedClass !== "Healthy",
+    ).length;
     const healthyPct = total > 0 ? Math.round((healthy / total) * 100) : 0;
     return { total, healthy, suspected, healthyPct };
   }, [filteredDiagnoses]);
 
   const greetingName =
     (user?.user_metadata?.full_name as string | undefined) ||
-    user?.email?.split('@')[0] ||
-    'Petani';
+    user?.email?.split("@")[0] ||
+    "Petani";
 
   const risk = weather
     ? assessEnvironmentalDiseaseRisk(
-      weather.current.temperatureC,
-      weather.current.relativeHumidity,
-      weather.current.precipitationMm
-    )
+        weather.current.temperatureC,
+        weather.current.relativeHumidity,
+        weather.current.precipitationMm,
+      )
     : null;
 
-  const latestDiagnosis = filteredDiagnoses[0] ?? null;
-
-  const riskTone =
-    risk?.level === 'tinggi'
-      ? 'coral'
-      : risk?.level === 'sedang'
-        ? 'amber'
-        : 'emerald';
-
+  const [query, setQuery] = useState("");
+  const [period, setPeriod] = useState(7);
+  const shortcuts = [
+    ["Diagnosis AI", "/diagnosis", ScanLine],
+    ["Kebun 3D", "/farms", Sprout],
+    ["Cuaca kebun", "/weather", CloudSun],
+    ["Info penyakit", "/diseases", BookOpen],
+    ["Riwayat diagnosis", "/history", History],
+    ["Edukasi", "/education", Leaf],
+  ] as const;
+  const days = Array.from({ length: period }, (_, i) => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - period + 1 + i);
+    const next = new Date(d);
+    next.setDate(next.getDate() + 1);
+    const records = filteredDiagnoses.filter((r) => {
+      const t = Date.parse(r.createdAt);
+      return t >= +d && t < +next && !r.isUncertain;
+    });
+    return {
+      date: d,
+      healthy: records.filter((r) => r.predictedClass === "Healthy").length,
+      suspected: records.filter((r) => r.predictedClass !== "Healthy").length,
+    };
+  });
+  const peak = Math.max(
+    4,
+    ...days.map((d) => Math.max(d.healthy, d.suspected)),
+  );
+  const recent = [...filteredDiagnoses]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 3);
+  const hasChartData = days.some((d) => d.healthy + d.suspected > 0);
   return (
-    <AppShell
-      title={`Halo, ${greetingName}!`}
-      subtitle="Ringkasan kondisi kebun tomat dan pemantauan lingkungan hari ini."
-      headerRight={
-        <div
-          data-tour="dashboard-header-actions"
-          className="flex flex-wrap items-center gap-2"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => triggerAppTour()}
-            className="h-10 rounded-full bg-white px-3.5 text-xs font-medium"
-            leftIcon={<Compass className="h-3.5 w-3.5 text-[#1D9A5C]" />}
-          >
-            Tour
-          </Button>
-          {farms.length > 0 ? (
-            <SelectDropdown
-              ariaLabel="Pilih Kebun"
-              value={selectedFarmId}
-              onChange={setSelectedFarmId}
-              leftIcon={<MapPin className="h-3.5 w-3.5 text-[#1D9A5C]" />}
-              options={[
-                { value: 'all', label: `Semua Kebun (${farms.length})` },
-                ...farms.map((f) => ({
-                  value: f.id,
-                  label: f.name,
-                })),
-              ]}
-              triggerClassName="h-10 rounded-full border border-[#E6E8E3] bg-white px-3.5 text-xs font-medium text-[#18231D]"
-            />
-          ) : (
-            <Link
-              to={user ? '/farms' : '/weather'}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E6E8E3] bg-white px-4 text-xs font-medium text-[#18231D] hover:bg-[#F6F7F4] transition-colors"
-            >
-              <MapPin className="h-3.5 w-3.5 text-[#1D9A5C]" />
-              <span>{weather?.locationName ?? 'Mendeteksi lokasi...'}</span>
-            </Link>
+    <div className="farmer-dashboard" ref={containerRef}>
+      <div className="dashboard-toolbar" data-tour="dashboard-header-actions">
+        <div className="dashboard-search">
+          <Search size={18} />
+          <input
+            aria-label="Cari fitur atau informasi"
+            placeholder="Cari fitur atau informasi..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+            }}
+          />
+          {query && (
+            <div className="dashboard-search-results">
+              {shortcuts
+                .filter(([label]) =>
+                  label.toLowerCase().includes(query.toLowerCase()),
+                )
+                .map(([label, to, Icon]) => (
+                  <Link key={to} to={to} onClick={() => setQuery("")}>
+                    <Icon size={17} />
+                    {label}
+                    <ArrowUpRight size={14} />
+                  </Link>
+                ))}
+              {!shortcuts.some(([label]) =>
+                label.toLowerCase().includes(query.toLowerCase()),
+              ) && <p>Fitur tidak ditemukan.</p>}
+            </div>
           )}
-
-          <Link to="/diagnosis">
-            <Button
-              size="sm"
-              className="h-10 rounded-full px-4"
-              leftIcon={<ScanLine className="h-3.5 w-3.5 text-[#B8E986]" />}
-            >
-              Mulai Diagnosis
-            </Button>
+        </div>
+        <div className="dashboard-toolbar-actions">
+          <button
+            onClick={() => triggerAppTour()}
+            title="Panduan aplikasi"
+            aria-label="Panduan aplikasi"
+          >
+            <Compass size={20} />
+          </button>
+          <Link
+            to="/settings"
+            className="dashboard-account"
+            aria-label="Pengaturan akun"
+          >
+            <span>{greetingName.slice(0, 1).toUpperCase()}</span>
+            <ChevronDown size={15} />
           </Link>
         </div>
-      }
-    >
-      <div ref={containerRef}>
-        {isDemo && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#CBEAD6] bg-[#ECFDF5] px-4 py-2.5 text-xs text-[#14532D]">
-            <p className="leading-relaxed">
-              <strong>Mode Akun Demo aktif</strong> (<code>demo@panenpulse.id</code>)
-              {' · '}Seluruh fitur terbuka dengan data lokal sementara di browser ini.
-            </p>
-            <div className="flex items-center gap-2 shrink-0">
-              <Link
-                to="/register"
-                onClick={() => void signOut()}
-                className="rounded-full bg-[#174C38] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#174C38] transition-colors"
-              >
-                Buat Akun Permanen
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Row 1: Weather + Greenhouse Hero Scanner */}
-        <div
-          data-tour="dashboard-weather-scanner"
-          className="grid gap-4 lg:grid-cols-12 items-stretch"
-        >
-          <div className="lg:col-span-7 min-w-0">
-            <Card data-bento className="h-full flex flex-col justify-center p-5 sm:p-6">
-              {weatherLoading ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Skeleton className="h-32" />
-                  <Skeleton className="h-32" />
-                </div>
-              ) : weather ? (
-                <div className="grid gap-5 sm:grid-cols-12 sm:items-center">
-                  <div className="sm:col-span-5 flex flex-col justify-between">
-                    <div className="flex items-center justify-between sm:flex-col sm:items-start gap-2">
-                      <span className="text-base font-semibold text-[#18231D]">
-                        {weather.current.conditionLabel}
-                      </span>
-                      <WeatherIllustration
-                        conditionLabel={weather.current.conditionLabel}
-                        size="lg"
-                      />
-                    </div>
-
-                    <div className="mt-2 sm:mt-3">
-                      <p className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#18231D] tabular-nums">
-                        {weather.current.temperatureC}°C
-                      </p>
-                      <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#174C38]">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1D9A5C]" />
-                        <span className="truncate">{weather.locationName}</span>
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-[#808F86]">
-                        {weather.current.source} ·{' '}
-                        {formatIndonesianDate(weather.current.observedAt)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="sm:col-span-7 space-y-2.5">
-                    <div className="flex items-center justify-between rounded-full border border-[#E2E8DF] bg-[#F7F9F6] px-3.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all hover:border-[#C5D1C1] hover:bg-white">
-                      <span className="inline-flex items-center gap-2.5 text-xs sm:text-[13px] font-medium text-[#5E6D64]">
-                        <MetricIllustration kind="thermometer" size="xs" />
-                        Suhu Udara
-                      </span>
-                      <span className="text-sm font-semibold text-[#18231D] tabular-nums">
-                        {weather.current.temperatureC} °C
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-full border border-[#E2E8DF] bg-[#F7F9F6] px-3.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all hover:border-[#C5D1C1] hover:bg-white">
-                      <span className="inline-flex items-center gap-2.5 text-xs sm:text-[13px] font-medium text-[#5E6D64]">
-                        <MetricIllustration kind="wind" size="xs" />
-                        Kecepatan Angin
-                      </span>
-                      <span className="text-sm font-semibold text-[#18231D] tabular-nums">
-                        {weather.current.windSpeedKmh} km/j
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-full border border-[#E2E8DF] bg-[#F7F9F6] px-3.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all hover:border-[#C5D1C1] hover:bg-white">
-                      <span className="inline-flex items-center gap-2.5 text-xs sm:text-[13px] font-medium text-[#5E6D64]">
-                        <MetricIllustration kind="humidity" size="xs" />
-                        Kelembapan
-                      </span>
-                      <span className="text-sm font-semibold text-[#18231D] tabular-nums">
-                        {weather.current.relativeHumidity} %
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-[#D65B58]">
-                  {weatherError ?? 'Data cuaca tidak tersedia saat ini.'}
-                </p>
-              )}
-            </Card>
-          </div>
-
-          <div className="lg:col-span-5 min-w-0">
-            <Card data-bento padded={false} className="h-full overflow-hidden p-2">
-              <div className="relative h-48 sm:h-52 lg:h-full overflow-hidden rounded-[18px]">
-                <img
-                  src="/images/tomato-greenhouse-hd.jpg"
-                  alt="Area tanaman tomat"
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0C1D13]/55 via-transparent to-transparent" />
-                <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-2xl border border-white/30 bg-[#10261A]/65 px-3.5 py-2.5 text-white backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_16px_36px_rgba(0,0,0,0.3)]">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate">
-                      Pemindai Daun Tomat AI
-                    </p>
-                    <p className="mt-0.5 text-xs text-white/85 truncate">
-                      Deteksi 6 Kondisi · Cepat di Perangkat
-                    </p>
-                  </div>
-                  <Link
-                    to="/diagnosis"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/40 bg-white px-3.5 py-2 text-xs font-semibold text-[#18231D] shadow-sm hover:bg-[#B8E986] transition-colors"
-                  >
-                    <span>Pindai</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </Card>
-          </div>
+      </div>
+      {isDemo && (
+        <div className="dashboard-demo">
+          Akun demo <span>Denah dan catatan tersimpan di browser ini.</span>
+          <Link to="/register">
+            Buat akun <ArrowUpRight size={12} />
+          </Link>
         </div>
-
-        {/* Row 2: 4 Metric Cards */}
-        <div
-          data-tour="dashboard-metrics"
-          className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4"
-        >
-          <Card
-            data-bento
-            tone="green"
-            interactive
-            className="h-full min-w-0 flex flex-col justify-between p-4 sm:p-5"
-          >
-            <div className="flex items-center justify-between">
-              <MetricIllustration kind="farm" size="xs" />
-              <Link
-                to="/diagnosis"
-                aria-label="Mulai AI Diagnosis"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
-              >
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-            <div className="mt-3">
-              <p className="text-xs font-medium text-white/95">
-                Kondisi Sehat
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold tabular-nums">
-                {stats.total > 0 ? `${stats.healthyPct}%` : 'Belum ada'}
-              </p>
-              <p className="mt-1 text-xs leading-snug text-white/85">
-                {stats.total > 0
-                  ? `${stats.healthy} dari ${stats.total} pemindaian sehat.`
-                  : 'Belum ada pemindaian tersimpan.'}
-              </p>
-            </div>
-          </Card>
-
-          <Card
-            data-bento
-            interactive
-            className="h-full min-w-0 flex flex-col justify-between p-4 sm:p-5"
-          >
-            <div className="flex items-center justify-between">
-              <MetricIllustration kind="leaf-scan" size="xs" />
-              <Link
-                to="/history"
-                aria-label="Lihat Riwayat"
-                className="text-[#718078] hover:text-[#18231D]"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="mt-3">
-              <p className="text-xs font-medium text-[#5E6D64]">
-                Total Diagnosis
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold text-[#18231D] tabular-nums">
-                {stats.total}
-              </p>
-              <p className="mt-1 text-xs text-[#66766D]">
-                {user && isConfigured
-                  ? 'Rekaman akun Anda'
-                  : 'Masuk untuk menyimpan'}
-              </p>
-            </div>
-          </Card>
-
-          <Card
-            data-bento
-            interactive
-            className="h-full min-w-0 flex flex-col justify-between p-4 sm:p-5"
-          >
-            <div className="flex items-center justify-between">
-              <MetricIllustration kind="analytics" size="xs" />
-            </div>
-            <div className="mt-3">
-              <p className="text-xs font-medium text-[#5E6D64]">
-                Dugaan Gejala
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold text-[#18231D] tabular-nums">
-                {stats.suspected}
-              </p>
-              <p className="mt-1 text-xs text-[#66766D]">
-                Kasus perlu perhatian
-              </p>
-            </div>
-          </Card>
-
-          <Card
-            data-bento
-            interactive
-            className="h-full min-w-0 flex flex-col justify-between p-4 sm:p-5"
-          >
-            <div className="flex items-center justify-between">
-              <MetricIllustration
-                kind={
-                  riskTone === 'coral'
-                    ? 'shield-alert'
-                    : riskTone === 'amber'
-                      ? 'shield-warn'
-                      : 'shield-safe'
-                }
-                size="xs"
-              />
-              <Link
-                to="/weather"
-                aria-label="Detail Cuaca"
-                className="text-[#718078] hover:text-[#18231D]"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="mt-3">
-              <p className="text-xs font-medium text-[#5E6D64]">
-                Risiko Cuaca
-              </p>
-              <p className="mt-1 font-display text-xl font-semibold uppercase text-[#18231D]">
-                {risk ? risk.level : 'Belum ada'}
-              </p>
-              <p className="mt-1 text-xs text-[#66766D]">
-                {weather
-                  ? `RH ${weather.current.relativeHumidity}% · ${weather.current.precipitationMm} mm`
-                  : 'Memuat data cuaca'}
-              </p>
-            </div>
-          </Card>
-        </div>
-
-        {/* Row 3: Langkah Monitoring Kebun */}
-        <div className="mt-4">
-          <Card data-bento className="p-5">
-            <div className="flex items-center justify-between mb-3.5">
-              <h3 className="text-base font-semibold text-[#18231D]">
-                Langkah Monitoring Kebun
-              </h3>
-              <Link
-                to="/education"
-                className="text-xs font-semibold text-[#174C38] hover:underline"
-              >
-                Edukasi Visual
-              </Link>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <Link
-                to="/diagnosis"
-                className="group flex items-center justify-between rounded-2xl border border-[#DCE5DA] bg-[#F7FAF6] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-[#B8CABA] hover:bg-white hover:shadow-[0_8px_20px_-8px_rgba(23,76,56,0.14)] transition-all active:scale-[0.99]"
-              >
-                <div className="min-w-0 pr-3">
-                  <p className="text-xs sm:text-[13px] font-semibold text-[#18231D]">
-                    1. Pindai Foto Daun Tomat
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#66766D] truncate">
-                    Cahaya merata memberi akurasi lebih baik
-                  </p>
-                </div>
-                <MetricIllustration
-                  kind="leaf-scan"
-                  size="sm"
-                  className="transition-transform duration-200 group-hover:scale-105"
-                />
-              </Link>
-
-              <Link
-                to="/weather"
-                className="group flex items-center justify-between rounded-2xl border border-[#DCE5DA] bg-[#F7FAF6] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-[#B8CABA] hover:bg-white hover:shadow-[0_8px_20px_-8px_rgba(23,76,56,0.14)] transition-all active:scale-[0.99]"
-              >
-                <div className="min-w-0 pr-3">
-                  <p className="text-xs sm:text-[13px] font-semibold text-[#18231D]">
-                    2. Pantau Kelembapan & Hujan
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#66766D] truncate">
-                    Waspadai spora saat RH di atas 80%
-                  </p>
-                </div>
-                <MetricIllustration
-                  kind="humidity"
-                  size="sm"
-                  className="transition-transform duration-200 group-hover:scale-105"
-                />
-              </Link>
-
-              <Link
-                to={user ? '/farms' : '/login'}
-                className="group flex items-center justify-between rounded-2xl border border-[#DCE5DA] bg-[#F7FAF6] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-[#B8CABA] hover:bg-white hover:shadow-[0_8px_20px_-8px_rgba(23,76,56,0.14)] transition-all active:scale-[0.99]"
-              >
-                <div className="min-w-0 pr-3">
-                  <p className="text-xs sm:text-[13px] font-semibold text-[#18231D]">
-                    3. Kelola Lahan & Riwayat
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#66766D] truncate">
-                    {farms.length > 0
-                      ? `${farms.length} kebun terdaftar di akun Anda`
-                      : user
-                        ? 'Tambahkan kebun pertama Anda'
-                        : 'Masuk untuk menyimpan riwayat kebun'}
-                  </p>
-                </div>
-                <MetricIllustration
-                  kind="farm"
-                  size="sm"
-                  className="transition-transform duration-200 group-hover:scale-105"
-                />
-              </Link>
-            </div>
-          </Card>
-        </div>
-
-        {/* Bottom Bento Row */}
-        <div className="mt-4 grid gap-4 lg:grid-cols-12">
-          <HumidityForecastCard weather={weather} loading={weatherLoading} />
-
-          <HealthyRatioCard
-            total={stats.total}
-            healthy={stats.healthy}
-            suspected={stats.suspected}
-            healthyPct={stats.healthyPct}
+      )}
+      {loadError && (
+        <p className="dashboard-data-error" role="status">
+          Data akun belum berhasil dimuat. Ringkasan mungkin belum lengkap. Muat
+          ulang untuk mencoba kembali.
+        </p>
+      )}
+      <section
+        className="dashboard-hero-grid"
+        data-tour="dashboard-weather-scanner"
+        data-bento
+      >
+        <div className="dashboard-welcome">
+          <img
+            src="/images/dashboard-tomatoes.webp"
+            alt=""
+            className="dashboard-banner"
+            fetchPriority="high"
+            decoding="async"
+            width={1600}
+            height={533}
           />
-
-          <Card
-            data-bento
-            className="min-w-0 lg:col-span-4 flex flex-col justify-between p-5"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-semibold text-[#18231D]">
-                  Diagnosis Terbaru
-                </h3>
-                <p className="mt-0.5 text-xs text-[#66766D]">Riwayat pemindaian Anda</p>
-              </div>
-              <Link
-                to="/history"
-                aria-label="Riwayat Diagnosis"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E2E8DF] bg-[#F7F9F6] text-[#5E6D64] hover:bg-[#174C38] hover:text-white transition-colors"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
+          <div className="dashboard-welcome-copy">
+            <h1>
+              Halo, {isDemo ? "Petani" : greetingName.split(" ")[0]}!
+              <Sprout aria-hidden="true" />
+            </h1>
+            <p>
+              Pantau kesehatan tanaman tomat Anda
+              <br className="hidden sm:block" /> dengan teknologi AI dari
+              PanenPulse.
+            </p>
+            <Link className="dashboard-primary" to="/diagnosis">
+              Mulai Diagnosis <ArrowRight size={18} />
+            </Link>
+          </div>
+        </div>
+        <Link
+          className="dashboard-weather"
+          to="/weather"
+          aria-label="Lihat detail cuaca"
+        >
+          {weatherLoading ? (
+            <div className="weather-pending">
+              <CloudSun size={38} />
+              <p>Memuat cuaca kebun…</p>
             </div>
-
-            {latestDiagnosis ? (
-              <div className="my-4 rounded-2xl border border-[#DCE5DA] bg-gradient-to-br from-[#F8FBF7] to-[#EFF5ED] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-[#18231D] truncate">
-                    {latestDiagnosis.predictedClass}
-                  </span>
-                  <span className="shrink-0 rounded-full border border-[#BFE4CE] bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-semibold text-[#1D9A5C] tabular-nums">
-                    {formatConfidencePercent(latestDiagnosis.confidence)}
-                  </span>
+          ) : weather ? (
+            <>
+              <span className="dashboard-weather-location">
+                <MapPin size={12} />
+                {weather.locationName}
+                <ChevronRight size={13} />
+              </span>
+              <div className="dashboard-weather-main">
+                <WeatherIllustration
+                  conditionLabel={weather.current.conditionLabel}
+                  size="lg"
+                />
+                <div>
+                  <strong>
+                    {Math.round(weather.current.temperatureC * 10) / 10}°C
+                  </strong>
+                  <p>{weather.current.conditionLabel}</p>
                 </div>
-                <p className="text-xs text-[#66766D]">
-                  {latestDiagnosis.farmName ?? 'Tanpa kebun'} ·{' '}
-                  {formatIndonesianDate(latestDiagnosis.createdAt)}
-                </p>
+              </div>
+              <div className="dashboard-weather-values">
+                <span>
+                  <Droplets size={20} />
+                  <b>
+                    {weather.current.relativeHumidity}%<small>Kelembapan</small>
+                  </b>
+                </span>
+                <span>
+                  <Wind size={20} />
+                  <b>
+                    {weather.current.windSpeedKmh} km/j<small>Angin</small>
+                  </b>
+                </span>
+              </div>
+              <small className="dashboard-weather-source">
+                {weather.current.source} ·{" "}
+                {new Date(weather.current.observedAt).toLocaleTimeString(
+                  "id-ID",
+                  { hour: "2-digit", minute: "2-digit" },
+                )}
+              </small>
+            </>
+          ) : (
+            <div className="weather-pending">
+              <CloudSun size={36} />
+              <strong>Cuaca belum tersedia</strong>
+              <p>
+                {weatherError
+                  ? "Pilih lokasi di halaman Cuaca untuk mencoba kembali."
+                  : "Atur lokasi kebun untuk melihat cuaca."}
+              </p>
+              <span>
+                Atur lokasi <ArrowRight size={14} />
+              </span>
+            </div>
+          )}
+        </Link>
+      </section>
+      <div className="dashboard-scope">
+        {farms.length > 0 && (
+          <label>
+            <MapPin size={13} />
+            <select
+              aria-label="Pilih kebun"
+              value={selectedFarmId}
+              onChange={(e) => setSelectedFarmId(e.target.value)}
+            >
+              <option value="all">Semua kebun</option>
+              {farms.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <span>Ringkasan pemeriksaan tersimpan</span>
+      </div>
+      <div className="dashboard-stat-grid" data-tour="dashboard-metrics">
+        {[
+          {
+            label: "Total Diagnosis",
+            value: stats.total,
+            Icon: Leaf,
+            kind: "total",
+            to: "/history",
+          },
+          {
+            label: "Daun Sehat",
+            value: stats.healthy,
+            Icon: ShieldCheck,
+            kind: "healthy",
+            to: "/history",
+          },
+          {
+            label: "Gejala Terdeteksi",
+            value: stats.suspected,
+            Icon: TriangleAlert,
+            kind: "warning",
+            to: "/history",
+          },
+          {
+            label: "Risiko Cuaca",
+            value: risk
+              ? risk.level[0]!.toUpperCase() + risk.level.slice(1)
+              : "Belum ada",
+            Icon: ShieldCheck,
+            kind: "risk",
+            to: "/weather",
+          },
+        ].map(({ label, value, Icon, kind, to }) => (
+          <Link
+            className={"dashboard-stat " + kind}
+            to={to}
+            key={label}
+            data-bento
+          >
+            <Icon size={25} strokeWidth={1.8} />
+            <p>{label}</p>
+            <strong>
+              {!accountReady && kind !== "risk" ? "Memuat…" : value}
+            </strong>
+            {kind === "risk" ? (
+              <div className="dashboard-risk-track">
+                <i
+                  style={{
+                    width: risk
+                      ? { rendah: "28%", sedang: "60%", tinggi: "92%" }[
+                          risk.level
+                        ] || "0%"
+                      : "0%",
+                  }}
+                />
               </div>
             ) : (
-              <div className="my-4 flex flex-col items-center rounded-2xl border border-[#DCE5DA] bg-gradient-to-b from-[#F8FBF7] to-[#EFF5ED] p-4 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
-                <MetricIllustration kind="leaf-scan" size="md" />
-                <p className="mt-2.5 text-xs sm:text-[13px] font-semibold text-[#18231D]">
-                  Siap Memindai Daun Tomat
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-[#66766D]">
-                  Unggah foto atau pakai kamera untuk mendeteksi bercak daun secara instan.
-                </p>
+              <svg
+                className="dashboard-spark"
+                viewBox="0 0 200 50"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  d={days
+                    .map((d, i) => {
+                      const n =
+                        kind === "total"
+                          ? d.healthy + d.suspected
+                          : kind === "healthy"
+                            ? d.healthy
+                            : d.suspected;
+                      return (
+                        (i ? "L" : "M") +
+                        (i * 200) / (period - 1) +
+                        "," +
+                        (46 - (n / peak) * 36)
+                      );
+                    })
+                    .join(" ")}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                />
+              </svg>
+            )}
+          </Link>
+        ))}
+      </div>
+      <div className="dashboard-content-grid">
+        <section className="dashboard-panel dashboard-trend" data-bento>
+          <div className="dashboard-panel-head">
+            <h2>
+              <ChartNoAxesColumnIncreasing size={18} />
+              Tren Diagnosis
+            </h2>
+            <select
+              aria-label="Periode tren diagnosis"
+              value={period}
+              onChange={(e) => setPeriod(+e.target.value)}
+            >
+              <option value={7}>7 hari terakhir</option>
+              <option value={14}>14 hari terakhir</option>
+            </select>
+          </div>
+          <div className="dashboard-chart-key">
+            <span>Sehat</span>
+            <span>Gejala terdeteksi</span>
+          </div>
+          <div
+            className="dashboard-chart"
+            role="img"
+            aria-label={
+              "Tren " +
+              period +
+              " hari terakhir. " +
+              days.reduce((n, d) => n + d.healthy, 0) +
+              " hasil sehat dan " +
+              days.reduce((n, d) => n + d.suspected, 0) +
+              " hasil bergejala."
+            }
+          >
+            <div className="chart-lines">
+              {[
+                peak,
+                Math.round(peak * 0.75),
+                Math.round(peak * 0.5),
+                Math.round(peak * 0.25),
+                0,
+              ].map((n, i) => (
+                <div key={i}>
+                  <span>{n}</span>
+                </div>
+              ))}
+            </div>
+            <div className="chart-columns">
+              {days.map((d, i) => (
+                <div
+                  className="chart-day"
+                  key={i}
+                  title={
+                    d.date.toLocaleDateString("id-ID") +
+                    " · " +
+                    d.healthy +
+                    " sehat · " +
+                    d.suspected +
+                    " bergejala"
+                  }
+                >
+                  <div>
+                    <i style={{ height: (d.healthy / peak) * 100 + "%" }} />
+                    <i style={{ height: (d.suspected / peak) * 100 + "%" }} />
+                  </div>
+                  <span>
+                    {period === 7
+                      ? d.date.toLocaleDateString("id-ID", { weekday: "short" })
+                      : d.date.getDate()}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {!hasChartData && (
+              <div className="dashboard-chart-empty">
+                <Sprout size={26} />
+                <b>Belum ada pemeriksaan</b>
+                <span>Hasil yang tersimpan akan muncul di sini.</span>
               </div>
             )}
-
-            <Link to="/diagnosis" className="w-full">
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full rounded-full"
-              >
-                Buka Pemindai Daun
-              </Button>
+          </div>
+          <p className="dashboard-chart-note">
+            Berdasarkan hingga 100 catatan terakhir. Hasil belum pasti tidak
+            dihitung sebagai sehat atau bergejala.
+          </p>
+        </section>
+        <section className="dashboard-panel dashboard-recent" data-bento>
+          <div className="dashboard-panel-head">
+            <h2>Riwayat Diagnosis</h2>
+            <Link to="/history">
+              Lihat semua <ArrowRight size={13} />
             </Link>
-          </Card>
-        </div>
+          </div>
+          {recent.length ? (
+            recent.map((r) => (
+              <Link className="dashboard-history-row" to="/history" key={r.id}>
+                {r.imageUrl ? (
+                  <img src={r.imageUrl} alt="Foto daun tersimpan" />
+                ) : (
+                  <DiseaseLeafIllustration
+                    disease={r.predictedClass}
+                    size="sm"
+                  />
+                )}
+                <div>
+                  <h3>
+                    {r.isUncertain
+                      ? "Perlu diperiksa ulang"
+                      : DISEASE_GUIDES[r.predictedClass].indonesianName.split(
+                          " (",
+                        )[0]}
+                  </h3>
+                  <time dateTime={r.createdAt}>
+                    {formatIndonesianDate(r.createdAt)}
+                  </time>
+                </div>
+                <span
+                  className={
+                    r.isUncertain || r.predictedClass !== "Healthy"
+                      ? "attention"
+                      : ""
+                  }
+                >
+                  {r.isUncertain
+                    ? "Belum pasti"
+                    : r.predictedClass === "Healthy"
+                      ? "Sehat"
+                      : "Periksa"}
+                </span>
+              </Link>
+            ))
+          ) : (
+            <div className="dashboard-history-empty">
+              <DiseaseLeafIllustration disease="Healthy" size="lg" />
+              <h3>Mulai dari satu daun</h3>
+              <p>
+                Belum ada riwayat diagnosis.
+                <br />
+                Simpan pemeriksaan pertama Anda.
+              </p>
+              <Link to="/diagnosis">
+                Pindai daun <ArrowRight size={14} />
+              </Link>
+            </div>
+          )}
+        </section>
+        <Link to="/farms" className="dashboard-garden-promo" data-bento>
+          <img
+            src="/images/greenhouse-card.webp"
+            alt="Tanaman tomat di rumah kaca"
+          />
+          <div>
+            <span>KEBUN ANDA, LEBIH DEKAT</span>
+            <h2>
+              Simulasi Kebun
+              <br />
+              3D Interaktif
+            </h2>
+            <p>Jelajahi petak dan pantau tanaman dari perspektif baru.</p>
+            <span className="dashboard-promo-cta">
+              Coba sekarang <ArrowRight size={15} />
+            </span>
+          </div>
+        </Link>
       </div>
-    </AppShell>
+      <div className="dashboard-values" data-bento>
+        {(
+          [
+            [Leaf, "Kenali", "kondisi daun"],
+            [ChartNoAxesColumnIncreasing, "Pantau", "perkembangan"],
+            [ShieldCheck, "Rawat", "tanaman Anda"],
+            [Sprout, "Tumbuh", "bersama kebun"],
+          ] as const
+        ).map(([Icon, a, b]) => (
+          <div key={a as string}>
+            <span>
+              <Icon size={25} />
+            </span>
+            <p>
+              {a as string}
+              <br />
+              {b as string}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

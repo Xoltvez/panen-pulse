@@ -1,6 +1,6 @@
-import { useEffect, type RefObject } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useEffect, type RefObject } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -15,15 +15,15 @@ export function useBentoReveal(containerRef: RefObject<HTMLElement | null>) {
     if (!root) return;
 
     const prefersReduced =
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-        document.documentElement.dataset.reduceMotion === 'true');
+      typeof window !== "undefined" &&
+      (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        document.documentElement.dataset.reduceMotion === "true");
     if (prefersReduced) return;
 
     const ctx = gsap.context(() => {
       const items = gsap.utils.toArray<HTMLElement>(
-        '[data-bento], [data-scroll-section]',
-        root
+        "[data-bento], [data-scroll-section]",
+        root,
       );
       const viewportCutoff = window.innerHeight * 0.92;
       const aboveFold: HTMLElement[] = [];
@@ -41,64 +41,54 @@ export function useBentoReveal(containerRef: RefObject<HTMLElement | null>) {
       if (aboveFold.length > 0) {
         gsap.fromTo(
           aboveFold,
-          { opacity: 0, y: 20, scale: 0.985, force3D: true },
+          { opacity: 0, y: 12, force3D: true },
           {
             opacity: 1,
             y: 0,
             scale: 1,
-            duration: 0.72,
-            stagger: 0.055,
-            ease: 'power3.out',
+            duration: 0.42,
+            stagger: 0.035,
+            ease: "power3.out",
             force3D: true,
-            clearProps: 'transform',
-          }
+            clearProps: "transform",
+          },
         );
       }
 
       belowFold.forEach((el) => {
-        gsap.set(el, { opacity: 0, y: 28, scale: 0.988, force3D: true });
+        gsap.set(el, { opacity: 0, y: 16, force3D: true });
         ScrollTrigger.create({
           trigger: el,
-          start: 'top 90%',
+          start: "top 90%",
           fastScrollEnd: true,
+          once: true,
           onEnter: () => {
             gsap.to(el, {
               opacity: 1,
               y: 0,
               scale: 1,
-              duration: 0.85,
-              ease: 'power3.out',
-              overwrite: 'auto',
+              duration: 0.45,
+              ease: "power3.out",
+              overwrite: "auto",
               force3D: true,
-              clearProps: 'transform',
-            });
-          },
-          onLeaveBack: () => {
-            gsap.to(el, {
-              opacity: 0,
-              y: 22,
-              scale: 0.988,
-              duration: 0.4,
-              ease: 'power2.out',
-              overwrite: 'auto',
-              force3D: true,
+              clearProps: "transform",
             });
           },
         });
       });
 
-      const bars = root.querySelectorAll('[data-bar]');
+      const bars = root.querySelectorAll("[data-bar]");
       if (bars.length > 0) {
         gsap.fromTo(
           bars,
-          { scaleY: 0, transformOrigin: 'bottom center' },
+          { scaleY: 0, transformOrigin: "bottom center" },
           {
             scaleY: 1,
             duration: 0.65,
             stagger: 0.025,
-            ease: 'power3.out',
-            clearProps: 'transform',
-          }
+            ease: "power3.out",
+            clearProps: "transform",
+          },
         );
       }
     }, root);
