@@ -110,11 +110,13 @@ export function TomatoFarm3DScene({
   const currentTRef = useRef<number>(0.02);
   const targetTRef = useRef<number>(0.05);
   const freePosRef = useRef<THREE.Vector3>(new THREE.Vector3(2.2, 0, 2.8));
+  const freeVelRef = useRef<THREE.Vector3>(new THREE.Vector3());
   const freeYawRef = useRef<number>(Math.PI);
   const selectedStationIdxRef = useRef<number | null>(0);
   const scanTimerRef = useRef<number>(0);
   const walkPhaseRef = useRef<number>(0);
   const userOrbitingRef = useRef<boolean>(false);
+  const isOrbitDraggingRef = useRef<boolean>(false);
   const stationsRef = useRef<PlantStation3D[]>([]);
   const trailCurveRef = useRef<THREE.CatmullRomCurve3 | null>(null);
   const phoneLiftRef = useRef<number>(0);
@@ -123,12 +125,18 @@ export function TomatoFarm3DScene({
   const scanOpenedForIdxRef = useRef<number | null>(null);
   const isInteractingPhoneRef = useRef<boolean>(false);
 
-  // Input states (WASD + Arrow Keys + Mobile Analog Stick)
+  // Input states (WASD + Arrow Keys + Shift + Mobile Analog Stick)
   const keysPressedRef = useRef<Record<string, boolean>>({});
   const analogVecRef = useRef<AnalogVector>({ x: 0, y: 0 });
   const hasCurveSliderTargetRef = useRef<boolean>(false);
 
   const [mode, setMode] = useState<TourControlMode>('auto');
+  const [activeKeys, setActiveKeys] = useState<{
+    w: boolean;
+    a: boolean;
+    s: boolean;
+    d: boolean;
+  }>({ w: false, a: false, s: false, d: false });
   const [atmosphere, setAtmosphere] = useState<AtmosphereMode>('live-weather');
   const [povMode, setPovMode] = useState<'phone' | 'external'>('external');
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -252,26 +260,14 @@ export function TomatoFarm3DScene({
     setAtmosphere(next);
   };
 
-  // Global keyboard handler (WASD + Arrows for free walking, E/Space for scanning, V for POV toggle, Esc to close fullscreen)
-  useEffect(() => {
-    const isInputFocused = () => {
-      const tag = document.activeElement?.tagName.toLowerCase();
-      return tag === 'input' || tag === 'textarea' || tag === 'select';
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isFullscreen) {
-        setIsFullscreen(false);
-        return;
-      }
-      if (isInputFocused()) return;
-
-      const k = e.key.toLowerCase();
-      if (
-        ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)
-      ) {
-        if (k.startsWith('arrow')) e.preventDefault();
-        keysPressedRef.current[k] = true;
+  const setDirectionKey = useCallback(
+    (dir: 'w' | 'a' | 's' | 'd', pressed: boolean) => {
+      if (keysPressedRef.current[dir] === pressed) return;
+      keysPressedRef.current[dir] = pressed;
+      setActiveKeys((prev) =>
+        prev[dir] === pressed ? prev : { ...prev, [dir]: pressed }
+      );
+      if (pressed) {
         hasCurveSliderTargetRef.current = false;
         if (modeRef.current !== 'free') {
           modeRef.current = 'free';
@@ -281,7 +277,73 @@ export function TomatoFarm3DScene({
           setInfoCardOpen(false);
           userOrbitingRef.current = false;
         }
-      } else if (k === 'v') {
+      }
+    },
+    []
+  );
+
+  // Global keyboard handler (WASD + Arrows + Shift for brisk walk, E/Space for scanning, V for POV toggle, Esc to close fullscreen)
+  useEffect(() => {
+    const isInputFocused = () => {
+      const tag = document.activeElement?.tagName.toLowerCase();
+      return tag === 'input' || tag === 'textarea' || tag === 'select';
+    };
+
+    const resolveDirection = (e: KeyboardEvent): 'w' | 'a' | 's' | 'd' | null => {
+      switch (e.code) {
+        case 'KeyW':
+        case 'ArrowUp':
+          return 'w';
+        case 'KeyS':
+        case 'ArrowDown':
+          return 's';
+        case 'KeyA':
+        case 'ArrowLeft':
+          return 'a';
+        case 'KeyD':
+        case 'ArrowRight':
+          return 'd';
+        default: {
+          const k = e.key.toLowerCase();
+          if (k === 'w' || k === 'arrowup') return 'w';
+          if (k === 's' || k === 'arrowdown') return 's';
+          if (k === 'a' || k === 'arrowleft') return 'a';
+          if (k === 'd' || k === 'arrowright') return 'd';
+          return null;
+        }
+      }
+    };
+
+    const clearAllKeys = () => {
+      keysPressedRef.current = {};
+      setActiveKeys((prev) =>
+        prev.w || prev.a || prev.s || prev.d
+          ? { w: false, a: false, s: false, d: false }
+          : prev
+      );
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setIsFullscreen(false);
+        return;
+      }
+      if (isInputFocused()) return;
+
+      if (e.key === 'Shift') {
+        keysPressedRef.current['shift'] = true;
+        return;
+      }
+
+      const dir = resolveDirection(e);
+      if (dir) {
+        if (e.key.startsWith('Arrow')) e.preventDefault();
+        setDirectionKey(dir, true);
+        return;
+      }
+
+      const k = e.key.toLowerCase();
+      if (k === 'v') {
         togglePovMode();
       } else if (k === 'e' || k === ' ') {
         if (nearbyStationIdx !== null) {
@@ -292,16 +354,31 @@ export function TomatoFarm3DScene({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      keysPressedRef.current[e.key.toLowerCase()] = false;
+      if (e.key === 'Shift') {
+        keysPressedRef.current['shift'] = false;
+        return;
+      }
+      const dir = resolveDirection(e);
+      if (dir) {
+        setDirectionKey(dir, false);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) clearAllKeys();
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearAllKeys);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearAllKeys);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [isFullscreen, nearbyStationIdx, selectStation, togglePovMode]);
+  }, [isFullscreen, nearbyStationIdx, selectStation, setDirectionKey, togglePovMode]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -335,22 +412,25 @@ export function TomatoFarm3DScene({
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const sunnyHorizon = new THREE.Color(0xd8ead6);
-    const rainyHorizon = new THREE.Color(0xc2cecc);
+    const sunnyHorizon = new THREE.Color(0xcceeff);
+    const rainyHorizon = new THREE.Color(0xb8cdd6);
     scene.background = sunnyHorizon.clone();
-    scene.fog = new THREE.Fog(0xd8ead6, 24, 58);
+    scene.fog = new THREE.Fog(0xcceeff, 26, 62);
 
-    // Precomputed PBR environment reflection map for glossy tomatoes, waxy leaves & steel
+    // Precomputed PBR environment reflection map for glossy tomatoes, waxy leaves & vibrant flowers
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envTarget = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.42;
+    scene.environmentIntensity = 0.56;
     roomEnv.dispose();
     pmrem.dispose();
 
@@ -364,16 +444,16 @@ export function TomatoFarm3DScene({
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
+    controls.dampingFactor = 0.065;
     controls.enableZoom = !inlineFullscreenRef.current;
     controls.minDistance = 1.15;
-    controls.maxDistance = 11.5;
+    controls.maxDistance = 12.5;
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
 
-    const hemiLight = new THREE.HemisphereLight(0xeef7ff, 0x4f6d44, 0.95);
+    const hemiLight = new THREE.HemisphereLight(0xbbe6ff, 0x62a84c, 1.05);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff4dc, 1.55);
+    const sunLight = new THREE.DirectionalLight(0xfff0c8, 1.72);
     sunLight.position.set(5, 8, 4);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(512, 512);
@@ -385,6 +465,11 @@ export function TomatoFarm3DScene({
     sunLight.shadow.camera.bottom = -7;
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
+
+    // Soft cool sky-mint fill light from opposite side so shadows stay bright & colorful
+    const fillLight = new THREE.DirectionalLight(0xa3e4ff, 0.48);
+    fillLight.position.set(-6, 4.5, -5);
+    scene.add(fillLight);
 
     const garden = buildGardenEnvironment();
     scene.add(garden.group);
@@ -484,6 +569,10 @@ export function TomatoFarm3DScene({
 
     const onControlStart = () => {
       userOrbitingRef.current = true;
+      isOrbitDraggingRef.current = true;
+    };
+    const onControlEnd = () => {
+      isOrbitDraggingRef.current = false;
     };
 
     renderer.domElement.addEventListener('pointermove', onPointerMove);
@@ -491,6 +580,7 @@ export function TomatoFarm3DScene({
     renderer.domElement.addEventListener('pointerup', onPointerUp);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
     controls.addEventListener('start', onControlStart);
+    controls.addEventListener('end', onControlEnd);
 
     const resizeObserver = new ResizeObserver(() => {
       if (!container) return;
@@ -518,6 +608,12 @@ export function TomatoFarm3DScene({
     const camForward = new THREE.Vector3();
     const camRight = new THREE.Vector3();
     const moveDir = new THREE.Vector3();
+    const targetVel = new THREE.Vector3();
+    const prevFreePos = new THREE.Vector3();
+    const actualStep = new THREE.Vector3();
+    const prevTarget = new THREE.Vector3();
+    const targetDelta = new THREE.Vector3();
+    const camOffset = new THREE.Vector3();
     const lensWorldPos = new THREE.Vector3();
     const shoulderCamPos = new THREE.Vector3();
     const phoneCamPos = new THREE.Vector3();
@@ -607,6 +703,7 @@ export function TomatoFarm3DScene({
       }
 
       garden.updateSky(skyMixState.rainMix, elapsed);
+      garden.updateLivingElements(elapsed, dt);
 
       garden.rainDrops.visible = isRaining;
       if (isRaining) {
@@ -628,12 +725,17 @@ export function TomatoFarm3DScene({
         );
       }
       sunLight.intensity = THREE.MathUtils.lerp(
-        1.55,
-        0.88,
+        1.72,
+        0.96,
+        skyMixState.rainMix
+      );
+      fillLight.intensity = THREE.MathUtils.lerp(
+        0.48,
+        0.3,
         skyMixState.rainMix
       );
 
-      // Gentle plant sway & clickable station rings
+      // Gentle plant sway & colorful per-station clickable beacon rings
       garden.swayingPlants.forEach((plant, idx) => {
         plant.rotation.z = Math.sin(elapsed * 1.2 + idx * 0.9) * 0.016;
       });
@@ -641,25 +743,25 @@ export function TomatoFarm3DScene({
         const isTarget =
           selectedStationIdxRef.current === st.index || lastNearby === st.index;
         const scale = isTarget
-          ? 1.18 + Math.sin(elapsed * 4) * 0.08
-          : 1.0 + Math.sin(elapsed * 2 + st.index) * 0.05;
+          ? 1.2 + Math.sin(elapsed * 4.2) * 0.09
+          : 1.0 + Math.sin(elapsed * 2.1 + st.index) * 0.06;
         st.beaconRing.scale.setScalar(scale);
-        (st.beaconRing.material as THREE.MeshBasicMaterial).color.setHex(
-          isTarget ? 0x269b68 : 0xb8e986
-        );
+        const ringMat = st.beaconRing.material as THREE.MeshBasicMaterial;
+        ringMat.color.setHex(st.accentHex);
+        ringMat.opacity = isTarget ? 0.96 : 0.78;
       });
 
-      garden.dustParticles.position.y = Math.sin(elapsed * 0.55) * 0.09;
-      garden.dustParticles.rotation.y = elapsed * 0.025;
+      garden.dustParticles.position.y = Math.sin(elapsed * 0.55) * 0.1;
+      garden.dustParticles.rotation.y = elapsed * 0.028;
 
-      // Read WASD / Arrow Keys + Virtual Analog Input
+      // Read normalized WASD / Arrow Keys / Shift + Virtual Analog Input
       const keys = keysPressedRef.current;
       let inputX = analogVecRef.current.x;
       let inputY = analogVecRef.current.y;
-      if (keys['d'] || keys['arrowright']) inputX += 1;
-      if (keys['a'] || keys['arrowleft']) inputX -= 1;
-      if (keys['s'] || keys['arrowdown']) inputY += 1;
-      if (keys['w'] || keys['arrowup']) inputY -= 1;
+      if (keys['d']) inputX += 1;
+      if (keys['a']) inputX -= 1;
+      if (keys['s']) inputY += 1;
+      if (keys['w']) inputY -= 1;
 
       const inputMag = Math.hypot(inputX, inputY);
       if (inputMag > 1) {
@@ -667,10 +769,13 @@ export function TomatoFarm3DScene({
         inputY /= inputMag;
       }
       const hasDirectControl = inputMag > 0.08;
+      const isFreeRoamActive =
+        hasDirectControl ||
+        (modeRef.current === 'free' && !hasCurveSliderTargetRef.current);
 
-      if (hasDirectControl) {
-        // Direct 360-degree camera-relative free walking (WASD / Analog Stick)
-        if (modeRef.current !== 'free') {
+      if (isFreeRoamActive) {
+        // Unified camera-relative 360-degree free walking (WASD / Analog) with smooth inertia & non-spinning backward (S) follow-cam
+        if (hasDirectControl && modeRef.current !== 'free') {
           modeRef.current = 'free';
           setMode('free');
           selectedStationIdxRef.current = null;
@@ -679,88 +784,112 @@ export function TomatoFarm3DScene({
         }
         hasCurveSliderTargetRef.current = false;
 
-        phoneLiftRef.current = THREE.MathUtils.lerp(phoneLiftRef.current, 0, 0.18);
-        povBlendRef.current = THREE.MathUtils.lerp(povBlendRef.current, 0, 0.16);
+        const liftAlpha = 1 - Math.exp(-12 * dt);
+        phoneLiftRef.current = THREE.MathUtils.lerp(phoneLiftRef.current, 0, liftAlpha);
+        povBlendRef.current = THREE.MathUtils.lerp(povBlendRef.current, 0, liftAlpha);
 
         camera.getWorldDirection(camForward);
         camForward.y = 0;
-        if (camForward.lengthSq() < 0.001) camForward.set(0, 0, -1);
+        if (camForward.lengthSq() < 0.0001) camForward.set(0, 0, -1);
         camForward.normalize();
         camRight.set(-camForward.z, 0, camForward.x);
 
-        moveDir
-          .set(0, 0, 0)
-          .addScaledVector(camForward, -inputY)
-          .addScaledVector(camRight, inputX)
-          .normalize();
+        if (hasDirectControl) {
+          moveDir
+            .set(0, 0, 0)
+            .addScaledVector(camForward, -inputY)
+            .addScaledVector(camRight, inputX);
+          if (moveDir.lengthSq() > 0.0001) {
+            moveDir.normalize();
+          }
+          const isSprinting = Boolean(keys['shift']);
+          const maxSpeed = isSprinting ? 3.55 : 2.65;
+          targetVel.copy(moveDir).multiplyScalar(maxSpeed * Math.min(1, inputMag));
+        } else {
+          targetVel.set(0, 0, 0);
+        }
 
-        const walkSpeed = 2.45 * Math.min(1, inputMag);
-        freePosRef.current.addScaledVector(moveDir, walkSpeed * dt);
+        const velAlpha = 1 - Math.exp(-(hasDirectControl ? 14 : 12) * dt);
+        freeVelRef.current.lerp(targetVel, velAlpha);
+        if (!hasDirectControl && freeVelRef.current.lengthSq() < 0.0004) {
+          freeVelRef.current.set(0, 0, 0);
+        }
+
+        prevFreePos.copy(freePosRef.current);
+        freePosRef.current.addScaledVector(freeVelRef.current, dt);
         garden.clampFarmerPosition(freePosRef.current);
 
-        const targetYaw = Math.atan2(moveDir.x, moveDir.z);
-        freeYawRef.current = lerpAngle(freeYawRef.current, targetYaw, 0.2);
+        actualStep.subVectors(freePosRef.current, prevFreePos);
+        const actualSpeed = dt > 0.0001 ? actualStep.length() / dt : 0;
+
+        // Keep velocity aligned with actual unblocked motion when sliding along raised bed or edges
+        if (dt > 0.0001 && hasDirectControl) {
+          const blockedRatio = actualSpeed / Math.max(0.1, freeVelRef.current.length());
+          if (blockedRatio < 0.25) {
+            freeVelRef.current.multiplyScalar(0.5);
+          }
+        }
+
+        if (hasDirectControl && moveDir.lengthSq() > 0.0001) {
+          const targetYaw = Math.atan2(moveDir.x, moveDir.z);
+          const yawAlpha = 1 - Math.exp(-13 * dt);
+          freeYawRef.current = lerpAngle(freeYawRef.current, targetYaw, yawAlpha);
+        }
 
         farmer.root.position.copy(freePosRef.current);
         farmer.root.rotation.y = freeYawRef.current;
         farmer.body.visible = true;
 
-        walkPhaseRef.current += dt * 11.5 * Math.min(1, inputMag);
-        farmer.applyWalkGait(Math.min(1, inputMag), walkPhaseRef.current);
+        if (actualSpeed > 0.08) {
+          const speedNorm = THREE.MathUtils.clamp(actualSpeed / 2.65, 0.22, 1.38);
+          walkPhaseRef.current += dt * 10.8 * speedNorm;
+          farmer.applyWalkGait(Math.min(1.15, speedNorm), walkPhaseRef.current);
+        } else {
+          farmer.resetIdlePose(1 - Math.exp(-12 * dt));
+        }
 
         farmer.scanCone.visible = false;
         farmer.scanBeam.visible = false;
         farmer.scanBrackets.visible = false;
         farmer.updatePhoneScreen('standby', 0);
 
-        setCaptionSafe('Berjalan bebas · Tekan [E] dekat daun');
+        setCaptionSafe(
+          actualSpeed > 0.12
+            ? 'Berjalan bebas · Tekan [E] dekat daun'
+            : 'Mode Bebas · WASD / Shift Cepat / Klik daun'
+        );
         syncScanHudSafe(nowTime, 'idle', 0, null);
 
-        // Smoothly follow behind farmer unless user dragged camera manually
+        // Stable follow-camera: translate target + camera together so pressing S (backward)
+        // glides straight back with ZERO 180-degree flip or fighting OrbitControls!
         desiredTarget.set(
           freePosRef.current.x,
-          1.05,
+          1.06,
           freePosRef.current.z
         );
-        desiredCamPos.set(
-          freePosRef.current.x - moveDir.x * 2.5 + camRight.x * 0.5,
-          2.2,
-          freePosRef.current.z - moveDir.z * 2.5 + camRight.z * 0.5
-        );
-      } else if (
-        modeRef.current === 'free' &&
-        !hasCurveSliderTargetRef.current
-      ) {
-        // Standing idle in free-roam mode
-        phoneLiftRef.current = THREE.MathUtils.lerp(phoneLiftRef.current, 0, 0.16);
-        povBlendRef.current = THREE.MathUtils.lerp(povBlendRef.current, 0, 0.14);
+        prevTarget.copy(controls.target);
+        const followAlpha = 1 - Math.exp(-10 * dt);
+        controls.target.lerp(desiredTarget, followAlpha);
+        targetDelta.subVectors(controls.target, prevTarget);
+        camera.position.add(targetDelta);
 
-        farmer.root.position.copy(freePosRef.current);
-        farmer.root.rotation.y = freeYawRef.current;
-        farmer.body.visible = true;
-        farmer.resetIdlePose(0.2);
-        farmer.scanCone.visible = false;
-        farmer.scanBeam.visible = false;
-        farmer.scanBrackets.visible = false;
-        farmer.updatePhoneScreen('standby', 0);
-
-        setCaptionSafe('Berdiri · WASD / Analog atau Klik daun');
-        syncScanHudSafe(nowTime, 'idle', 0, null);
-
-        desiredTarget.set(
-          freePosRef.current.x,
-          1.05,
-          freePosRef.current.z
-        );
-        const forwardX = Math.sin(freeYawRef.current);
-        const forwardZ = Math.cos(freeYawRef.current);
-        desiredCamPos.set(
-          freePosRef.current.x - forwardX * 2.8,
-          2.25,
-          freePosRef.current.z - forwardZ * 2.8
-        );
+        // Gently ease camera distance back out if just exiting close-up leaf scan/POV (preserving angle!)
+        if (!isOrbitDraggingRef.current) {
+          camOffset.subVectors(camera.position, controls.target);
+          const curDist = camOffset.length();
+          const relaxAlpha = 1 - Math.exp(-4.5 * dt);
+          if (curDist > 0.01 && curDist < 2.35) {
+            const nextDist = THREE.MathUtils.lerp(curDist, 3.2, relaxAlpha);
+            camOffset.multiplyScalar(nextDist / curDist);
+            camera.position.copy(controls.target).add(camOffset);
+          }
+          if (camera.position.y < 1.65) {
+            camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2.15, relaxAlpha);
+          }
+        }
       } else {
         // Curve-guided walking (Auto tour, Horizontal Scroll, Slider, or Click-to-Plant)
+        freeVelRef.current.set(0, 0, 0);
         const diffT = shortestWrappedDelta(currentTRef.current, targetTRef.current);
         const isMoving = Math.abs(diffT) > 0.0035;
         const curveSpeed = 0.14;
@@ -992,23 +1121,25 @@ export function TomatoFarm3DScene({
       }
 
       const activePovLerp = povBlendRef.current > 0.15;
-      const effectiveFov = userOrbitingRef.current ? baseFov : desiredFov;
+      const effectiveFov =
+        isFreeRoamActive || userOrbitingRef.current ? baseFov : desiredFov;
       if (Math.abs(camera.fov - effectiveFov) > 0.04) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, effectiveFov, 0.12);
         camera.updateProjectionMatrix();
       }
-      controls.minDistance = userOrbitingRef.current
-        ? 1.15
-        : THREE.MathUtils.lerp(1.15, 0.42, povBlendRef.current);
+      controls.minDistance =
+        isFreeRoamActive || userOrbitingRef.current
+          ? 1.15
+          : THREE.MathUtils.lerp(1.15, 0.42, povBlendRef.current);
 
-      if (!userOrbitingRef.current) {
+      if (!isFreeRoamActive && !userOrbitingRef.current) {
         camera.position.lerp(
           desiredCamPos,
-          activePovLerp ? 0.14 : hasDirectControl ? 0.07 : 0.05
+          activePovLerp ? 0.14 : 0.05
         );
         controls.target.lerp(
           desiredTarget,
-          activePovLerp ? 0.18 : hasDirectControl ? 0.12 : 0.06
+          activePovLerp ? 0.18 : 0.06
         );
       }
 
@@ -1065,6 +1196,7 @@ export function TomatoFarm3DScene({
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
       controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('end', onControlEnd);
       gsap.killTweensOf(skyMixState);
       controls.dispose();
       envTarget.dispose();
@@ -1281,14 +1413,14 @@ export function TomatoFarm3DScene({
         )}
       </AnimatePresence>
 
-      {/* Bottom Interactive Dock */}
-      <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex items-center justify-center sm:justify-start sm:bottom-5 sm:left-5 sm:right-5">
+      {/* Bottom Interactive Dock & Responsive WASD Keycap Indicator */}
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex items-end justify-center sm:justify-between sm:bottom-5 sm:left-5 sm:right-5">
         <div className="pointer-events-auto inline-flex rounded-full border border-white/65 bg-white/90 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_28px_rgba(16,36,26,0.14)] backdrop-blur-sm">
           <button
             type="button"
             onClick={() => handleModeSwitch('auto')}
             className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${mode === 'auto'
-              ? 'bg-[#18231D] text-white shadow-xs'
+              ? 'bg-[#174C38] text-white shadow-xs'
               : 'text-[#5E6D64] hover:text-[#18231D]'
               }`}
           >
@@ -1298,13 +1430,73 @@ export function TomatoFarm3DScene({
             type="button"
             onClick={() => handleModeSwitch('free')}
             className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${mode === 'free'
-              ? 'bg-[#18231D] text-white shadow-xs'
+              ? 'bg-[#174C38] text-white shadow-xs'
               : 'text-[#5E6D64] hover:text-[#18231D]'
               }`}
           >
             Jalan Bebas<span className="hidden sm:inline"> (WASD)</span>
           </button>
         </div>
+
+        {/* Interactive On-Screen WASD Keycaps (Desktop Free Mode) */}
+        <AnimatePresence>
+          {mode === 'free' && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={{ duration: 0.18 }}
+              className="pointer-events-auto hidden sm:flex flex-col items-center gap-1 rounded-2xl border border-white/65 bg-white/88 px-2.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_28px_rgba(16,36,26,0.14)] backdrop-blur-md select-none"
+            >
+              <button
+                type="button"
+                aria-label="Maju (W)"
+                onPointerDown={() => setDirectionKey('w', true)}
+                onPointerUp={() => setDirectionKey('w', false)}
+                onPointerLeave={() => setDirectionKey('w', false)}
+                onPointerCancel={() => setDirectionKey('w', false)}
+                className={cn(
+                  'flex h-7 w-7 items-center justify-center rounded-lg border text-[11px] font-bold transition-all cursor-pointer',
+                  activeKeys.w
+                    ? 'scale-95 border-[#174C38] bg-[#174C38] text-[#B8E986] shadow-inner'
+                    : 'border-[#DCE5DA] bg-[#F7FAF6] text-[#18231D] hover:bg-[#EAF4EE]'
+                )}
+              >
+                W
+              </button>
+              <div className="flex items-center gap-1">
+                {(['a', 's', 'd'] as const).map((dir) => (
+                  <button
+                    key={dir}
+                    type="button"
+                    aria-label={
+                      dir === 'a'
+                        ? 'Kiri (A)'
+                        : dir === 's'
+                          ? 'Mundur (S)'
+                          : 'Kanan (D)'
+                    }
+                    onPointerDown={() => setDirectionKey(dir, true)}
+                    onPointerUp={() => setDirectionKey(dir, false)}
+                    onPointerLeave={() => setDirectionKey(dir, false)}
+                    onPointerCancel={() => setDirectionKey(dir, false)}
+                    className={cn(
+                      'flex h-7 w-7 items-center justify-center rounded-lg border text-[11px] font-bold uppercase transition-all cursor-pointer',
+                      activeKeys[dir]
+                        ? 'scale-95 border-[#174C38] bg-[#174C38] text-[#B8E986] shadow-inner'
+                        : 'border-[#DCE5DA] bg-[#F7FAF6] text-[#18231D] hover:bg-[#EAF4EE]'
+                    )}
+                  >
+                    {dir}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[9px] font-medium text-[#718078]">
+                Shift · Cepat
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

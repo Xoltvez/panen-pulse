@@ -7,6 +7,7 @@ import {
 export interface PlantStation3D {
   index: number;
   diseaseClass: TomatoDiseaseClass;
+  accentHex: number;
   curveT: number;
   plantPos: THREE.Vector3;
   walkStopPos: THREE.Vector3;
@@ -29,12 +30,13 @@ export interface GardenAssets {
     source: string
   ) => void;
   updateSky: (rainMix: number, elapsed: number) => void;
+  updateLivingElements: (elapsed: number, dt: number) => void;
   clampFarmerPosition: (pos: THREE.Vector3) => void;
   dispose: () => void;
 }
 
 /**
- * Generates a tileable procedural grass & highland meadow texture.
+ * Generates a tileable procedural sunlit grass & highland meadow texture with wildflower flecks.
  */
 function createMeadowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -42,17 +44,30 @@ function createMeadowTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#3f6e3a';
+    ctx.fillStyle = '#489643';
     ctx.fillRect(0, 0, 256, 256);
 
-    const tones = ['#355f31', '#487b41', '#538749', '#2e542b', '#619451'];
-    for (let i = 0; i < 950; i++) {
+    const tones = ['#3c8539', '#54a94b', '#66ba54', '#337632', '#78ca5c'];
+    for (let i = 0; i < 980; i++) {
       ctx.fillStyle = tones[i % tones.length]!;
       const x = (i * 73) % 256;
       const y = (i * 137 + Math.sin(i) * 40 + 256) % 256;
       const w = 3 + (i % 5);
       const h = 6 + (i % 7);
       ctx.fillRect(x, y, w, h);
+    }
+
+    // Tiny sunlit clover & meadow wildflower dots
+    const wildColors = [
+      'rgba(255, 224, 92, 0.72)',
+      'rgba(255, 255, 255, 0.65)',
+      'rgba(255, 146, 178, 0.58)',
+    ];
+    for (let i = 0; i < 55; i++) {
+      ctx.fillStyle = wildColors[i % wildColors.length]!;
+      ctx.beginPath();
+      ctx.arc((i * 109) % 256, (i * 173) % 256, 1.8 + (i % 2), 0, Math.PI * 2);
+      ctx.fill();
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -98,7 +113,7 @@ function createSoilTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a realistic woven agro-groundsheet (weedmat) & fine aggregate texture for the greenhouse floor.
+ * Generates a crisp warm woven agro-groundsheet texture for the greenhouse floor.
  */
 function createGravelTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -106,21 +121,21 @@ function createGravelTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#dad8d0';
+    ctx.fillStyle = '#eae5d8';
     ctx.fillRect(0, 0, 256, 256);
 
     // Subtle woven polypropylene groundsheet fiber pattern
     for (let y = 0; y < 256; y += 8) {
-      ctx.fillStyle = y % 16 === 0 ? 'rgba(182, 180, 170, 0.36)' : 'rgba(236, 235, 228, 0.34)';
+      ctx.fillStyle = y % 16 === 0 ? 'rgba(205, 198, 182, 0.34)' : 'rgba(248, 245, 236, 0.38)';
       ctx.fillRect(0, y, 256, 4);
     }
     for (let x = 0; x < 256; x += 8) {
-      ctx.fillStyle = x % 16 === 0 ? 'rgba(175, 173, 164, 0.26)' : 'rgba(242, 241, 235, 0.24)';
+      ctx.fillStyle = x % 16 === 0 ? 'rgba(196, 190, 174, 0.24)' : 'rgba(252, 249, 242, 0.28)';
       ctx.fillRect(x, 0, 4, 256);
     }
 
-    // Subtle green alignment guide stripe typical of commercial greenhouse weedmats
-    ctx.fillStyle = 'rgba(46, 125, 78, 0.22)';
+    // Bright emerald alignment guide stripe typical of modern greenhouse weedmats
+    ctx.fillStyle = 'rgba(38, 168, 108, 0.28)';
     ctx.fillRect(0, 126, 256, 3);
     ctx.fillRect(126, 0, 3, 256);
   }
@@ -166,8 +181,8 @@ function createBarkTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a dappled botanical foliage cluster texture so tree canopies & crop bushes
- * show organic leaf clumps and micro-shadows instead of smooth plastic surfaces.
+ * Generates a vibrant dappled botanical foliage cluster texture so tree canopies & crop bushes
+ * glow with sunlit leaf clumps and lively depth.
  */
 function createCanopyFoliageTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -175,16 +190,16 @@ function createCanopyFoliageTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#2d6238';
+    ctx.fillStyle = '#5c9c56';
     ctx.fillRect(0, 0, 256, 256);
 
     const leafShades = [
-      '#1e4928',
-      '#285932',
-      '#35703f',
-      '#438249',
-      '#539452',
-      '#193d21',
+      '#468242',
+      '#58994f',
+      '#6db45c',
+      '#84ca68',
+      '#9ad975',
+      '#3d753b',
     ];
     for (let i = 0; i < 650; i++) {
       ctx.fillStyle = leafShades[i % leafShades.length]!;
@@ -206,7 +221,7 @@ function createCanopyFoliageTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a realistic warm timber plank grain texture for raised beds and framing.
+ * Generates a warm golden honey-cedar timber plank grain texture for raised beds and framing.
  */
 function createWoodGrainTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -214,16 +229,16 @@ function createWoodGrainTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#8d6b48';
+    ctx.fillStyle = '#b48250';
     ctx.fillRect(0, 0, 256, 256);
 
-    const grainShades = ['#7c5b3b', '#9a7753', '#6e4f32', '#a5835e'];
+    const grainShades = ['#9e6d3f', '#c2905c', '#8f5f35', '#cf9f6a'];
     for (let i = 0; i < 700; i++) {
       ctx.fillStyle = grainShades[i % grainShades.length]!;
       ctx.fillRect((i * 97) % 256, (i * 37) % 256, 18 + (i % 34), 2);
     }
     // Horizontal plank join lines
-    ctx.fillStyle = 'rgba(42, 28, 16, 0.38)';
+    ctx.fillStyle = 'rgba(62, 36, 18, 0.34)';
     ctx.fillRect(0, 84, 256, 2);
     ctx.fillRect(0, 170, 256, 2);
   }
@@ -591,44 +606,51 @@ function createRealisticSkyDome(): {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
 
-        // Sunny Lembang highland sky palette
-        vec3 sunnyZenith = vec3(0.21, 0.49, 0.78);
-        vec3 sunnyMid = vec3(0.52, 0.76, 0.93);
-        vec3 sunnyHorizon = vec3(0.85, 0.92, 0.84);
+        // Vibrant sunlit tropical highland morning sky palette
+        vec3 sunnyZenith = vec3(0.10, 0.48, 0.90);
+        vec3 sunnyMid = vec3(0.36, 0.78, 0.98);
+        vec3 sunnyHorizon = vec3(0.97, 0.94, 0.80);
 
         // Rainy / overcast highland mist palette
-        vec3 rainyZenith = vec3(0.41, 0.49, 0.53);
-        vec3 rainyMid = vec3(0.60, 0.68, 0.70);
-        vec3 rainyHorizon = vec3(0.77, 0.82, 0.80);
+        vec3 rainyZenith = vec3(0.36, 0.48, 0.58);
+        vec3 rainyMid = vec3(0.56, 0.68, 0.76);
+        vec3 rainyHorizon = vec3(0.76, 0.84, 0.85);
 
         vec3 zenith = mix(sunnyZenith, rainyZenith, uRainMix);
         vec3 midSky = mix(sunnyMid, rainyMid, uRainMix);
         vec3 horizon = mix(sunnyHorizon, rainyHorizon, uRainMix);
 
-        vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.28, h));
-        col = mix(col, zenith, smoothstep(0.24, 0.88, h));
+        vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.26, h));
+        col = mix(col, zenith, smoothstep(0.22, 0.86, h));
 
-        // Solar Mie scattering & warm disc
+        // Warm golden solar scattering & bright sunlit disc
         float sunAmt = max(dot(dir, uSunDir), 0.0);
-        float sunGlow = pow(sunAmt, 12.0) * 0.35 + pow(sunAmt, 180.0) * 0.75;
-        col += vec3(1.0, 0.93, 0.76) * sunGlow * (1.0 - uRainMix * 0.85);
+        float sunGlow = pow(sunAmt, 8.0) * 0.42 + pow(sunAmt, 140.0) * 0.85;
+        col += vec3(1.0, 0.91, 0.66) * sunGlow * (1.0 - uRainMix * 0.82);
 
-        // Soft drifting highland cumulus clouds above horizon
+        // Subtle pastel atmospheric rainbow arc opposite the sun
+        float antiSun = dot(dir, -uSunDir);
+        float bowBand = smoothstep(0.71, 0.745, antiSun) * (1.0 - smoothstep(0.745, 0.78, antiSun));
+        float bowT = clamp((antiSun - 0.71) / 0.07, 0.0, 1.0);
+        vec3 rainbowCol = 0.5 + 0.5 * cos(6.28318 * (bowT * 0.85 + vec3(0.0, 0.33, 0.67)));
+        col += rainbowCol * bowBand * smoothstep(0.04, 0.24, dir.y) * 0.16 * (1.0 - uRainMix * 0.4);
+
+        // Fluffy sunlit cumulus clouds above horizon
         if (dir.y > 0.03) {
           vec2 uv = dir.xz / (dir.y + 0.18) * 1.45;
           uv += vec2(uTime * 0.012, uTime * 0.006);
           float n = fbm(uv);
-          float cloudThreshold = mix(0.53, 0.36, uRainMix);
-          float cloudMask = smoothstep(cloudThreshold, cloudThreshold + 0.24, n) * smoothstep(0.03, 0.22, dir.y);
-          vec3 cloudBright = mix(vec3(0.99, 0.99, 0.98), vec3(0.76, 0.80, 0.82), uRainMix);
-          vec3 cloudShadow = mix(vec3(0.79, 0.86, 0.92), vec3(0.54, 0.60, 0.63), uRainMix);
-          vec3 cloudCol = mix(cloudShadow, cloudBright, smoothstep(0.45, 0.8, n));
-          col = mix(col, cloudCol, cloudMask * 0.78);
+          float cloudThreshold = mix(0.51, 0.36, uRainMix);
+          float cloudMask = smoothstep(cloudThreshold, cloudThreshold + 0.23, n) * smoothstep(0.03, 0.2, dir.y);
+          vec3 cloudBright = mix(vec3(1.0, 0.99, 0.96), vec3(0.78, 0.83, 0.87), uRainMix);
+          vec3 cloudShadow = mix(vec3(0.76, 0.87, 0.98), vec3(0.54, 0.62, 0.68), uRainMix);
+          vec3 cloudCol = mix(cloudShadow, cloudBright, smoothstep(0.45, 0.78, n));
+          col = mix(col, cloudCol, cloudMask * 0.82);
         }
 
-        // Ground bounce below horizon
+        // Lush ground bounce below horizon
         if (dir.y < 0.0) {
-          col = mix(horizon, vec3(0.25, 0.42, 0.24), smoothstep(0.0, -0.15, dir.y));
+          col = mix(horizon, vec3(0.28, 0.56, 0.28), smoothstep(0.0, -0.15, dir.y));
         }
 
         gl_FragColor = vec4(col, 1.0);
@@ -652,9 +674,9 @@ function createHighlandMountainRing(): THREE.Mesh {
 
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
-  const lowColor = new THREE.Color(0x36643a);
-  const midColor = new THREE.Color(0x2f5e49);
-  const peakColor = new THREE.Color(0x587f84);
+  const lowColor = new THREE.Color(0x3ea84e);
+  const midColor = new THREE.Color(0x288f7a);
+  const peakColor = new THREE.Color(0x6c8fd9);
   const tempCol = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -819,14 +841,21 @@ function buildSurroundingFarmWorld(
   const holeGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.02, 10);
   const holeInst = new THREE.InstancedMesh(holeGeo, bedSoilMat, bushCount);
 
-  const berryGeo = new THREE.SphereGeometry(0.048, 10, 10);
+  const berryGeo = new THREE.SphereGeometry(0.05, 10, 10);
   berryGeo.scale(1.06, 0.92, 1.06);
   const berryMat = new THREE.MeshStandardMaterial({
-    color: 0xd13324,
+    color: 0xffffff,
     roughness: 0.2,
     metalness: 0.04,
   });
   const berryInst = new THREE.InstancedMesh(berryGeo, berryMat, bushCount * 2);
+
+  const outdoorBerryPalette = [
+    new THREE.Color(0xf02e26), // Ruby red
+    new THREE.Color(0xff771c), // Bright tangerine
+    new THREE.Color(0xffc926), // Golden cherry
+    new THREE.Color(0xe63529), // Classic scarlet
+  ];
 
   const tint = new THREE.Color();
   outdoorPlantSpots.forEach(([px, pz, isZRow], idx) => {
@@ -840,13 +869,13 @@ function buildSurroundingFarmWorld(
     dummy.updateMatrix();
     holeInst.setMatrixAt(idx, dummy.matrix);
 
-    // Organic leafy tomato bush
+    // Organic leafy tomato bush (vibrant sunlit emerald & spring greens)
     dummy.position.set(px, 0.56 * scale + 0.14, pz);
     dummy.rotation.set(0, idx * 1.3, 0);
     dummy.scale.set(scale, scale * 1.15, scale);
     dummy.updateMatrix();
     bushInst.setMatrixAt(idx, dummy.matrix);
-    tint.setHSL(0.35 + ((idx % 4) - 1.5) * 0.012, 0.52, 0.44 + (idx % 3) * 0.03);
+    tint.setHSL(0.32 + ((idx % 5) - 2) * 0.014, 0.62, 0.48 + (idx % 3) * 0.035);
     bushInst.setColorAt(idx, tint);
 
     // Traditional Indonesian crossed A-frame bamboo stake (Ajir Silang Segitiga)
@@ -857,24 +886,227 @@ function buildSurroundingFarmWorld(
     dummy.updateMatrix();
     stakeInst.setMatrixAt(idx, dummy.matrix);
 
-    // Paired tomato fruits per bush
+    // Paired vibrant tomato fruits per bush (ruby red, tangerine & golden cherry accents)
     dummy.position.set(px + (isRightSide ? 0.14 : -0.14), 0.52, pz + 0.08);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(0.95 + (idx % 3) * 0.12);
     dummy.updateMatrix();
     berryInst.setMatrixAt(idx * 2, dummy.matrix);
+    berryInst.setColorAt(idx * 2, outdoorBerryPalette[idx % outdoorBerryPalette.length]!);
 
     dummy.position.set(px + (isRightSide ? 0.1 : -0.1), 0.68, pz - 0.09);
     dummy.scale.setScalar(0.82 + ((idx + 1) % 3) * 0.1);
     dummy.updateMatrix();
     berryInst.setMatrixAt(idx * 2 + 1, dummy.matrix);
+    berryInst.setColorAt(
+      idx * 2 + 1,
+      outdoorBerryPalette[(idx + 1) % outdoorBerryPalette.length]!
+    );
   });
   holeInst.instanceMatrix.needsUpdate = true;
   bushInst.instanceMatrix.needsUpdate = true;
   if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
   stakeInst.instanceMatrix.needsUpdate = true;
   berryInst.instanceMatrix.needsUpdate = true;
+  if (berryInst.instanceColor) berryInst.instanceColor.needsUpdate = true;
   parent.add(holeInst, bushInst, stakeInst, berryInst);
+
+  // 1B. Colorful Companion Refugia Wildflowers (Marigold, Cosmos, Lavender, Zinnia) & Sunflowers
+  const flowerCoords: Array<[number, number]> = [];
+  // Border strips visible right outside both greenhouse glass walls
+  for (let z = -5.0; z <= 5.0; z += 0.55) {
+    flowerCoords.push([-5.15 + Math.sin(z * 3.1) * 0.24, z]);
+    flowerCoords.push([5.15 + Math.cos(z * 2.7) * 0.24, z]);
+  }
+  // Welcoming colorful flower borders along front farm entry lane
+  for (let z = 5.7; z <= 12.6; z += 0.52) {
+    flowerCoords.push([-2.15 + Math.sin(z * 2.3) * 0.28, z]);
+    flowerCoords.push([2.15 + Math.cos(z * 2.9) * 0.28, z]);
+    flowerCoords.push([-2.75 + Math.cos(z * 3.5) * 0.24, z + 0.22]);
+    flowerCoords.push([2.75 + Math.sin(z * 3.1) * 0.24, z + 0.22]);
+  }
+  // Back greenhouse floral bed
+  for (let x = -4.2; x <= 4.2; x += 0.56) {
+    flowerCoords.push([x, -5.85 + Math.sin(x * 2.4) * 0.24]);
+  }
+
+  const flowerCount = flowerCoords.length;
+  const flowerStemGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.42, 5);
+  const flowerStemMat = new THREE.MeshStandardMaterial({
+    color: 0x3b9b49,
+    roughness: 0.7,
+  });
+  const flowerStemInst = new THREE.InstancedMesh(
+    flowerStemGeo,
+    flowerStemMat,
+    flowerCount
+  );
+
+  const flowerHeadGeo = new THREE.DodecahedronGeometry(0.115, 0);
+  flowerHeadGeo.scale(1.15, 0.55, 1.15);
+  const flowerHeadMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.42,
+    metalness: 0.02,
+  });
+  const flowerHeadInst = new THREE.InstancedMesh(
+    flowerHeadGeo,
+    flowerHeadMat,
+    flowerCount
+  );
+
+  const flowerCenterGeo = new THREE.SphereGeometry(0.048, 7, 7);
+  const flowerCenterMat = new THREE.MeshStandardMaterial({
+    color: 0xffe44d,
+    roughness: 0.45,
+  });
+  const flowerCenterInst = new THREE.InstancedMesh(
+    flowerCenterGeo,
+    flowerCenterMat,
+    flowerCount
+  );
+
+  const flowerPalette = [
+    new THREE.Color(0xff8c1a), // Vibrant Marigold Orange (Tagetes)
+    new THREE.Color(0xffd62e), // Sunny Golden Yellow
+    new THREE.Color(0xf74d98), // Bright Magenta Cosmos
+    new THREE.Color(0x9b6bff), // Highland Lavender Purple
+    new THREE.Color(0xff6464), // Warm Coral Zinnia
+    new THREE.Color(0x3fb8ff), // Sky Blue Forget-me-not
+    new THREE.Color(0xffa726), // Warm Tangerine
+  ];
+
+  flowerCoords.forEach(([fx, fz], idx) => {
+    const h = 0.72 + ((idx * 19) % 7) * 0.1;
+    const yaw = idx * 1.17;
+    const tiltX = Math.sin(idx * 2.1) * 0.12;
+    const tiltZ = Math.cos(idx * 1.9) * 0.12;
+
+    dummy.position.set(fx, 0.2 * h, fz);
+    dummy.rotation.set(tiltX, yaw, tiltZ);
+    dummy.scale.set(1, h, 1);
+    dummy.updateMatrix();
+    flowerStemInst.setMatrixAt(idx, dummy.matrix);
+
+    const headY = 0.41 * h;
+    dummy.position.set(fx + tiltZ * 0.1, headY, fz - tiltX * 0.1);
+    dummy.rotation.set(tiltX * 1.4, yaw, tiltZ * 1.4);
+    dummy.scale.setScalar(0.85 + (idx % 4) * 0.16);
+    dummy.updateMatrix();
+    flowerHeadInst.setMatrixAt(idx, dummy.matrix);
+    flowerHeadInst.setColorAt(idx, flowerPalette[idx % flowerPalette.length]!);
+
+    dummy.position.set(fx + tiltZ * 0.1, headY + 0.032, fz - tiltX * 0.1);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.setScalar(0.85 + (idx % 4) * 0.14);
+    dummy.updateMatrix();
+    flowerCenterInst.setMatrixAt(idx, dummy.matrix);
+  });
+  flowerStemInst.instanceMatrix.needsUpdate = true;
+  flowerHeadInst.instanceMatrix.needsUpdate = true;
+  if (flowerHeadInst.instanceColor) flowerHeadInst.instanceColor.needsUpdate = true;
+  flowerCenterInst.instanceMatrix.needsUpdate = true;
+  parent.add(flowerStemInst, flowerHeadInst, flowerCenterInst);
+
+  // Tall Cheerful Sunflowers flanking the greenhouse entrance & corners
+  const sunflowerSpots: Array<[number, number, number]> = [
+    [-4.85, 5.45, 0.25],
+    [-4.3, 5.85, 0.1],
+    [4.85, 5.45, -0.25],
+    [4.3, 5.85, -0.1],
+    [-5.4, -4.8, 0.4],
+    [5.4, -4.8, -0.4],
+    [-2.5, 12.6, 0.15],
+    [2.5, 12.6, -0.15],
+  ];
+  const sfStemMat = new THREE.MeshStandardMaterial({ color: 0x3b8f42, roughness: 0.72 });
+  const sfPetalMat = new THREE.MeshStandardMaterial({ color: 0xffcf24, roughness: 0.42 });
+  const sfCoreMat = new THREE.MeshStandardMaterial({ color: 0x5c3317, roughness: 0.8 });
+  sunflowerSpots.forEach(([sx, sz, rotY], sIdx) => {
+    const sfGroup = new THREE.Group();
+    const stemH = 1.38 + (sIdx % 3) * 0.22;
+    sfGroup.position.set(sx, 0, sz);
+    sfGroup.rotation.y = rotY;
+
+    const sfStem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.034, stemH, 7),
+      sfStemMat
+    );
+    sfStem.position.y = stemH / 2;
+    sfGroup.add(sfStem);
+
+    const sfHead = new THREE.Group();
+    sfHead.position.set(0, stemH, 0.04);
+    sfHead.rotation.x = 0.22;
+
+    const sfPetals = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.22, 0.045, 12),
+      sfPetalMat
+    );
+    sfPetals.rotation.x = Math.PI / 2;
+    sfHead.add(sfPetals);
+
+    const sfCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.13, 0.13, 0.06, 12),
+      sfCoreMat
+    );
+    sfCore.rotation.x = Math.PI / 2;
+    sfCore.position.z = 0.01;
+    sfHead.add(sfCore);
+
+    sfGroup.add(sfHead);
+    parent.add(sfGroup);
+  });
+
+  // Terracotta Flower Planters flanking the greenhouse front entry
+  const terracottaMat = new THREE.MeshStandardMaterial({
+    color: 0xd96b43,
+    roughness: 0.65,
+  });
+  const potFlowerColors = [0xff8c1a, 0xffd426, 0xf74d98];
+  [-3.95, 3.95].forEach((px, pIdx) => {
+    const potGroup = new THREE.Group();
+    potGroup.position.set(px, 0, 5.15);
+
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.22, 0.44, 14),
+      terracottaMat
+    );
+    pot.position.y = 0.22;
+    pot.castShadow = true;
+    potGroup.add(pot);
+
+    const potRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.032, 8, 16),
+      terracottaMat
+    );
+    potRim.rotation.x = Math.PI / 2;
+    potRim.position.y = 0.43;
+    potGroup.add(potRim);
+
+    const foliageBush = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 10, 8),
+      sfStemMat
+    );
+    foliageBush.scale.set(1.15, 0.78, 1.15);
+    foliageBush.position.y = 0.56;
+    potGroup.add(foliageBush);
+
+    for (let k = 0; k < 5; k++) {
+      const ang = (k / 5) * Math.PI * 2 + pIdx * 0.5;
+      const bloom = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.085, 0),
+        new THREE.MeshStandardMaterial({
+          color: potFlowerColors[(k + pIdx) % potFlowerColors.length],
+          roughness: 0.4,
+        })
+      );
+      bloom.position.set(Math.cos(ang) * 0.16, 0.72 + (k % 2) * 0.06, Math.sin(ang) * 0.16);
+      potGroup.add(bloom);
+    }
+
+    parent.add(potGroup);
+  });
 
   // 2. Rustic Weathered Timber Perimeter Ranch Fence
   const woodMat = new THREE.MeshStandardMaterial({
@@ -971,16 +1203,22 @@ function buildSurroundingFarmWorld(
   const tank = new THREE.Mesh(
     new THREE.CylinderGeometry(0.8, 0.8, 1.58, 24),
     new THREE.MeshStandardMaterial({
-      color: 0x1b563d,
-      roughness: 0.28,
-      metalness: 0.18,
+      color: 0x179978,
+      roughness: 0.24,
+      metalness: 0.16,
     })
   );
   tank.position.y = 2.98;
   towerGroup.add(tank);
+  const tankStripe = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.815, 0.815, 0.16, 24),
+    new THREE.MeshStandardMaterial({ color: 0xb8e986, roughness: 0.35 })
+  );
+  tankStripe.position.y = 3.1;
+  towerGroup.add(tankStripe);
   const tankCap = new THREE.Mesh(
-    new THREE.ConeGeometry(0.83, 0.3, 24),
-    new THREE.MeshStandardMaterial({ color: 0x133f2c, roughness: 0.36 })
+    new THREE.ConeGeometry(0.84, 0.32, 24),
+    new THREE.MeshStandardMaterial({ color: 0x0f7058, roughness: 0.32 })
   );
   tankCap.position.y = 3.92;
   towerGroup.add(tankCap);
@@ -1088,21 +1326,23 @@ function buildSurroundingFarmWorld(
         pinePadInst.setMatrixAt(slot, dummy.matrix);
 
         tint.setHSL(
-          0.36 + ((i % 5) - 2) * 0.012,
-          0.38,
-          0.38 + tIdx * 0.035 + (i % 3) * 0.02
+          0.34 + ((i % 5) - 2) * 0.015,
+          0.52,
+          0.44 + tIdx * 0.038 + (i % 3) * 0.022
         );
         pinePadInst.setColorAt(slot, tint);
       });
       pineIdx++;
     } else if (broadIdx < broadleafCount) {
-      // 4 overlapping billowing leafy lobes forming a lush natural broadleaf crown
+      // 4 overlapping billowing leafy lobes — mix of lush emerald + flowering tropical trees!
       const lobes: Array<[number, number, number, number]> = [
         [0, 3.15, 0, 1.06],
         [0.68, 2.65, 0.42, 0.78],
         [-0.64, 2.72, 0.38, 0.82],
         [0.08, 2.68, -0.68, 0.8],
       ];
+      // Periodically sprinkle flowering highland accent trees (Bougainvillea Pink, Golden Cassia, Jacaranda Lavender)
+      const floweringMode = broadIdx % 5;
       lobes.forEach(([ox, oy, oz, lScale], lIdx) => {
         const slot = broadIdx * 4 + lIdx;
         dummy.position.set(tx + ox * s, oy * s, tz + oz * s);
@@ -1111,11 +1351,22 @@ function buildSurroundingFarmWorld(
         dummy.updateMatrix();
         broadleafInst.setMatrixAt(slot, dummy.matrix);
 
-        tint.setHSL(
-          0.33 + ((i % 4) - 1.5) * 0.015,
-          0.46,
-          0.42 + (lIdx === 0 ? 0.05 : 0) + (i % 3) * 0.02
-        );
+        if (floweringMode === 1) {
+          // Soft blooming coral-magenta bougainvillea crown
+          tint.setHSL(0.92 + lIdx * 0.012, 0.72, 0.64 + (lIdx === 0 ? 0.05 : 0));
+        } else if (floweringMode === 3) {
+          // Golden trumpet / cassia sunlit yellow canopy
+          tint.setHSL(0.13 + lIdx * 0.008, 0.84, 0.58 + (lIdx === 0 ? 0.05 : 0));
+        } else if (floweringMode === 4 && lIdx < 2) {
+          // Lavender jacaranda crown highlight
+          tint.setHSL(0.74, 0.62, 0.68);
+        } else {
+          tint.setHSL(
+            0.31 + ((i % 4) - 1.5) * 0.018,
+            0.58,
+            0.46 + (lIdx === 0 ? 0.06 : 0) + (i % 3) * 0.025
+          );
+        }
         broadleafInst.setColorAt(slot, tint);
       });
       broadIdx++;
@@ -1304,16 +1555,13 @@ function buildSurroundingFarmWorld(
   cotyledonInst.instanceMatrix.needsUpdate = true;
   parent.add(sproutStemInst, cotyledonInst);
 
-  // 6. Wooden Harvest Crates with Ripe Tomatoes in Greenhouse Corners
-  const crateMat = new THREE.MeshStandardMaterial({
-    map: woodTex,
-    color: 0xc29b68,
-    roughness: 0.8,
-  });
+  // 6. Colorful Harvest Crates overflowing with Ripe Heirloom Tomatoes in Greenhouse Corners
+  const cratePalette = [0x26a69a, 0xf29f38, 0xe8684a, 0x3b9b5c];
   const crateSpots: Array<[number, number, number]> = [
     [-3.68, -4.2, 0.25],
     [3.68, -4.15, -0.3],
     [3.72, 4.05, 0.18],
+    [-3.72, 4.05, -0.22],
   ];
   const crateTomInst = new THREE.InstancedMesh(
     berryGeo,
@@ -1321,7 +1569,12 @@ function buildSurroundingFarmWorld(
     crateSpots.length * 6
   );
   let crateTomIdx = 0;
-  crateSpots.forEach(([cx, cz, rot]) => {
+  crateSpots.forEach(([cx, cz, rot], spotIdx) => {
+    const crateMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      color: cratePalette[spotIdx % cratePalette.length],
+      roughness: 0.68,
+    });
     const crate = new THREE.Mesh(
       new THREE.BoxGeometry(0.62, 0.34, 0.44),
       crateMat
@@ -1339,12 +1592,18 @@ function buildSurroundingFarmWorld(
         cz + (Math.floor(k / 3) - 0.5) * 0.12
       );
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
+      dummy.scale.setScalar(1.04);
       dummy.updateMatrix();
-      crateTomInst.setMatrixAt(crateTomIdx++, dummy.matrix);
+      crateTomInst.setMatrixAt(crateTomIdx, dummy.matrix);
+      crateTomInst.setColorAt(
+        crateTomIdx,
+        outdoorBerryPalette[(k + spotIdx) % outdoorBerryPalette.length]!
+      );
+      crateTomIdx++;
     }
   });
   crateTomInst.instanceMatrix.needsUpdate = true;
+  if (crateTomInst.instanceColor) crateTomInst.instanceColor.needsUpdate = true;
   parent.add(crateTomInst);
 
   disposables.push(
@@ -1352,6 +1611,9 @@ function buildSurroundingFarmWorld(
     bushInst,
     stakeInst,
     berryInst,
+    flowerStemInst,
+    flowerHeadInst,
+    flowerCenterInst,
     crateTomInst,
     postInst,
     trunkInst,
@@ -1395,22 +1657,24 @@ function createTomatoPlantStation(
     roughness: 0.9,
   });
   const tomatoRedMat = new THREE.MeshStandardMaterial({
-    color: 0xcf2d20,
-    roughness: 0.18,
+    color: 0xf02b24,
+    roughness: 0.16,
     metalness: 0.05,
   });
   const tomatoOrangeMat = new THREE.MeshStandardMaterial({
-    color: 0xe3642b,
-    roughness: 0.22,
+    color: 0xff781f,
+    roughness: 0.2,
     metalness: 0.04,
   });
   const tomatoGreenMat = new THREE.MeshStandardMaterial({
-    color: 0x6ca338,
-    roughness: 0.28,
+    color: 0x8ad636,
+    roughness: 0.24,
   });
   const flowerMat = new THREE.MeshStandardMaterial({
-    color: 0xf6d33c,
-    roughness: 0.55,
+    color: 0xffe033,
+    roughness: 0.42,
+    emissive: 0x664d00,
+    emissiveIntensity: 0.22,
   });
 
   // Natural node-ringed bamboo stake + taut vertical high-wire greenhouse twine + stem clips
@@ -2180,6 +2444,48 @@ export function buildGardenEnvironment(): GardenAssets {
   const roofCanopy = new THREE.Mesh(canopyGeo, roofCanopyMat);
   group.add(roofCanopy);
 
+  // 5B. Cheerful Colorful Greenhouse Overhead Bunting Pennants (strung along upper arch chords)
+  const pennantColors = [
+    0xff6b6b, // Coral Red
+    0xffb82e, // Marigold Gold
+    0x38c976, // Fresh Emerald
+    0x3eb8ff, // Sky Cerulean
+    0xb07cff, // Soft Lavender
+    0xff7ac3, // Rose Blossom
+  ];
+  const pennantShape = new THREE.Shape();
+  pennantShape.moveTo(-0.11, 0);
+  pennantShape.lineTo(0.11, 0);
+  pennantShape.lineTo(0, -0.22);
+  pennantShape.closePath();
+  const pennantGeo = new THREE.ShapeGeometry(pennantShape);
+  const pennantMats = pennantColors.map(
+    (hex) =>
+      new THREE.MeshStandardMaterial({
+        color: hex,
+        roughness: 0.55,
+        side: THREE.DoubleSide,
+      })
+  );
+  const buntingGroups: THREE.Group[] = [];
+  [-2.6, 0, 2.6].forEach((bz, rowIdx) => {
+    const buntingRow = new THREE.Group();
+    const flagCount = 13;
+    for (let f = 0; f < flagCount; f++) {
+      const u = f / (flagCount - 1);
+      const fx = THREE.MathUtils.lerp(-3.75, 3.75, u);
+      const sag = Math.sin(u * Math.PI) * 0.16;
+      const flag = new THREE.Mesh(
+        pennantGeo,
+        pennantMats[(f + rowIdx * 2) % pennantMats.length]!
+      );
+      flag.position.set(fx, 2.52 - sag, bz);
+      buntingRow.add(flag);
+    }
+    group.add(buntingRow);
+    buntingGroups.push(buntingRow);
+  });
+
   // 6. Live 3D Environmental Weather Post at front-center of raised bed
   const weatherPostGroup = new THREE.Group();
   weatherPostGroup.position.set(0, 0.28, 2.85);
@@ -2308,8 +2614,18 @@ export function buildGardenEnvironment(): GardenAssets {
     },
   ];
 
+  const stationAccentHexes: Record<TomatoDiseaseClass, number> = {
+    Healthy: 0x2ee68a,
+    'Early Blight': 0xffb72b,
+    'Late Blight': 0xff5a5f,
+    'Bacterial Spot': 0xff8433,
+    'Leaf Mold': 0xffe44d,
+    'Target Spot': 0xf062b8,
+  };
+
   stationConfigs.forEach((cfg, idx) => {
     const diseaseClass = TOMATO_DISEASE_CLASSES[idx] ?? 'Healthy';
+    const accentHex = stationAccentHexes[diseaseClass] ?? 0xb8e986;
     const diseaseTex =
       diseaseClass === 'Healthy'
         ? healthyLeafTex
@@ -2337,6 +2653,8 @@ export function buildGardenEnvironment(): GardenAssets {
         stationHeroLeafMat
       );
 
+    (beaconRing.material as THREE.MeshBasicMaterial).color.setHex(accentHex);
+
     plant.position.copy(cfg.plantPos);
     group.add(plant);
     swayingPlants.push(plant);
@@ -2350,6 +2668,7 @@ export function buildGardenEnvironment(): GardenAssets {
     stations.push({
       index: idx,
       diseaseClass,
+      accentHex,
       curveT: cfg.curveT,
       plantPos: cfg.plantPos.clone(),
       walkStopPos,
@@ -2359,24 +2678,116 @@ export function buildGardenEnvironment(): GardenAssets {
     });
   });
 
-  // 8. Golden Pollen / Sunlight Motes & Rain Particles
-  const particleCount = 65;
+  // 8. Luminous Multicolor Pollen Sparkles, Animated Colorful Butterflies & Rain Particles
+  const particleCount = 80;
   const positions = new Float32Array(particleCount * 3);
+  const particleColors = new Float32Array(particleCount * 3);
+  const motePalette = [
+    new THREE.Color(0xfff08a), // Sunlit Gold
+    new THREE.Color(0xa6f7b4), // Fresh Mint
+    new THREE.Color(0x9be4ff), // Sky Dew
+    new THREE.Color(0xffc0d9), // Blossom Pink
+  ];
   for (let i = 0; i < particleCount; i++) {
-    positions[i * 3] = (Math.random() - 0.5) * 8.2;
-    positions[i * 3 + 1] = 0.4 + Math.random() * 3.0;
-    positions[i * 3 + 2] = (Math.random() - 0.5) * 10.2;
+    positions[i * 3] = (Math.random() - 0.5) * 9.0;
+    positions[i * 3 + 1] = 0.45 + Math.random() * 3.1;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 10.6;
+    const mc = motePalette[i % motePalette.length]!;
+    particleColors[i * 3] = mc.r;
+    particleColors[i * 3 + 1] = mc.g;
+    particleColors[i * 3 + 2] = mc.b;
   }
   const particleGeo = new THREE.BufferGeometry();
   particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
   const particleMat = new THREE.PointsMaterial({
-    color: 0xfff6d6,
-    size: 0.042,
+    vertexColors: true,
+    size: 0.056,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.78,
   });
   const dustParticles = new THREE.Points(particleGeo, particleMat);
   group.add(dustParticles);
+
+  // 8 Animated Colorful Butterflies fluttering gently around the greenhouse & companion flowers
+  interface ButterflyActor {
+    root: THREE.Group;
+    leftWing: THREE.Mesh;
+    rightWing: THREE.Mesh;
+    centerX: number;
+    centerZ: number;
+    radiusX: number;
+    radiusZ: number;
+    baseY: number;
+    speed: number;
+    phase: number;
+  }
+
+  const wingGeo = new THREE.CircleGeometry(0.068, 7);
+  wingGeo.scale(1.25, 0.82, 1);
+  wingGeo.translate(0.068, 0, 0);
+  const butterflyBodyGeo = new THREE.CapsuleGeometry(0.011, 0.05, 4, 6);
+  butterflyBodyGeo.rotateX(Math.PI / 2);
+  const butterflyBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x231f20,
+    roughness: 0.6,
+  });
+
+  const butterflySpecs: Array<{
+    color: number;
+    cx: number;
+    cz: number;
+    rx: number;
+    rz: number;
+    y: number;
+    speed: number;
+    phase: number;
+  }> = [
+    { color: 0xff7e1a, cx: 1.5, cz: 1.6, rx: 1.4, rz: 1.9, y: 1.38, speed: 0.52, phase: 0.0 },
+    { color: 0x2ec4ff, cx: -1.6, cz: -1.2, rx: 1.5, rz: 1.8, y: 1.52, speed: 0.46, phase: 1.3 },
+    { color: 0xffe033, cx: 0.0, cz: 3.1, rx: 2.1, rz: 1.2, y: 1.26, speed: 0.58, phase: 2.4 },
+    { color: 0xff4fa3, cx: -1.8, cz: 2.1, rx: 1.3, rz: 1.6, y: 1.44, speed: 0.49, phase: 3.7 },
+    { color: 0xb57aff, cx: 1.9, cz: -2.0, rx: 1.3, rz: 1.5, y: 1.62, speed: 0.44, phase: 4.8 },
+    { color: 0xff9f2e, cx: -4.9, cz: 1.0, rx: 0.9, rz: 2.6, y: 1.05, speed: 0.55, phase: 0.8 },
+    { color: 0x4de6a8, cx: 4.9, cz: -0.6, rx: 0.9, rz: 2.4, y: 1.12, speed: 0.5, phase: 2.9 },
+    { color: 0xff6289, cx: 0.2, cz: -3.4, rx: 2.0, rz: 1.1, y: 1.48, speed: 0.47, phase: 5.5 },
+  ];
+
+  const butterflies: ButterflyActor[] = butterflySpecs.map((spec) => {
+    const bRoot = new THREE.Group();
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: spec.color,
+      emissive: spec.color,
+      emissiveIntensity: 0.16,
+      roughness: 0.35,
+      side: THREE.DoubleSide,
+    });
+    const bBody = new THREE.Mesh(butterflyBodyGeo, butterflyBodyMat);
+    bRoot.add(bBody);
+
+    const rightWing = new THREE.Mesh(wingGeo, wingMat);
+    rightWing.rotation.x = Math.PI / 2;
+    bRoot.add(rightWing);
+
+    const leftWing = new THREE.Mesh(wingGeo, wingMat);
+    leftWing.rotation.x = Math.PI / 2;
+    leftWing.scale.x = -1;
+    bRoot.add(leftWing);
+
+    group.add(bRoot);
+    return {
+      root: bRoot,
+      leftWing,
+      rightWing,
+      centerX: spec.cx,
+      centerZ: spec.cz,
+      radiusX: spec.rx,
+      radiusZ: spec.rz,
+      baseY: spec.y,
+      speed: spec.speed,
+      phase: spec.phase,
+    };
+  });
 
   const rainCount = 140;
   const rainPositions = new Float32Array(rainCount * 3);
@@ -2402,9 +2813,38 @@ export function buildGardenEnvironment(): GardenAssets {
     sky.material.uniforms.uTime!.value = elapsed;
   };
 
+  const updateLivingElements = (elapsed: number, _dt: number) => {
+    void _dt;
+    // Animate colorful butterflies gliding along gentle figure-8 botanical loops
+    for (let i = 0; i < butterflies.length; i++) {
+      const b = butterflies[i]!;
+      const t = elapsed * b.speed + b.phase;
+      const nx = b.centerX + Math.sin(t) * b.radiusX;
+      const nz = b.centerZ + Math.sin(t * 0.72) * Math.cos(t * 0.5) * b.radiusZ * 1.35;
+      const ny = b.baseY + Math.sin(t * 2.4 + i) * 0.22;
+
+      const dx = nx - b.root.position.x;
+      const dz = nz - b.root.position.z;
+      b.root.position.set(nx, ny, nz);
+      if (dx * dx + dz * dz > 1e-7) {
+        b.root.rotation.y = Math.atan2(dx, dz);
+      }
+
+      const flap = Math.sin(elapsed * 15 + b.phase * 3) * 0.78;
+      b.rightWing.rotation.z = flap;
+      b.leftWing.rotation.z = -flap;
+    }
+
+    // Subtle sunlit breeze sway on overhead bunting pennants
+    for (let i = 0; i < buntingGroups.length; i++) {
+      const row = buntingGroups[i]!;
+      row.rotation.x = Math.sin(elapsed * 1.6 + i * 1.1) * 0.035;
+    }
+  };
+
   const clampFarmerPosition = (pos: THREE.Vector3) => {
-    pos.x = THREE.MathUtils.clamp(pos.x, -3.28, 3.28);
-    pos.z = THREE.MathUtils.clamp(pos.z, -4.55, 4.55);
+    pos.x = THREE.MathUtils.clamp(pos.x, -3.18, 3.18);
+    pos.z = THREE.MathUtils.clamp(pos.z, -4.65, 4.65);
 
     const bedHalfW = 1.38;
     const bedHalfD = 3.45;
@@ -2442,6 +2882,9 @@ export function buildGardenEnvironment(): GardenAssets {
     generatedTextures.forEach((t) => t.dispose());
     foliageLeafGeo.dispose();
     heroLeafGeo.dispose();
+    pennantGeo.dispose();
+    wingGeo.dispose();
+    butterflyBodyGeo.dispose();
   };
 
   return {
@@ -2453,6 +2896,7 @@ export function buildGardenEnvironment(): GardenAssets {
     rainDrops,
     updateWeatherPost,
     updateSky,
+    updateLivingElements,
     clampFarmerPosition,
     dispose,
   };

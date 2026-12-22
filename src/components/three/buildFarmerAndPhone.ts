@@ -315,24 +315,32 @@ export function buildFarmerAndPhone(): FarmerRig {
     roughness: 0.65,
   });
   const shirtMat = new THREE.MeshStandardMaterial({
-    color: 0xf7f8f5,
-    roughness: 0.78,
+    color: 0xfffdf5,
+    roughness: 0.72,
   });
   const vestMat = new THREE.MeshStandardMaterial({
-    color: 0x174c38,
-    roughness: 0.68,
+    color: 0x1b8759,
+    roughness: 0.58,
+  });
+  const backpackMat = new THREE.MeshStandardMaterial({
+    color: 0xf08c2e,
+    roughness: 0.65,
+  });
+  const hatRibbonMat = new THREE.MeshStandardMaterial({
+    color: 0xe85a47,
+    roughness: 0.58,
   });
   const pantsMat = new THREE.MeshStandardMaterial({
-    color: 0x2c3631,
-    roughness: 0.85,
+    color: 0x2f5b87,
+    roughness: 0.78,
   });
   const bootMat = new THREE.MeshStandardMaterial({
-    color: 0x4b382a,
-    roughness: 0.8,
+    color: 0x7c4f2b,
+    roughness: 0.72,
   });
   const hatMat = new THREE.MeshStandardMaterial({
-    color: 0xd9b382,
-    roughness: 0.82,
+    color: 0xf2ca74,
+    roughness: 0.74,
   });
 
   function makeLeg(xOffset: number): THREE.Group {
@@ -380,11 +388,18 @@ export function buildFarmerAndPhone(): FarmerRig {
 
   const backpack = new THREE.Mesh(
     new THREE.BoxGeometry(0.26, 0.3, 0.12),
-    vestMat
+    backpackMat
   );
   backpack.position.set(0, 0.98, -0.22);
   backpack.castShadow = true;
   body.add(backpack);
+
+  const backpackStripe = new THREE.Mesh(
+    new THREE.BoxGeometry(0.27, 0.055, 0.128),
+    new THREE.MeshStandardMaterial({ color: 0xb8e986, roughness: 0.5 })
+  );
+  backpackStripe.position.set(0, 1.03, -0.22);
+  body.add(backpackStripe);
 
   const head = new THREE.Group();
   head.position.set(0, 1.38, 0);
@@ -417,8 +432,8 @@ export function buildFarmerAndPhone(): FarmerRig {
   head.add(crown);
 
   const ribbon = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.182, 0.184, 0.03, 20),
-    vestMat
+    new THREE.CylinderGeometry(0.182, 0.184, 0.035, 20),
+    hatRibbonMat
   );
   ribbon.position.y = 0.12;
   head.add(ribbon);
