@@ -33,6 +33,8 @@ Ikuti langkah lengkap pada [`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md) 
 - [`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md): Rencana implementasi arsitektur proyek
 - [`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md): Panduan konfigurasi database, Auth, RLS, dan Storage Supabase
 - [`docs/nextplan.md`](./docs/nextplan.md): Roadmap pengembangan lanjutan & catatan diskusi tim
+- [`docs/PROPOSAL_SINGKAT_PANENPULSE.pdf`](./docs/PROPOSAL_SINGKAT_PANENPULSE.pdf): Dokumen proposal singkat PANENPULSE format PDF siap kumpul (8 halaman A4)
+- [`docs/PROPOSAL_SINGKAT_PANENPULSE.md`](./docs/PROPOSAL_SINGKAT_PANENPULSE.md): Naskah sumber proposal singkat format Markdown (mudah disunting)
 
 ## Pelatihan & Ekspor Model AI (`ml/`)
 ```bash
