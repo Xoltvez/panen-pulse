@@ -324,16 +324,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          {expanded && (
-            <Link to="/farms" className="sidebar-garden">
-              <img src="/images/greenhouse-card.webp" alt="" />
-              <span>
-                Bersama PANENPULSE,
-                <br />
-                lebih dekat dengan kebun.
-              </span>
-            </Link>
-          )}
+
           {/* Bottom Sidebar Controls · Pure Grey at Rest, Colored + Animated When Clicked/Active */}
           <div className="border-t border-[#E6E8E3] px-3 py-2.5 space-y-1">
             <Link

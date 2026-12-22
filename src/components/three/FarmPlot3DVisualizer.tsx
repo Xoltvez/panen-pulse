@@ -17,6 +17,7 @@ import {
 } from './buildFarmPlotEnvironment';
 import {
   Wind,
+  CloudRain,
   Play,
   Pause,
   Box,
@@ -721,6 +722,10 @@ export function FarmPlot3DVisualizer({
   const selectedGuide = DISEASE_GUIDES[selectedDisease];
 
   const [view, setView] = useState<GardenView>('island');
+  const [rain, setRain] = useState(false);
+  const rainRef = useRef(false);
+  rainRef.current = rain;
+  useEffect(() => { wakeScene.current?.(); }, [rain]);
   const [evening, setEvening] = useState(false);
   const [schematic, setSchematic] = useState(false);
   const [gridError, setGridError] = useState('');
@@ -1042,6 +1047,24 @@ export function FarmPlot3DVisualizer({
     ) as Record<DiseasedClass, THREE.SpriteMaterial>;
 
     const wind = createGardenWind();
+
+    const rainPositions = new Float32Array(600*6);
+    const rainGeometry = new THREE.BufferGeometry();
+    rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+    const rainMaterial = new THREE.LineBasicMaterial({color:0xb9e2ff,transparent:true,opacity:.65});
+    const rainLines = new THREE.LineSegments(rainGeometry,rainMaterial);
+    rainLines.frustumCulled=false;
+
+    scene.add(rainLines);
+    const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(.45,20,12),new THREE.MeshBasicMaterial({color:0xffdb72}));
+    sunOrb.position.set(-4,4,-4);
+    scene.add(sunOrb);
+    const cloud = new THREE.Group();
+    for(let i=0;i<4;i++){
+      const puff=new THREE.Mesh(new THREE.SphereGeometry(.4,12,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}));
+      puff.position.set(i*.45,Math.sin(i)*.13,0);puff.scale.set(1.2,.7,.8);cloud.add(puff);
+    }
+    cloud.position.set(2,3,-4);scene.add(cloud);
     const plotGroup = new THREE.Group();
     scene.add(plotGroup);
 
@@ -1809,13 +1832,27 @@ export function FarmPlot3DVisualizer({
     function renderLoop(now = performance.now()) {
       rafId = 0;
       if (!inViewport || document.hidden) return;
-      const blowing = windEnabled.current && !motionOff();
+      const blowing = (windEnabled.current || rainRef.current) && !motionOff();
       if (blowing && !dirty && !flying && now - lastFrame < 32) {
         rafId = requestAnimationFrame(renderLoop);
         return;
       }
       windTime += Math.min((now - lastFrame) / 1000, 0.05);
       lastFrame = now;
+
+
+      sunOrb.visible=!rainRef.current;
+      sunOrb.scale.setScalar(1+Math.sin(windTime*.7)*.035);
+      cloud.position.x=2+Math.sin(windTime*.2)*.8;
+      rainLines.visible=rainRef.current;
+      if(rainRef.current){
+        for(let i=0;i<600;i++){
+          const x=((i*7.317)%22)-11,z=((i*3.791)%18)-9;
+          const y=8-((i*.731+windTime*4)%8);
+          rainPositions.set([x,y,z,x+.045,y-.24,z],i*6);
+        }
+        rainGeometry.attributes.position!.needsUpdate=true;
+      }
       wind.time.value = windTime;
       wind.strength.value = blowing ? 1 : 0;
       dirty = false;
@@ -1884,6 +1921,11 @@ export function FarmPlot3DVisualizer({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointercancel', cancelPointer);
+      sunOrb.geometry.dispose();
+      (sunOrb.material as THREE.Material).dispose();
+      disposeGroupResources(cloud);
+      rainGeometry.dispose();
+      rainMaterial.dispose();
       controls.dispose();
       disposeGroupResources(plotGroup);
       DISEASED_CLASSES.forEach((cls) => {
@@ -2113,6 +2155,7 @@ export function FarmPlot3DVisualizer({
                 ))}
               </div>
             )}
+            {!flat && <span className="garden-atmosphere">{rain ? "Suasana hujan" : evening ? "Suasana senja" : "Suasana cerah"} · efek visual</span>}
             <div className="garden-tools">
               <div className="view-tools">
                 {!webglUnsupported && (
@@ -2202,6 +2245,7 @@ export function FarmPlot3DVisualizer({
                     : 'Kosong'}
                 </span>
                 <div className="view-tools">
+                  <button aria-label="Efek hujan" title="Efek hujan visual" aria-pressed={rain} onClick={() => setRain(!rain)}><CloudRain size={17} /></button>
                   <button aria-label="Animasi angin" title="Animasi angin" aria-pressed={breeze} onClick={() => setBreeze(!breeze)}><Wind size={17} /><span>Angin</span></button>
                   <button
                     title="Atur ulang kamera"

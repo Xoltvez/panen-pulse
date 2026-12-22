@@ -266,6 +266,15 @@ export function buildDiorama(group: THREE.Group, beds: number, length: number) {
       );
   }
   add('ball', 0x80cdda, tx, 0.59, tz, 0.5, 0.04, 0.5);
+
+  // Surrounding grove, with the front kept open for plant selection.
+  for(let i=0;i<22;i++){
+    const angle=Math.PI+(i/21)*Math.PI;
+    const x=Math.cos(angle)*(X+2.1), z=-Math.abs(Math.sin(angle))*(Z+2.4)-.5;
+    const h=1.3+rand()*1.4;
+    add('box',0x805136,x,h*.3-.45,z,.13,h*.6,.13);
+    for(let j=0;j<5;j++) add('rock',[0x498c46,0x70aa4e,0x93bd58][j%3]!,x+(rand()-.5)*.7,h*.65+rand()*.45-.45,z+(rand()-.5)*.7,.9,1.1,.9);
+  }
   for (const [shape, list] of items) {
     const mesh = new THREE.InstancedMesh(
       batches[shape],
@@ -282,10 +291,10 @@ export function buildDiorama(group: THREE.Group, beds: number, length: number) {
   }
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(120, 120),
-    new THREE.ShadowMaterial({ opacity: 0.18, color: 0x415431 })
+    new THREE.MeshStandardMaterial({ color: 0xa9c780, roughness: 1 })
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.62;
+  floor.position.y = -0.5;
   floor.receiveShadow = true;
   group.add(floor);
 }

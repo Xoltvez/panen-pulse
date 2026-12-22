@@ -643,27 +643,6 @@ export function DashboardPage() {
           </div>
         </Link>
       </div>
-      <div className="dashboard-values" data-bento>
-        {(
-          [
-            [Leaf, "Kenali", "kondisi daun"],
-            [ChartNoAxesColumnIncreasing, "Pantau", "perkembangan"],
-            [ShieldCheck, "Rawat", "tanaman Anda"],
-            [Sprout, "Tumbuh", "bersama kebun"],
-          ] as const
-        ).map(([Icon, a, b]) => (
-          <div key={a as string}>
-            <span>
-              <Icon size={25} />
-            </span>
-            <p>
-              {a as string}
-              <br />
-              {b as string}
-            </p>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

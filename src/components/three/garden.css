@@ -577,3 +577,5 @@
     min-height: 38px;
   }
 }
+
+.garden-atmosphere{position:absolute;top:67px;left:18px;font-size:10px;color:#174c38;background:#ffffffc9;padding:5px 9px;border-radius:10px;pointer-events:none}
