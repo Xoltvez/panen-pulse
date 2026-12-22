@@ -47,7 +47,7 @@ export interface InferenceResult {
   timestamp: string;
 }
 
-export type UserRole = 'farmer' | 'admin';
+export type UserRole = 'farmer' | 'admin' | 'super_admin';
 
 export interface UserProfile {
   id: string;
@@ -225,6 +225,25 @@ export interface AdminFarmerItem {
   diagnosisCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export type AdminAuditCategory =
+  | 'role'
+  | 'model'
+  | 'curation'
+  | 'disease'
+  | 'broadcast';
+
+export interface AdminAuditLogItem {
+  id: string;
+  actorId: string | null;
+  actorName: string;
+  actorRole: UserRole;
+  category: AdminAuditCategory;
+  action: string;
+  targetLabel: string;
+  details: string | null;
+  createdAt: string;
 }
 
 export interface AdminOverviewStats {

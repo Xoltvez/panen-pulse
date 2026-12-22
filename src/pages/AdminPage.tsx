@@ -122,9 +122,9 @@ const SECTION_META: Record<
       'Unduh dataset hasil kurasi AI (CSV/JSON) untuk retraining model dan rekap monitoring ekosistem (CSV/PDF A4).',
   },
   settings: {
-    title: 'Pengaturan Admin',
+    title: 'Pengaturan Dinas / PPL',
     subtitle:
-      'Atur tema tampilan Portal Admin, informasi sesi administrator, dan kontrol keluar.',
+      'Atur tema tampilan Portal Dinas Pertanian & PPL, informasi sesi aktif, dan kontrol keluar.',
   },
 };
 
@@ -175,8 +175,14 @@ function getSeverityMeta(severity: AdminBroadcastSeverity): {
 }
 
 export function AdminAccessGate() {
-  const { user, isDemo, signInAsDemoAdmin, signOut } = useAuth();
+  const { user, userRole, isDemo, signInAsDemoAdmin, signOut } = useAuth();
   const navigate = useNavigate();
+
+  const homeTarget = userRole === 'super_admin' ? '/super-admin' : '/dashboard';
+  const homeLabel =
+    userRole === 'super_admin'
+      ? 'Kembali ke Portal Super Admin'
+      : 'Kembali ke Dashboard Petani';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F3F4F1] p-4">
@@ -185,12 +191,14 @@ export function AdminAccessGate() {
           <ShieldAlert className="h-7 w-7" />
         </div>
         <h1 className="mt-4 font-display text-xl font-bold text-[#18231D]">
-          {!user ? 'Portal Khusus Administrator' : 'Akses Ditolak (Khusus Admin)'}
+          {!user
+            ? 'Portal Dinas / Badan Pertanian'
+            : 'Akses Ditolak (Khusus Dinas / PPL)'}
         </h1>
         <p className="mx-auto mt-2 text-xs sm:text-sm leading-relaxed text-[#5E6D64]">
           {!user
-            ? 'Portal Admin PANENPULSE terpisah dari Dashboard Petani. Masuk menggunakan akun Administrator untuk mengelola monitoring wilayah, peringatan dini, kurasi AI, dan katalog penyakit.'
-            : 'Akun Anda saat ini masuk sebagai Petani. Hak akses Portal Petani dan Portal Admin dipisahkan secara ketat demi keamanan data.'}
+            ? 'Portal Dinas Pertanian & PPL PANENPULSE terpisah dari Portal Petani dan Super Admin. Masuk untuk memantau kebun wilayah, mengkurasi scan AI, dan menerbitkan peringatan dini.'
+            : 'Akun Anda saat ini berada pada portal peran lain. Hak akses Portal Petani, Dinas/PPL, dan Super Admin dipisahkan secara ketat.'}
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5">
@@ -201,7 +209,7 @@ export function AdminAccessGate() {
                 className="w-full"
                 onClick={() => navigate('/login?redirect=/admin')}
               >
-                Masuk Akun Admin
+                Masuk Akun Dinas / PPL
               </Button>
               <Button
                 type="button"
@@ -212,7 +220,7 @@ export function AdminAccessGate() {
                   navigate('/admin', { replace: true });
                 }}
               >
-                Masuk Demo Admin (1-Klik)
+                Masuk Demo Dinas / PPL (1-Klik)
               </Button>
               <Link
                 to="/"
@@ -223,9 +231,9 @@ export function AdminAccessGate() {
             </>
           ) : (
             <>
-              <Link to="/dashboard">
+              <Link to={homeTarget}>
                 <Button type="button" className="w-full">
-                  Kembali ke Dashboard Petani
+                  {homeLabel}
                 </Button>
               </Link>
               {isDemo ? (
@@ -238,7 +246,7 @@ export function AdminAccessGate() {
                     navigate('/admin', { replace: true });
                   }}
                 >
-                  Keluar Petani &amp; Masuk Demo Admin
+                  Beralih ke Demo Dinas / PPL
                 </Button>
               ) : (
                 <Button
@@ -250,7 +258,7 @@ export function AdminAccessGate() {
                     navigate('/login?redirect=/admin', { replace: true });
                   }}
                 >
-                  Keluar &amp; Login Akun Admin
+                  Keluar &amp; Login Akun Dinas / PPL
                 </Button>
               )}
             </>
@@ -1648,7 +1656,10 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 Email: <strong className="text-[#18231D]">{user?.email}</strong>
               </p>
               <p className="text-[#5E6D64]">
-                Peran: <strong className="text-[#174C38]">Administrator</strong>
+                Peran:{' '}
+                <strong className="text-[#174C38]">
+                  Dinas / Badan Pertanian (PPL)
+                </strong>
               </p>
               <p className="text-[#5E6D64]">
                 Mode:{' '}

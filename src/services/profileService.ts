@@ -30,7 +30,9 @@ interface ProfileRow {
 }
 
 function normalizeUserRole(raw?: string | null): UserRole {
-  return raw === 'admin' ? 'admin' : 'farmer';
+  if (raw === 'super_admin') return 'super_admin';
+  if (raw === 'admin') return 'admin';
+  return 'farmer';
 }
 
 interface WeatherRow {

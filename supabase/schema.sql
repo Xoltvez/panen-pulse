@@ -468,8 +468,14 @@ create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
 alter table public.farmer_profiles
-  add column if not exists role text not null default 'farmer'
-  check (role in ('farmer', 'admin'));
+  add column if not exists role text not null default 'farmer';
+
+alter table public.farmer_profiles
+  drop constraint if exists farmer_profiles_role_check;
+
+alter table public.farmer_profiles
+  add constraint farmer_profiles_role_check
+  check (role in ('farmer', 'admin', 'super_admin'));
 
 create index if not exists idx_farmer_profiles_role on public.farmer_profiles (role);
 
@@ -483,7 +489,21 @@ as $$
     select 1
     from public.farmer_profiles
     where id = (select auth.uid())
-      and role = 'admin'
+      and role in ('admin', 'super_admin')
+  );
+$$;
+
+create or replace function private.is_panenpulse_super_admin()
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.farmer_profiles
+    where id = (select auth.uid())
+      and role = 'super_admin'
   );
 $$;
 
@@ -504,6 +524,7 @@ as $$
 $$;
 
 revoke execute on function private.is_panenpulse_admin() from public, anon, authenticated, service_role;
+revoke execute on function private.is_panenpulse_super_admin() from public, anon, authenticated, service_role;
 revoke execute on function private.get_my_farmer_role() from public, anon, authenticated, service_role;
 
 drop policy if exists "farmer_profiles_insert_own" on public.farmer_profiles;
@@ -529,11 +550,12 @@ create policy "farmer_profiles_admin_select_all"
   using ((select private.is_panenpulse_admin()));
 
 drop policy if exists "farmer_profiles_admin_update_all" on public.farmer_profiles;
-create policy "farmer_profiles_admin_update_all"
+drop policy if exists "farmer_profiles_super_admin_update_all" on public.farmer_profiles;
+create policy "farmer_profiles_super_admin_update_all"
   on public.farmer_profiles for update
   to authenticated
-  using ((select private.is_panenpulse_admin()))
-  with check ((select private.is_panenpulse_admin()));
+  using ((select private.is_panenpulse_super_admin()))
+  with check ((select private.is_panenpulse_super_admin()));
 
 drop policy if exists "farms_admin_select_all" on public.farms;
 create policy "farms_admin_select_all"
@@ -573,17 +595,19 @@ create policy "recommendations_admin_update"
   with check ((select private.is_panenpulse_admin()));
 
 drop policy if exists "model_versions_admin_insert" on public.model_versions;
-create policy "model_versions_admin_insert"
+drop policy if exists "model_versions_super_admin_insert" on public.model_versions;
+create policy "model_versions_super_admin_insert"
   on public.model_versions for insert
   to authenticated
-  with check ((select private.is_panenpulse_admin()));
+  with check ((select private.is_panenpulse_super_admin()));
 
 drop policy if exists "model_versions_admin_update" on public.model_versions;
-create policy "model_versions_admin_update"
+drop policy if exists "model_versions_super_admin_update" on public.model_versions;
+create policy "model_versions_super_admin_update"
   on public.model_versions for update
   to authenticated
-  using ((select private.is_panenpulse_admin()))
-  with check ((select private.is_panenpulse_admin()));
+  using ((select private.is_panenpulse_super_admin()))
+  with check ((select private.is_panenpulse_super_admin()));
 
 create table if not exists public.diagnosis_reviews (
   id uuid primary key default gen_random_uuid(),
@@ -699,3 +723,34 @@ drop trigger if exists set_admin_broadcasts_updated_at on public.admin_broadcast
 create trigger set_admin_broadcasts_updated_at
   before update on public.admin_broadcasts
   for each row execute function public.panenpulse_set_updated_at();
+
+create table if not exists public.admin_audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references auth.users (id) on delete set null,
+  actor_name text not null,
+  actor_role text not null check (actor_role in ('farmer', 'admin', 'super_admin')),
+  category text not null check (
+    category in ('role', 'model', 'curation', 'disease', 'broadcast')
+  ),
+  action text not null,
+  target_label text not null,
+  details text,
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_admin_audit_logs_created on public.admin_audit_logs (created_at desc);
+create index if not exists idx_admin_audit_logs_category on public.admin_audit_logs (category);
+
+alter table public.admin_audit_logs enable row level security;
+
+drop policy if exists "admin_audit_logs_super_admin_select" on public.admin_audit_logs;
+create policy "admin_audit_logs_super_admin_select"
+  on public.admin_audit_logs for select
+  to authenticated
+  using ((select private.is_panenpulse_super_admin()));
+
+drop policy if exists "admin_audit_logs_admin_insert" on public.admin_audit_logs;
+create policy "admin_audit_logs_admin_insert"
+  on public.admin_audit_logs for insert
+  to authenticated
+  with check ((select private.is_panenpulse_admin()));

@@ -51,7 +51,15 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const [searchParams] = useSearchParams();
   const explicitRedirect = searchParams.get('redirect');
   const redirectTarget = resolveSafeRedirectPath(explicitRedirect);
-  const { user, isAdmin, isLoading, signInAsDemo, signInAsDemoAdmin } = useAuth();
+  const {
+    user,
+    isAdmin,
+    isSuperAdmin,
+    isLoading,
+    signInAsDemo,
+    signInAsDemoAdmin,
+    signInAsDemoSuperAdmin,
+  } = useAuth();
   const [rememberMe, setRememberMe] = useState(
     () => readRememberedEmailSync().rememberMe
   );
@@ -131,12 +139,23 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     if (!isLoading && user && mode !== 'forgot') {
       const target = explicitRedirect
         ? redirectTarget
-        : isAdmin
-          ? '/admin'
-          : '/dashboard';
+        : isSuperAdmin
+          ? '/super-admin'
+          : isAdmin
+            ? '/admin'
+            : '/dashboard';
       navigate(target, { replace: true });
     }
-  }, [user, isAdmin, isLoading, mode, navigate, explicitRedirect, redirectTarget]);
+  }, [
+    user,
+    isAdmin,
+    isSuperAdmin,
+    isLoading,
+    mode,
+    navigate,
+    explicitRedirect,
+    redirectTarget,
+  ]);
 
   const passwordChecks = [
     { id: 'length', label: 'Minimal 8 karakter', met: password.length >= 8 },
@@ -495,22 +514,22 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               <div className="rounded-2xl border border-[#CBEAD6] bg-[#F4FAF6] p-3.5 space-y-2.5">
                 <div>
                   <p className="text-xs font-semibold text-[#18231D]">
-                    Coba Langsung dengan Akun Demo
+                    Coba Langsung dengan Akun Demo (3 Portal)
                   </p>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
-                    Pilih mode Petani untuk mencoba Kebun 3D &amp; AI Diagnosis,
-                    atau mode Admin untuk mencoba Dashboard Admin &amp; Kurasi AI.
+                    Pilih peran untuk mencoba Portal Petani, Portal Dinas
+                    Pertanian / PPL, atau Portal Super Admin tanpa registrasi.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <Button
                     type="button"
                     variant="outline"
-                    size="md"
+                    size="sm"
                     className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
                     onClick={() => {
                       signInAsDemo();
-                      navigate(redirectTarget, { replace: true });
+                      navigate('/dashboard', { replace: true });
                     }}
                   >
                     Demo Petani
@@ -518,14 +537,26 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="md"
-                    className="w-full rounded-xl border-[#174C38]/30 bg-[#174C38] font-semibold text-white hover:bg-[#123D2D]"
+                    size="sm"
+                    className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
                     onClick={() => {
                       signInAsDemoAdmin();
                       navigate('/admin', { replace: true });
                     }}
                   >
-                    Demo Admin
+                    Demo Dinas / PPL
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full rounded-xl border-[#174C38]/30 bg-[#174C38] font-semibold text-white hover:bg-[#123D2D]"
+                    onClick={() => {
+                      signInAsDemoSuperAdmin();
+                      navigate('/super-admin', { replace: true });
+                    }}
+                  >
+                    Super Admin
                   </Button>
                 </div>
               </div>

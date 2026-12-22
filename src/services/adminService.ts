@@ -1,5 +1,6 @@
 import { DISEASE_GUIDES } from '@/data/diseases';
 import { downloadCsv, formatIndonesianDate } from '@/lib/utils';
+import { recordAuditLog } from '@/services/superAdminService';
 import {
   DEMO_ADMIN_ID,
   DEMO_ADMIN_NAME,
@@ -782,28 +783,37 @@ export async function submitDiagnosisReview(input: {
       reviewedAt: now,
     };
     writeStorageJson(DEMO_ADMIN_REVIEWS_KEY, existing);
-    return;
-  }
+  } else {
+    if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
 
-  if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
-
-  const { error } = await supabase.from('diagnosis_reviews').upsert(
-    {
-      diagnosis_id: input.diagnosisId,
-      review_status: input.reviewStatus,
-      verified_class: input.verifiedClass,
-      reviewer_notes: cleanNotes,
-      reviewed_by: input.reviewerId,
-      reviewed_at: now,
-    },
-    { onConflict: 'diagnosis_id' }
-  );
-
-  if (error) {
-    throw new Error(
-      `Gagal menyimpan kurasi (${error.message}). Pastikan migrasi admin SQL sudah dijalankan.`
+    const { error } = await supabase.from('diagnosis_reviews').upsert(
+      {
+        diagnosis_id: input.diagnosisId,
+        review_status: input.reviewStatus,
+        verified_class: input.verifiedClass,
+        reviewer_notes: cleanNotes,
+        reviewed_by: input.reviewerId,
+        reviewed_at: now,
+      },
+      { onConflict: 'diagnosis_id' }
     );
+
+    if (error) {
+      throw new Error(
+        `Gagal menyimpan kurasi (${error.message}). Pastikan migrasi admin SQL sudah dijalankan.`
+      );
+    }
   }
+
+  await recordAuditLog({
+    actorId: input.reviewerId,
+    actorName: isDemoAdminActive() ? DEMO_ADMIN_NAME : 'Dinas / PPL',
+    actorRole: 'admin',
+    category: 'curation',
+    action: `Kurasi Scan (${input.reviewStatus})`,
+    targetLabel: input.verifiedClass ?? input.diagnosisId.slice(0, 8),
+    details: cleanNotes,
+  });
 }
 
 export async function saveRecommendationEntry(
@@ -828,25 +838,34 @@ export async function saveRecommendationEntry(
       item.diseaseClass === cleaned.diseaseClass ? cleaned : item
     );
     writeStorageJson(DEMO_ADMIN_RECS_KEY, next);
-    return cleaned;
+  } else {
+    if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
+
+    const { error } = await supabase
+      .from('recommendations')
+      .update({
+        title: cleaned.title,
+        summary: cleaned.summary,
+        prevention_steps: cleaned.preventionSteps,
+        management_steps: cleaned.managementSteps,
+        reference_source: cleaned.referenceSource,
+      })
+      .eq('disease_class', cleaned.diseaseClass);
+
+    if (error) {
+      throw new Error(`Gagal memperbarui rekomendasi: ${error.message}`);
+    }
   }
 
-  if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
-
-  const { error } = await supabase
-    .from('recommendations')
-    .update({
-      title: cleaned.title,
-      summary: cleaned.summary,
-      prevention_steps: cleaned.preventionSteps,
-      management_steps: cleaned.managementSteps,
-      reference_source: cleaned.referenceSource,
-    })
-    .eq('disease_class', cleaned.diseaseClass);
-
-  if (error) {
-    throw new Error(`Gagal memperbarui rekomendasi: ${error.message}`);
-  }
+  await recordAuditLog({
+    actorId: isDemoAdminActive() ? DEMO_ADMIN_ID : null,
+    actorName: isDemoAdminActive() ? DEMO_ADMIN_NAME : 'Dinas / PPL',
+    actorRole: 'admin',
+    category: 'disease',
+    action: 'Perbarui Katalog Penyakit',
+    targetLabel: cleaned.diseaseClass,
+    details: cleaned.title,
+  });
   return cleaned;
 }
 
@@ -880,6 +899,15 @@ export async function createBroadcastAlert(input: {
     };
     const next = [created, ...readDemoBroadcasts()];
     writeStorageJson(DEMO_ADMIN_BROADCASTS_KEY, next);
+    await recordAuditLog({
+      actorId: input.createdBy,
+      actorName: DEMO_ADMIN_NAME,
+      actorRole: 'admin',
+      category: 'broadcast',
+      action: 'Terbitkan Peringatan Dini',
+      targetLabel: `${title} (${targetRegion})`,
+      details: `Urgensi: ${input.severity}`,
+    });
     return created;
   }
 
@@ -907,6 +935,15 @@ export async function createBroadcastAlert(input: {
   }
 
   const row = data as RawBroadcast;
+  await recordAuditLog({
+    actorId: input.createdBy,
+    actorName: 'Dinas / PPL',
+    actorRole: 'admin',
+    category: 'broadcast',
+    action: 'Terbitkan Peringatan Dini',
+    targetLabel: `${row.title} (${row.target_region})`,
+    details: `Urgensi: ${row.severity}`,
+  });
   return {
     id: row.id,
     title: row.title,

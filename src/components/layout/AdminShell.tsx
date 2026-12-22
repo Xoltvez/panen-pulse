@@ -153,8 +153,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
           >
             <BrandLogo to="/admin" compact={!expanded} className="min-w-0" />
             {expanded && (
-              <span className="shrink-0 rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#174C38]">
-                Admin
+              <span className="shrink-0 rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#174C38]">
+                Dinas / PPL
               </span>
             )}
           </div>
@@ -312,8 +312,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#E6E8E3] bg-[#F8F9F7]/95 px-4 backdrop-blur lg:hidden">
           <div className="flex items-center gap-2 min-w-0">
             <BrandLogo to="/admin" compact={false} className="min-w-0" />
-            <span className="rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#174C38]">
-              Admin
+            <span className="rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#174C38]">
+              Dinas / PPL
             </span>
           </div>
           <button
@@ -431,11 +431,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <ResponsiveModal
           open={logoutConfirmOpen}
           onClose={() => setLogoutConfirmOpen(false)}
-          title="Keluar dari Portal Admin?"
+          title="Keluar dari Portal Dinas / PPL?"
           subtitle={
             user?.email
-              ? `Sesi administrator (${user.email}) akan diakhiri.`
-              : 'Sesi administrator akan diakhiri dari perangkat ini.'
+              ? `Sesi Dinas Pertanian / PPL (${user.email}) akan diakhiri.`
+              : 'Sesi Dinas Pertanian / PPL akan diakhiri dari perangkat ini.'
           }
         >
           <div className="mt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">

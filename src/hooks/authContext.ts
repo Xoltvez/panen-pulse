@@ -8,11 +8,13 @@ export interface AuthContextValue {
   session: Session | null;
   userRole: UserRole;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   isLoading: boolean;
   isConfigured: boolean;
   isDemo: boolean;
   signInAsDemo: () => void;
   signInAsDemoAdmin: () => void;
+  signInAsDemoSuperAdmin: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -21,10 +23,12 @@ export const AuthContext = createContext<AuthContextValue>({
   session: null,
   userRole: 'farmer',
   isAdmin: false,
+  isSuperAdmin: false,
   isLoading: false,
   isConfigured: isSupabaseConfigured,
   isDemo: false,
   signInAsDemo: () => {},
   signInAsDemoAdmin: () => {},
+  signInAsDemoSuperAdmin: () => {},
   signOut: async () => {},
 });

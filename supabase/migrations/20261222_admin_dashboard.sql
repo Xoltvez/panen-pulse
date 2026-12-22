@@ -1,5 +1,9 @@
 -- ============================================================================
--- PANENPULSE — Admin Dashboard Migration (Role-Based Access + AI Curation)
+-- PANENPULSE — 3-Role Portal Migration
+-- Roles:
+--   1. farmer      -> Portal Petani (/dashboard, /farms, /diagnosis, ...)
+--   2. admin       -> Portal Dinas / Badan Pertanian & PPL (/admin/*)
+--   3. super_admin -> Portal Super Admin (/super-admin/*)
 -- Idempotent: safe to run on an existing PANENPULSE Supabase project.
 -- ============================================================================
 
@@ -7,10 +11,16 @@
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
--- 2. Add `role` column to `farmer_profiles`
+-- 2. Add/upgrade `role` column on `farmer_profiles` to support 3 roles
 alter table public.farmer_profiles
-  add column if not exists role text not null default 'farmer'
-  check (role in ('farmer', 'admin'));
+  add column if not exists role text not null default 'farmer';
+
+alter table public.farmer_profiles
+  drop constraint if exists farmer_profiles_role_check;
+
+alter table public.farmer_profiles
+  add constraint farmer_profiles_role_check
+  check (role in ('farmer', 'admin', 'super_admin'));
 
 create index if not exists idx_farmer_profiles_role on public.farmer_profiles (role);
 
@@ -25,7 +35,21 @@ as $$
     select 1
     from public.farmer_profiles
     where id = (select auth.uid())
-      and role = 'admin'
+      and role in ('admin', 'super_admin')
+  );
+$$;
+
+create or replace function private.is_panenpulse_super_admin()
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.farmer_profiles
+    where id = (select auth.uid())
+      and role = 'super_admin'
   );
 $$;
 
@@ -46,9 +70,10 @@ as $$
 $$;
 
 revoke execute on function private.is_panenpulse_admin() from public, anon, authenticated, service_role;
+revoke execute on function private.is_panenpulse_super_admin() from public, anon, authenticated, service_role;
 revoke execute on function private.get_my_farmer_role() from public, anon, authenticated, service_role;
 
--- 4. Tighten farmer_profiles update policy so farmers cannot self-promote to admin
+-- 4. farmer_profiles RLS: farmers cannot self-promote; only super_admin updates roles
 drop policy if exists "farmer_profiles_insert_own" on public.farmer_profiles;
 create policy "farmer_profiles_insert_own"
   on public.farmer_profiles for insert
@@ -75,13 +100,14 @@ create policy "farmer_profiles_admin_select_all"
   using ((select private.is_panenpulse_admin()));
 
 drop policy if exists "farmer_profiles_admin_update_all" on public.farmer_profiles;
-create policy "farmer_profiles_admin_update_all"
+drop policy if exists "farmer_profiles_super_admin_update_all" on public.farmer_profiles;
+create policy "farmer_profiles_super_admin_update_all"
   on public.farmer_profiles for update
   to authenticated
-  using ((select private.is_panenpulse_admin()))
-  with check ((select private.is_panenpulse_admin()));
+  using ((select private.is_panenpulse_super_admin()))
+  with check ((select private.is_panenpulse_super_admin()));
 
--- 5. Admin read-all policies on farms, diagnoses, diagnosis_images, weather_records
+-- 5. Dinas/PPL & Super Admin read-all policies
 drop policy if exists "farms_admin_select_all" on public.farms;
 create policy "farms_admin_select_all"
   on public.farms for select
@@ -106,7 +132,7 @@ create policy "weather_records_admin_select_all"
   to authenticated
   using ((select private.is_panenpulse_admin()));
 
--- 6. Admin manage policies on recommendations & model_versions
+-- 6. Disease catalog managed by Dinas/PPL; AI Model registry managed by Super Admin
 drop policy if exists "recommendations_admin_insert" on public.recommendations;
 create policy "recommendations_admin_insert"
   on public.recommendations for insert
@@ -121,17 +147,19 @@ create policy "recommendations_admin_update"
   with check ((select private.is_panenpulse_admin()));
 
 drop policy if exists "model_versions_admin_insert" on public.model_versions;
-create policy "model_versions_admin_insert"
+drop policy if exists "model_versions_super_admin_insert" on public.model_versions;
+create policy "model_versions_super_admin_insert"
   on public.model_versions for insert
   to authenticated
-  with check ((select private.is_panenpulse_admin()));
+  with check ((select private.is_panenpulse_super_admin()));
 
 drop policy if exists "model_versions_admin_update" on public.model_versions;
-create policy "model_versions_admin_update"
+drop policy if exists "model_versions_super_admin_update" on public.model_versions;
+create policy "model_versions_super_admin_update"
   on public.model_versions for update
   to authenticated
-  using ((select private.is_panenpulse_admin()))
-  with check ((select private.is_panenpulse_admin()));
+  using ((select private.is_panenpulse_super_admin()))
+  with check ((select private.is_panenpulse_super_admin()));
 
 -- 7. Human-in-the-Loop Curation Table: diagnosis_reviews
 create table if not exists public.diagnosis_reviews (
@@ -192,7 +220,7 @@ create trigger set_diagnosis_reviews_updated_at
   before update on public.diagnosis_reviews
   for each row execute function public.panenpulse_set_updated_at();
 
--- Optional: Allow admins to view leaf-images objects during curation
+-- Storage read policy for curation
 drop policy if exists "leaf_images_admin_select_all" on storage.objects;
 create policy "leaf_images_admin_select_all"
   on storage.objects for select
@@ -202,7 +230,7 @@ create policy "leaf_images_admin_select_all"
     and (select private.is_panenpulse_admin())
   );
 
--- 8. Admin Early Warning Broadcast Alerts (visible to farmers on /dashboard)
+-- 8. Early Warning Broadcast Alerts (Dinas/PPL -> Farmer Dashboard)
 create table if not exists public.admin_broadcasts (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(trim(title)) between 1 and 140),
@@ -251,9 +279,45 @@ create trigger set_admin_broadcasts_updated_at
   before update on public.admin_broadcasts
   for each row execute function public.panenpulse_set_updated_at();
 
+-- 9. Super Admin Audit Trail Table: admin_audit_logs
+create table if not exists public.admin_audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references auth.users (id) on delete set null,
+  actor_name text not null,
+  actor_role text not null check (actor_role in ('farmer', 'admin', 'super_admin')),
+  category text not null check (
+    category in ('role', 'model', 'curation', 'disease', 'broadcast')
+  ),
+  action text not null,
+  target_label text not null,
+  details text,
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_admin_audit_logs_created on public.admin_audit_logs (created_at desc);
+create index if not exists idx_admin_audit_logs_category on public.admin_audit_logs (category);
+
+alter table public.admin_audit_logs enable row level security;
+
+drop policy if exists "admin_audit_logs_super_admin_select" on public.admin_audit_logs;
+create policy "admin_audit_logs_super_admin_select"
+  on public.admin_audit_logs for select
+  to authenticated
+  using ((select private.is_panenpulse_super_admin()));
+
+drop policy if exists "admin_audit_logs_admin_insert" on public.admin_audit_logs;
+create policy "admin_audit_logs_admin_insert"
+  on public.admin_audit_logs for insert
+  to authenticated
+  with check ((select private.is_panenpulse_admin()));
+
 -- ============================================================================
--- HOW TO PROMOTE YOUR ACCOUNT TO ADMIN (run manually in Supabase SQL Editor):
---   update public.farmer_profiles
---   set role = 'admin'
---   where id = (select id from auth.users where email = 'email-anda@domain.com');
+-- HOW TO ASSIGN ROLES MANUALLY IN SUPABASE SQL EDITOR:
+--   -- Dinas / Badan Pertanian & PPL:
+--   update public.farmer_profiles set role = 'admin'
+--   where id = (select id from auth.users where email = 'dinas@domain.com');
+--
+--   -- Super Admin:
+--   update public.farmer_profiles set role = 'super_admin'
+--   where id = (select id from auth.users where email = 'superadmin@domain.com');
 -- ============================================================================

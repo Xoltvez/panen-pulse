@@ -18,6 +18,7 @@ import { AuthProvider } from "@/hooks/AuthProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { PersistentAppChrome } from "@/components/layout/AppShell";
 import { AdminShell } from "@/components/layout/AdminShell";
+import { SuperAdminShell } from "@/components/layout/SuperAdminShell";
 import {
   applyDashboardThemeToDocument,
   loadUserPreferences,
@@ -158,6 +159,24 @@ const AdminAccessGate = lazy(() =>
     'admin-gate'
   )
 );
+const SuperAdminPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/SuperAdminPage').then((m) => ({
+        default: m.SuperAdminPage,
+      })),
+    'super-admin'
+  )
+);
+const SuperAdminAccessGate = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/SuperAdminPage').then((m) => ({
+        default: m.SuperAdminAccessGate,
+      })),
+    'super-admin-gate'
+  )
+);
 
 const FARMER_CHROME_PREFIXES = [
   "/dashboard",
@@ -246,7 +265,10 @@ class RouteErrorBoundary extends Component<
 
 function AppRoutes() {
   const location = useLocation();
-  const { isAdmin, isLoading: authLoading } = useAuth();
+  const { isAdmin, isSuperAdmin, isLoading: authLoading } = useAuth();
+  const isSuperAdminRoute =
+    location.pathname === "/super-admin" ||
+    location.pathname.startsWith("/super-admin/");
   const isAdminRoute =
     location.pathname === "/admin" || location.pathname.startsWith("/admin/");
   const isFarmerChromeRoute = FARMER_CHROME_PREFIXES.some(
@@ -254,7 +276,8 @@ function AppRoutes() {
       location.pathname === prefix ||
       location.pathname.startsWith(`${prefix}/`),
   );
-  const isThemedDashboardRoute = isAdminRoute || isFarmerChromeRoute;
+  const isThemedDashboardRoute =
+    isSuperAdminRoute || isAdminRoute || isFarmerChromeRoute;
 
   useLayoutEffect(() => {
     const syncTheme = () => {
@@ -277,7 +300,66 @@ function AppRoutes() {
     }
   }, [location.pathname, location.hash]);
 
-  // Dedicated Admin Portal (strictly isolated from Farmer Portal)
+  // Dedicated Super Admin Portal (isolated from Farmer & Dinas/PPL Portals)
+  if (isSuperAdminRoute) {
+    if (authLoading) {
+      return <RouteFallback />;
+    }
+    if (!isSuperAdmin) {
+      return (
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<RouteFallback />}>
+            <SuperAdminAccessGate />
+          </Suspense>
+        </RouteErrorBoundary>
+      );
+    }
+
+    return (
+      <SuperAdminShell>
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<RouteFallback />}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              className="w-full min-w-0 overflow-x-clip"
+            >
+              <Routes location={location}>
+                <Route
+                  path="/super-admin"
+                  element={<SuperAdminPage section="overview" />}
+                />
+                <Route
+                  path="/super-admin/users"
+                  element={<SuperAdminPage section="users" />}
+                />
+                <Route
+                  path="/super-admin/models"
+                  element={<SuperAdminPage section="models" />}
+                />
+                <Route
+                  path="/super-admin/audit"
+                  element={<SuperAdminPage section="audit" />}
+                />
+                <Route
+                  path="/super-admin/settings"
+                  element={<SuperAdminPage section="settings" />}
+                />
+                <Route
+                  path="*"
+                  element={<Navigate to="/super-admin" replace />}
+                />
+              </Routes>
+            </motion.div>
+          </Suspense>
+        </RouteErrorBoundary>
+      </SuperAdminShell>
+    );
+  }
+
+  // Dedicated Dinas / Badan Pertanian & PPL Portal
   if (isAdminRoute) {
     if (authLoading) {
       return <RouteFallback />;
@@ -364,7 +446,10 @@ function AppRoutes() {
     );
   }
 
-  // Strict role isolation: Admin accounts are kept inside the Admin Portal
+  // Strict 3-role isolation: non-farmer accounts stay in their dedicated portal
+  if (!authLoading && isSuperAdmin) {
+    return <Navigate to="/super-admin" replace />;
+  }
   if (!authLoading && isAdmin) {
     return <Navigate to="/admin" replace />;
   }

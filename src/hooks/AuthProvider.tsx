@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
 import { ensureFarmerProfile } from '@/services/profileService';
@@ -7,10 +14,12 @@ import {
   buildDemoUser,
   DEMO_ADMIN_ID,
   DEMO_AUTH_CHANGE_EVENT,
+  DEMO_SUPER_ADMIN_ID,
   DEMO_USER_ID,
   disableDemoSession,
   enableDemoAdminSession,
   enableDemoSession,
+  enableDemoSuperAdminSession,
   getDemoRole,
   isDemoModeActive,
 } from '@/services/demoAccountService';
@@ -19,6 +28,7 @@ import { AuthContext } from './authContext';
 
 function resolveMetadataRole(session: Session | null): UserRole {
   const appRole = session?.user?.app_metadata?.role;
+  if (appRole === 'super_admin') return 'super_admin';
   if (appRole === 'admin') return 'admin';
   return 'farmer';
 }
@@ -71,7 +81,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ensureFarmerProfile(nextSession.user.id, metaName)
         .then((profile) => {
           if (!isMounted) return;
-          if (profile?.role === 'admin' || metaRole === 'admin') {
+          if (profile?.role === 'super_admin' || metaRole === 'super_admin') {
+            setDbRole('super_admin');
+          } else if (profile?.role === 'admin' || metaRole === 'admin') {
             setDbRole('admin');
           } else {
             setDbRole('farmer');
@@ -146,6 +158,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     lastUserIdRef.current = DEMO_ADMIN_ID;
   }, []);
 
+  const signInAsDemoSuperAdmin = useCallback(() => {
+    clearAllDataCache();
+    enableDemoSuperAdminSession();
+    setIsDemo(true);
+    setDemoRole('super_admin');
+    setIsLoading(false);
+    lastUserIdRef.current = DEMO_SUPER_ADMIN_ID;
+  }, []);
+
   const signOut = useCallback(async () => {
     clearAllDataCache();
     lastUserIdRef.current = null;
@@ -166,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     : activeIsDemo
       ? demoRole
       : 'farmer';
+  const isSuperAdmin = Boolean(activeUser) && userRole === 'super_admin';
   const isAdmin = Boolean(activeUser) && userRole === 'admin';
 
   return (
@@ -175,11 +197,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         userRole,
         isAdmin,
+        isSuperAdmin,
         isLoading,
         isConfigured: isSupabaseConfigured || activeIsDemo,
         isDemo: activeIsDemo,
         signInAsDemo,
         signInAsDemoAdmin,
+        signInAsDemoSuperAdmin,
         signOut,
       }}
     >
