@@ -144,20 +144,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           </motion.button>
 
-          {/* Brand + Portal Label (never truncates PANENPULSE) */}
+          {/* Brand Header — identical 62px clean layout as Farmer Sidebar */}
           <div
             className={cn(
-              'border-b border-[#E6E8E3]/70 px-4 py-3',
-              expanded ? 'space-y-2' : 'flex h-[62px] items-center justify-center py-0'
+              'flex h-[62px] items-center border-b border-[#E6E8E3]/70 px-4',
+              expanded ? 'justify-start' : 'justify-center'
             )}
           >
             <BrandLogo to="/admin" compact={!expanded} className="min-w-0" />
-            {expanded && (
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#CBEAD6] bg-[#EDF7F1] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-[#174C38]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1D9A5C]" />
-                <span>Portal Dinas / PPL</span>
-              </div>
-            )}
           </div>
 
           {/* Admin Navigation Links */}
@@ -267,9 +261,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   className="absolute inset-0 rounded-[13px] bg-gradient-to-r from-[#174C38] to-[#1D7A52] shadow-[0_6px_16px_rgba(23,76,56,0.28)]"
                 />
               )}
-              <span
+              <motion.span
+                animate={{
+                  scale: isSettingsActive ? 1.05 : 1,
+                  rotate: isSettingsActive ? 45 : 0,
+                }}
+                whileTap={{ scale: 0.92 }}
+                transition={SPRING_SLIDE}
                 className={cn(
-                  'relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                  'relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-200',
                   isSettingsActive
                     ? 'bg-[#B8E986]/22 text-[#B8E986]'
                     : 'bg-transparent'
@@ -277,27 +277,28 @@ export function AdminShell({ children }: { children: ReactNode }) {
               >
                 <Settings
                   className={cn(
-                    'h-[18px] w-[18px]',
+                    'h-[18px] w-[18px] transition-colors duration-200',
                     isSettingsActive
                       ? 'text-[#B8E986]'
                       : 'text-[#7C867F] group-hover:text-[#3C4640]'
                   )}
                 />
-              </span>
+              </motion.span>
               {expanded && (
                 <span className="relative z-10 truncate">Pengaturan</span>
               )}
             </Link>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.92 }}
               onClick={() => setLogoutConfirmOpen(true)}
-              title="Keluar Admin"
-              aria-label="Keluar Admin"
+              title="Keluar"
+              aria-label="Keluar dari akun"
               className={cn(
-                'group flex w-full items-center rounded-[13px] text-[#7C867F] hover:bg-[#FDECEC] hover:text-[#B91C1C] transition-colors duration-200 cursor-pointer',
+                'group flex items-center rounded-[13px] text-[#7C867F] hover:bg-[#EAECE7] hover:text-[#3C4640] transition-colors duration-200 cursor-pointer',
                 expanded
-                  ? 'gap-3 px-3 py-2 text-sm font-medium'
+                  ? 'w-full gap-3 px-3 py-2 text-sm font-medium'
                   : 'h-10.5 w-10.5 mx-auto justify-center'
               )}
             >
@@ -305,7 +306,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <LogOut className="h-[18px] w-[18px]" />
               </span>
               {expanded && <span className="truncate">Keluar</span>}
-            </button>
+            </motion.button>
           </div>
         </aside>
 
