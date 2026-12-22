@@ -2,19 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
-  BarChart3,
-  BookOpen,
   CheckCircle2,
   ClipboardCheck,
   Cpu,
   Edit3,
-  Leaf,
+  LogOut,
   MapPin,
+  Moon,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sprout,
+  Sun,
   Users,
   XCircle,
 } from 'lucide-react';
@@ -47,6 +47,11 @@ import {
   type AdminDashboardBundle,
 } from '@/services/adminService';
 import {
+  loadUserPreferences,
+  saveUserPreferences,
+  type DashboardTheme,
+} from '@/services/userPreferences';
+import {
   TOMATO_DISEASE_CLASSES,
   type AdminDiagnosisReviewItem,
   type AdminReviewStatus,
@@ -55,20 +60,55 @@ import {
   type TomatoDiseaseClass,
   type UserRole,
 } from '@/types/domain';
-import { cn, formatConfidencePercent, formatIndonesianDate } from '@/lib/utils';
+import {
+  cn,
+  formatConfidencePercent,
+  formatIndonesianDate,
+} from '@/lib/utils';
 
-type AdminTab = 'overview' | 'curation' | 'recommendations' | 'system';
+export type AdminSection =
+  | 'overview'
+  | 'curation'
+  | 'diseases'
+  | 'models'
+  | 'users'
+  | 'settings';
 
-const TAB_ITEMS: Array<{
-  id: AdminTab;
-  label: string;
-  icon: typeof BarChart3;
-}> = [
-  { id: 'overview', label: 'Monitoring Global', icon: BarChart3 },
-  { id: 'curation', label: 'Kurasi Scan AI', icon: ClipboardCheck },
-  { id: 'recommendations', label: 'Katalog Penyakit', icon: BookOpen },
-  { id: 'system', label: 'Model AI & Pengguna', icon: Cpu },
-];
+const SECTION_META: Record<
+  AdminSection,
+  { title: string; subtitle: string }
+> = {
+  overview: {
+    title: 'Overview Global',
+    subtitle:
+      'Ringkasan ekosistem kebun, distribusi penyakit daun, tren pemindaian, dan status kurasi AI.',
+  },
+  curation: {
+    title: 'Kurasi Scan AI',
+    subtitle:
+      'Validasi Human-in-the-Loop hasil pemindaian petani untuk menjaga kualitas dataset pelatihan ulang.',
+  },
+  diseases: {
+    title: 'Katalog Penyakit',
+    subtitle:
+      'Kelola panduan gejala, langkah pencegahan, penanganan awal, dan referensi agronomi 6 kelas daun tomat.',
+  },
+  models: {
+    title: 'Model AI',
+    subtitle:
+      'Pantau registri model ONNX on-device, metrik evaluasi terukur, dan catatan rilis versi.',
+  },
+  users: {
+    title: 'Pengguna & Peran',
+    subtitle:
+      'Kelola daftar akun petani dan administrator dengan isolasi Row Level Security (RLS).',
+  },
+  settings: {
+    title: 'Pengaturan Admin',
+    subtitle:
+      'Atur tema tampilan Portal Admin, informasi sesi administrator, dan status konfigurasi database.',
+  },
+};
 
 function getReviewStatusMeta(status: AdminReviewStatus): {
   label: string;
@@ -86,11 +126,97 @@ function getReviewStatusMeta(status: AdminReviewStatus): {
   }
 }
 
-export function AdminPage() {
-  const { user, isAdmin, isDemo, isLoading: authLoading, signInAsDemoAdmin } = useAuth();
+export function AdminAccessGate() {
+  const { user, isDemo, signInAsDemoAdmin, signOut } = useAuth();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F3F4F1] p-4">
+      <Card className="w-full max-w-md p-6 sm:p-8 text-center">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
+          <ShieldAlert className="h-7 w-7" />
+        </div>
+        <h1 className="mt-4 font-display text-xl font-bold text-[#18231D]">
+          {!user ? 'Portal Khusus Administrator' : 'Akses Ditolak (Khusus Admin)'}
+        </h1>
+        <p className="mx-auto mt-2 text-xs sm:text-sm leading-relaxed text-[#5E6D64]">
+          {!user
+            ? 'Portal Admin PANENPULSE terpisah dari Dashboard Petani. Masuk menggunakan akun Administrator untuk mengelola monitoring global, kurasi AI, katalog penyakit, dan pengguna.'
+            : 'Akun Anda saat ini masuk sebagai Petani. Hak akses Portal Petani dan Portal Admin dipisahkan secara ketat demi keamanan data.'}
+        </p>
+
+        <div className="mt-6 flex flex-col gap-2.5">
+          {!user ? (
+            <>
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => navigate('/login?redirect=/admin')}
+              >
+                Masuk Akun Admin
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  signInAsDemoAdmin();
+                  navigate('/admin', { replace: true });
+                }}
+              >
+                Masuk Demo Admin (1-Klik)
+              </Button>
+              <Link
+                to="/"
+                className="mt-1 text-xs font-medium text-[#5E6D64] hover:text-[#174C38]"
+              >
+                Kembali ke Beranda
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/dashboard">
+                <Button type="button" className="w-full">
+                  Kembali ke Dashboard Petani
+                </Button>
+              </Link>
+              {isDemo ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    signInAsDemoAdmin();
+                    navigate('/admin', { replace: true });
+                  }}
+                >
+                  Keluar Petani &amp; Masuk Demo Admin
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={async () => {
+                    await signOut();
+                    navigate('/login?redirect=/admin', { replace: true });
+                  }}
+                >
+                  Keluar &amp; Login Akun Admin
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+export function AdminPage({ section }: { section: AdminSection }) {
+  const { user, isAdmin, isDemo, signOut } = useAuth();
+  const navigate = useNavigate();
+
   const [bundle, setBundle] = useState<AdminDashboardBundle | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -99,8 +225,15 @@ export function AdminPage() {
     message: string;
   } | null>(null);
 
+  // Theme preference for /admin/settings
+  const [theme, setTheme] = useState<DashboardTheme>(
+    () => loadUserPreferences().dashboardTheme
+  );
+
   // Curation filter & modal state
-  const [reviewFilter, setReviewFilter] = useState<'all' | AdminReviewStatus>('all');
+  const [reviewFilter, setReviewFilter] = useState<'all' | AdminReviewStatus>(
+    'all'
+  );
   const [onlyUncertain, setOnlyUncertain] = useState(false);
   const [reviewModalItem, setReviewModalItem] =
     useState<AdminDiagnosisReviewItem | null>(null);
@@ -112,7 +245,9 @@ export function AdminPage() {
   const [savingReviewId, setSavingReviewId] = useState<string | null>(null);
 
   // Recommendation editor modal state
-  const [editingRec, setEditingRec] = useState<SupabaseRecommendation | null>(null);
+  const [editingRec, setEditingRec] = useState<SupabaseRecommendation | null>(
+    null
+  );
   const [recTitle, setRecTitle] = useState('');
   const [recSummary, setRecSummary] = useState('');
   const [recPreventionText, setRecPreventionText] = useState('');
@@ -121,7 +256,9 @@ export function AdminPage() {
   const [savingRec, setSavingRec] = useState(false);
 
   // Model notes editor & user search state
-  const [editingModel, setEditingModel] = useState<ModelVersionRecord | null>(null);
+  const [editingModel, setEditingModel] = useState<ModelVersionRecord | null>(
+    null
+  );
   const [modelNotesDraft, setModelNotesDraft] = useState('');
   const [savingModel, setSavingModel] = useState(false);
   const [userSearch, setUserSearch] = useState('');
@@ -146,10 +283,14 @@ export function AdminPage() {
   }, [isAdmin]);
 
   useEffect(() => {
-    if (!authLoading && isAdmin) {
+    if (isAdmin) {
       void loadData();
     }
-  }, [authLoading, isAdmin, loadData]);
+  }, [isAdmin, loadData]);
+
+  useEffect(() => {
+    setFeedbackBanner(null);
+  }, [section]);
 
   const filteredReviews = useMemo(() => {
     if (!bundle) return [];
@@ -179,10 +320,7 @@ export function AdminPage() {
   const chartDistributionData = useMemo(() => {
     if (!bundle) return [];
     return bundle.overview.diseaseDistribution.map((entry) => ({
-      name:
-        entry.diseaseClass === 'Healthy'
-          ? 'Sehat'
-          : entry.diseaseClass,
+      name: entry.diseaseClass === 'Healthy' ? 'Sehat' : entry.diseaseClass,
       jumlah: entry.count,
     }));
   }, [bundle]);
@@ -365,118 +503,51 @@ export function AdminPage() {
     }
   };
 
-  // Loading auth state
-  if (authLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-24 w-full rounded-3xl" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Skeleton className="h-28 rounded-3xl" />
-          <Skeleton className="h-28 rounded-3xl" />
-          <Skeleton className="h-28 rounded-3xl" />
-          <Skeleton className="h-28 rounded-3xl" />
-        </div>
-      </div>
-    );
-  }
+  const handleThemeChange = (nextTheme: DashboardTheme) => {
+    setTheme(nextTheme);
+    saveUserPreferences({ dashboardTheme: nextTheme });
+    setFeedbackBanner({
+      type: 'success',
+      message: `Tema tampilan diubah ke mode ${nextTheme === 'dark' ? 'Gelap (Forest Obsidian)' : 'Terang'}.`,
+    });
+  };
 
-  // Unauthenticated or non-admin guard
-  if (!user || !isAdmin) {
-    return (
-      <div className="mx-auto max-w-2xl py-6">
-        <Card className="p-6 sm:p-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
-            <ShieldAlert className="h-7 w-7" />
-          </div>
-          <h1 className="mt-4 font-display text-xl font-bold text-[#18231D]">
-            {!user ? 'Masuk ke Dashboard Admin' : 'Akses Khusus Administrator'}
-          </h1>
-          <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm leading-relaxed text-[#5E6D64]">
-            {!user
-              ? 'Halaman ini khusus untuk administrator dan kurator agronomi (PPL) PANENPULSE untuk memantau kesehatan kebun global, mengkurasi hasil scan AI, dan mengelola katalog penyakit.'
-              : 'Akun yang sedang aktif saat ini memiliki peran Petani. Hanya akun dengan peran Admin yang dapat mengakses panel administrasi ini.'}
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            {!user ? (
-              <>
-                <Button
-                  type="button"
-                  onClick={() => navigate('/login?redirect=/admin')}
-                >
-                  Masuk Akun Admin
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    signInAsDemoAdmin();
-                  }}
-                >
-                  Coba Demo Admin (1-Klik)
-                </Button>
-              </>
-            ) : (
-              <>
-                <Link to="/dashboard">
-                  <Button type="button">Kembali ke Dashboard Petani</Button>
-                </Link>
-                {isDemo && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => signInAsDemoAdmin()}
-                  >
-                    Beralih ke Demo Admin
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        </Card>
-      </div>
-    );
-  }
+  const meta = SECTION_META[section];
 
   return (
     <div className="space-y-5 min-w-0">
-      {/* Header */}
+      {/* Section Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#18231D]">
-              Dashboard Admin
+              {meta.title}
             </h1>
-            <Badge tone={bundle?.mode === 'demo' ? 'warning' : 'healthy'}>
-              {bundle?.mode === 'demo'
+            <Badge tone={bundle?.mode === 'demo' || isDemo ? 'warning' : 'healthy'}>
+              {bundle?.mode === 'demo' || isDemo
                 ? 'Mode Demo Admin'
                 : 'Supabase RLS Aktif'}
             </Badge>
           </div>
           <p className="mt-1 text-xs sm:text-sm text-[#5E6D64]">
-            Pusat monitoring ekosistem kebun, kurasi Human-in-the-Loop AI,
-            katalog rekomendasi penyakit, dan manajemen peran pengguna.
+            {meta.subtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void loadData()}
-            isLoading={isLoading}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Segarkan</span>
-          </Button>
-          <Link to="/diagnosis">
-            <Button type="button" size="sm">
-              <Leaf className="h-3.5 w-3.5" />
-              <span>Uji AI Scan</span>
+        {section !== 'settings' && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadData()}
+              isLoading={isLoading}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Segarkan Data</span>
             </Button>
-          </Link>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Notices */}
@@ -498,54 +569,8 @@ export function AdminPage() {
         </Alert>
       )}
 
-      {/* Navigation Tabs (mobile-safe horizontal scroll without visible bar) */}
-      <div className="overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="inline-flex min-w-max items-center gap-2">
-          {TAB_ITEMS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            const pendingCount =
-              tab.id === 'curation' ? bundle?.overview.pendingReviews ?? 0 : 0;
-
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
-                  active
-                    ? 'border-[#174C38] bg-gradient-to-r from-[#174C38] to-[#1D7A52] text-white shadow-sm'
-                    : 'border-[#DCE5DF] bg-white text-[#4E5E55] hover:border-[#174C38]/40 hover:text-[#174C38]'
-                )}
-              >
-                <Icon
-                  className={cn(
-                    'h-3.5 w-3.5 shrink-0',
-                    active ? 'text-[#B8E986]' : 'text-[#5E6D64]'
-                  )}
-                />
-                <span>{tab.label}</span>
-                {pendingCount > 0 && (
-                  <span
-                    className={cn(
-                      'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                      active
-                        ? 'bg-[#B8E986] text-[#174C38]'
-                        : 'bg-[#FEF3C7] text-[#92400E]'
-                    )}
-                  >
-                    {pendingCount}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Loading skeleton */}
-      {isLoading && !bundle && (
+      {isLoading && !bundle && section !== 'settings' && (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Skeleton className="h-28 rounded-3xl" />
@@ -557,10 +582,9 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* ==================== TAB 1: MONITORING GLOBAL ==================== */}
-      {bundle && activeTab === 'overview' && (
+      {/* ==================== SECTION: OVERVIEW GLOBAL ==================== */}
+      {bundle && section === 'overview' && (
         <div className="space-y-5">
-          {/* KPI Strip */}
           <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="p-4 sm:p-5">
               <div className="flex items-center justify-between">
@@ -637,18 +661,15 @@ export function AdminPage() {
             </Card>
           </div>
 
-          {/* Charts */}
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-sm font-bold text-[#18231D]">
-                    Distribusi 6 Kelas Daun Global
-                  </h2>
-                  <p className="text-[11px] text-[#5E6D64]">
-                    Menggunakan label terverifikasi kurator bila sudah dikoreksi
-                  </p>
-                </div>
+              <div className="mb-3">
+                <h2 className="font-display text-sm font-bold text-[#18231D]">
+                  Distribusi 6 Kelas Daun Global
+                </h2>
+                <p className="text-[11px] text-[#5E6D64]">
+                  Menggunakan label terverifikasi kurator bila sudah dikoreksi
+                </p>
               </div>
               {bundle.overview.totalDiagnoses === 0 ? (
                 <div className="flex h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-[#DCE5DF] bg-[#F6F7F4] p-4 text-center">
@@ -656,8 +677,8 @@ export function AdminPage() {
                     Belum ada riwayat scan AI tercatat
                   </p>
                   <p className="mt-1 max-w-xs text-[11px] text-[#5E6D64]">
-                    Lakukan pemindaian daun di menu AI Diagnosis agar grafik
-                    sebaran penyakit terisi secara nyata.
+                    Grafik sebaran penyakit akan terisi otomatis saat petani
+                    melakukan dan menyimpan hasil pemindaian daun.
                   </p>
                 </div>
               ) : (
@@ -748,7 +769,6 @@ export function AdminPage() {
             </Card>
           </div>
 
-          {/* Regional Radar & Curation Summary */}
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="p-5">
               <div className="mb-3 flex items-center gap-2">
@@ -788,11 +808,19 @@ export function AdminPage() {
             </Card>
 
             <Card className="p-5">
-              <div className="mb-3 flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#174C38]" />
-                <h2 className="font-display text-sm font-bold text-[#18231D]">
-                  Status Kurasi Human-in-the-Loop
-                </h2>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#174C38]" />
+                  <h2 className="font-display text-sm font-bold text-[#18231D]">
+                    Status Kurasi Human-in-the-Loop
+                  </h2>
+                </div>
+                <Link
+                  to="/admin/curation"
+                  className="text-xs font-semibold text-[#174C38] hover:underline"
+                >
+                  Buka Antrean
+                </Link>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3">
@@ -820,18 +848,13 @@ export function AdminPage() {
                   </p>
                 </div>
               </div>
-              <p className="mt-3 text-[11px] leading-relaxed text-[#5E6D64]">
-                Sampel yang disetujui atau dikoreksi menjadi kandidat dataset
-                terverifikasi untuk pelatihan ulang model ONNX generasi berikutnya
-                (<code>v1.1.0</code>).
-              </p>
             </Card>
           </div>
         </div>
       )}
 
-      {/* ==================== TAB 2: KURASI SCAN AI ==================== */}
-      {bundle && activeTab === 'curation' && (
+      {/* ==================== SECTION: KURASI SCAN AI ==================== */}
+      {bundle && section === 'curation' && (
         <div className="space-y-4">
           <Card className="p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -885,18 +908,9 @@ export function AdminPage() {
               </h3>
               <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#5E6D64]">
                 {bundle.reviews.length === 0
-                  ? 'PANENPULSE hanya menampilkan hasil inferensi ONNX nyata. Jalankan pemindaian daun di menu AI Diagnosis dan simpan hasilnya, lalu kembali ke tab ini untuk mencoba alur kurasi.'
+                  ? 'Antrean ini hanya menampilkan hasil inferensi AI nyata dari akun petani. Begitu petani menyimpan hasil pemindaian daun, sampel akan otomatis masuk ke sini untuk diverifikasi kurator.'
                   : 'Ubah filter status atau matikan filter keyakinan rendah untuk melihat seluruh antrean.'}
               </p>
-              {bundle.reviews.length === 0 && (
-                <div className="mt-4">
-                  <Link to="/diagnosis">
-                    <Button type="button" size="sm">
-                      Buka AI Diagnosis
-                    </Button>
-                  </Link>
-                </div>
-              )}
             </Card>
           ) : (
             <div className="space-y-3">
@@ -981,11 +995,14 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* ==================== TAB 3: KATALOG PENYAKIT ==================== */}
-      {bundle && activeTab === 'recommendations' && (
+      {/* ==================== SECTION: KATALOG PENYAKIT ==================== */}
+      {bundle && section === 'diseases' && (
         <div className="grid gap-4 md:grid-cols-2">
           {bundle.recommendations.map((rec) => (
-            <Card key={rec.diseaseClass} className="flex flex-col justify-between p-5">
+            <Card
+              key={rec.diseaseClass}
+              className="flex flex-col justify-between p-5"
+            >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -1043,154 +1060,246 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* ==================== TAB 4: MODEL AI & PENGGUNA ==================== */}
-      {bundle && activeTab === 'system' && (
-        <div className="space-y-5">
-          {/* Model Registry */}
-          <Card className="p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-[#174C38]" />
-              <h2 className="font-display text-base font-bold text-[#18231D]">
-                Registri Versi Model AI (<code>model_versions</code>)
-              </h2>
-            </div>
-            <div className="space-y-3">
-              {bundle.modelVersions.map((model) => (
-                <div
-                  key={model.id}
-                  className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-4"
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-display text-sm font-bold text-[#18231D]">
-                          {model.architecture} ({model.version})
-                        </span>
-                        {model.isActive && (
-                          <Badge tone="healthy">Aktif Produksi</Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#5E6D64]">
-                        <span>
-                          Input: <strong>{model.inputSize}×{model.inputSize}</strong>
-                        </span>
-                        {model.testAccuracy !== null && (
-                          <span>
-                            Test Accuracy:{' '}
-                            <strong>
-                              {(model.testAccuracy * 100).toFixed(2)}%
-                            </strong>
-                          </span>
-                        )}
-                        {model.macroF1 !== null && (
-                          <span>
-                            Macro-F1:{' '}
-                            <strong>{(model.macroF1 * 100).toFixed(2)}%</strong>
-                          </span>
-                        )}
-                        {model.modelSizeMb !== null && (
-                          <span>
-                            Ukuran: <strong>{model.modelSizeMb} MB</strong>
-                          </span>
-                        )}
-                      </div>
-                      {model.notes && (
-                        <p className="text-xs text-[#4E5E55]">{model.notes}</p>
+      {/* ==================== SECTION: MODEL AI ==================== */}
+      {bundle && section === 'models' && (
+        <Card className="p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Cpu className="h-4 w-4 text-[#174C38]" />
+            <h2 className="font-display text-base font-bold text-[#18231D]">
+              Registri Versi Model AI (<code>model_versions</code>)
+            </h2>
+          </div>
+          <div className="space-y-3">
+            {bundle.modelVersions.map((model) => (
+              <div
+                key={model.id}
+                className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-4"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-sm font-bold text-[#18231D]">
+                        {model.architecture} ({model.version})
+                      </span>
+                      {model.isActive && (
+                        <Badge tone="healthy">Aktif Produksi</Badge>
                       )}
                     </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#5E6D64]">
+                      <span>
+                        Input: <strong>{model.inputSize}×{model.inputSize}</strong>
+                      </span>
+                      {model.testAccuracy !== null && (
+                        <span>
+                          Test Accuracy:{' '}
+                          <strong>
+                            {(model.testAccuracy * 100).toFixed(2)}%
+                          </strong>
+                        </span>
+                      )}
+                      {model.macroF1 !== null && (
+                        <span>
+                          Macro-F1:{' '}
+                          <strong>{(model.macroF1 * 100).toFixed(2)}%</strong>
+                        </span>
+                      )}
+                      {model.modelSizeMb !== null && (
+                        <span>
+                          Ukuran: <strong>{model.modelSizeMb} MB</strong>
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {model.classes.map((cls) => (
+                        <Badge key={cls} tone="neutral">
+                          {cls}
+                        </Badge>
+                      ))}
+                    </div>
+                    {model.notes && (
+                      <p className="pt-1 text-xs text-[#4E5E55]">
+                        {model.notes}
+                      </p>
+                    )}
+                  </div>
 
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingModel(model);
+                      setModelNotesDraft(model.notes ?? '');
+                    }}
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    <span>Edit Catatan</span>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* ==================== SECTION: PENGGUNA & PERAN ==================== */}
+      {bundle && section === 'users' && (
+        <Card className="p-5">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-[#174C38]" />
+              <div>
+                <h2 className="font-display text-base font-bold text-[#18231D]">
+                  Daftar Akun Terdaftar ({filteredFarmers.length})
+                </h2>
+                <p className="text-[11px] text-[#5E6D64]">
+                  Hak akses <code>farmer</code> dan <code>admin</code> dipisah
+                  secara ketat di level rute dan RLS
+                </p>
+              </div>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#718078]" />
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Cari nama atau lokasi..."
+                className="w-full rounded-xl border border-[#DCE5DF] bg-white py-2 pl-8 pr-3 text-xs text-[#18231D] focus:border-[#174C38] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {filteredFarmers.map((farmer) => {
+              const isSelf = farmer.id === user?.id;
+              const isRoleBusy = updatingRoleId === farmer.id;
+              return (
+                <div
+                  key={farmer.id}
+                  className="flex flex-col gap-3 rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-[#18231D]">
+                        {farmer.fullName}
+                      </p>
+                      <Badge
+                        tone={farmer.role === 'admin' ? 'forest' : 'neutral'}
+                      >
+                        {farmer.role === 'admin' ? 'Admin' : 'Petani'}
+                      </Badge>
+                      {isSelf && <Badge tone="info">Akun Anda</Badge>}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#5E6D64]">
+                      {farmer.defaultLocation} · {farmer.farmCount} kebun ·{' '}
+                      {farmer.diagnosisCount} scan AI
+                    </p>
+                  </div>
+
+                  <div className="shrink-0">
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        setEditingModel(model);
-                        setModelNotesDraft(model.notes ?? '');
-                      }}
+                      disabled={isSelf}
+                      isLoading={isRoleBusy}
+                      onClick={() =>
+                        void handleToggleRole(farmer.id, farmer.role)
+                      }
                     >
-                      <Edit3 className="h-3.5 w-3.5" />
-                      <span>Edit Catatan</span>
+                      {farmer.role === 'admin'
+                        ? 'Ubah ke Petani'
+                        : 'Jadikan Admin'}
                     </Button>
                   </div>
                 </div>
-              ))}
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {/* ==================== SECTION: PENGATURAN ADMIN ==================== */}
+      {section === 'settings' && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="p-5 space-y-4">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#18231D]">
+                Tema Tampilan Portal Admin
+              </h2>
+              <p className="mt-0.5 text-xs text-[#5E6D64]">
+                Pilih tema terang atau gelap (Forest Obsidian) sesuai kenyamanan
+                ruang kerja Anda.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => handleThemeChange('light')}
+                className={cn(
+                  'flex items-center justify-center gap-2 rounded-2xl border p-3.5 text-xs font-semibold transition-all cursor-pointer',
+                  theme === 'light'
+                    ? 'border-[#174C38] bg-[#EAF4EE] text-[#174C38]'
+                    : 'border-[#DCE5DF] bg-[#F6F7F4] text-[#5E6D64]'
+                )}
+              >
+                <Sun className="h-4 w-4" />
+                <span>Tema Terang</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleThemeChange('dark')}
+                className={cn(
+                  'flex items-center justify-center gap-2 rounded-2xl border p-3.5 text-xs font-semibold transition-all cursor-pointer',
+                  theme === 'dark'
+                    ? 'border-[#174C38] bg-[#174C38] text-[#B8E986]'
+                    : 'border-[#DCE5DF] bg-[#F6F7F4] text-[#5E6D64]'
+                )}
+              >
+                <Moon className="h-4 w-4" />
+                <span>Tema Gelap</span>
+              </button>
             </div>
           </Card>
 
-          {/* Users & Role Management */}
-          <Card className="p-5">
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#174C38]" />
-                <div>
-                  <h2 className="font-display text-base font-bold text-[#18231D]">
-                    Manajemen Pengguna &amp; Peran
-                  </h2>
-                  <p className="text-[11px] text-[#5E6D64]">
-                    Kelola hak akses <code>farmer</code> dan <code>admin</code>{' '}
-                    berbasis Row Level Security
-                  </p>
-                </div>
-              </div>
-              <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#718078]" />
-                <input
-                  type="text"
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Cari nama atau lokasi..."
-                  className="w-full rounded-xl border border-[#DCE5DF] bg-white py-2 pl-8 pr-3 text-xs text-[#18231D] focus:border-[#174C38] focus:outline-none"
-                />
-              </div>
+          <Card className="p-5 space-y-4">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#18231D]">
+                Sesi Administrator Aktif
+              </h2>
+              <p className="mt-0.5 text-xs text-[#5E6D64]">
+                Portal Admin berjalan terisolasi dari Portal Petani.
+              </p>
             </div>
-
-            <div className="space-y-2.5">
-              {filteredFarmers.map((farmer) => {
-                const isSelf = farmer.id === user.id;
-                const isRoleBusy = updatingRoleId === farmer.id;
-                return (
-                  <div
-                    key={farmer.id}
-                    className="flex flex-col gap-3 rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-[#18231D]">
-                          {farmer.fullName}
-                        </p>
-                        <Badge
-                          tone={farmer.role === 'admin' ? 'forest' : 'neutral'}
-                        >
-                          {farmer.role === 'admin' ? 'Admin' : 'Petani'}
-                        </Badge>
-                        {isSelf && <Badge tone="info">Akun Anda</Badge>}
-                      </div>
-                      <p className="mt-0.5 text-xs text-[#5E6D64]">
-                        {farmer.defaultLocation} · {farmer.farmCount} kebun ·{' '}
-                        {farmer.diagnosisCount} scan AI
-                      </p>
-                    </div>
-
-                    <div className="shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={isSelf}
-                        isLoading={isRoleBusy}
-                        onClick={() =>
-                          void handleToggleRole(farmer.id, farmer.role)
-                        }
-                      >
-                        {farmer.role === 'admin'
-                          ? 'Ubah ke Petani'
-                          : 'Jadikan Admin'}
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 space-y-1 text-xs">
+              <p className="text-[#5E6D64]">
+                Email: <strong className="text-[#18231D]">{user?.email}</strong>
+              </p>
+              <p className="text-[#5E6D64]">
+                Peran: <strong className="text-[#174C38]">Administrator</strong>
+              </p>
+              <p className="text-[#5E6D64]">
+                Mode:{' '}
+                <strong className="text-[#18231D]">
+                  {isDemo
+                    ? 'Demo Admin Lokal (Sandbox)'
+                    : 'Produksi Supabase RLS'}
+                </strong>
+              </p>
             </div>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              leftIcon={<LogOut className="h-4 w-4" />}
+              onClick={async () => {
+                await signOut();
+                navigate('/login', { replace: true });
+              }}
+            >
+              Keluar dari Portal Admin
+            </Button>
           </Card>
         </div>
       )}

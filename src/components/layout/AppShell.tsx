@@ -12,7 +12,6 @@ import {
   BarChart3,
   BookOpen,
   GraduationCap,
-  ShieldCheck,
   Settings,
   LogOut,
   User,
@@ -141,21 +140,6 @@ const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
-const ADMIN_NAV_SECTION: NavSection = {
-  title: 'Administrasi',
-  items: [
-    {
-      to: '/admin',
-      label: 'Dashboard Admin',
-      icon: ShieldCheck,
-      activeBadge: 'bg-[#B8E986]/22 text-[#B8E986]',
-      activeText: 'text-[#B8E986]',
-      mobileBg: 'bg-[#E6F7EE]',
-      mobileAccent: 'text-[#174C38]',
-    },
-  ],
-};
-
 const SPRING_SLIDE = {
   type: "spring" as const,
   stiffness: 430,
@@ -167,10 +151,7 @@ function isRouteMatch(pathname: string, to: string): boolean {
 }
 
 function SidebarChromeFrame({ children }: { children: ReactNode }) {
-  const { user, isAdmin, signOut } = useAuth();
-  const visibleNavSections = isAdmin
-    ? [...NAV_SECTIONS, ADMIN_NAV_SECTION]
-    : NAV_SECTIONS;
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [expanded, setExpanded] = useState(true);
@@ -269,7 +250,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             aria-label="Navigasi Utama"
             className="flex-1 flex flex-col gap-3 px-3 py-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {visibleNavSections.map((section, sectionIdx) => (
+            {NAV_SECTIONS.map((section, sectionIdx) => (
               <div key={section.title} className="flex flex-col gap-0.5">
                 {expanded ? (
                   <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8E9A93] select-none">
@@ -569,18 +550,6 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                 activeBg: "bg-[#E7F6F5] border-[#0D9488]/30 text-[#115E59]",
                 activeTile: "bg-[#0D9488] text-white",
               },
-              ...(isAdmin
-                ? [
-                    {
-                      to: '/admin',
-                      label: 'Dashboard Admin',
-                      icon: ShieldCheck,
-                      activeBg:
-                        'bg-[#E6F7EE] border-[#174C38]/30 text-[#174C38]',
-                      activeTile: 'bg-[#174C38] text-white',
-                    },
-                  ]
-                : []),
             ].map((item) => {
               const Icon = item.icon;
               const active = isRouteMatch(pathname, item.to);

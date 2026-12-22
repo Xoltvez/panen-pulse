@@ -15,7 +15,9 @@ import {
 } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AuthProvider } from "@/hooks/AuthProvider";
+import { useAuth } from "@/hooks/useAuth";
 import { PersistentAppChrome } from "@/components/layout/AppShell";
+import { AdminShell } from "@/components/layout/AdminShell";
 import {
   applyDashboardThemeToDocument,
   loadUserPreferences,
@@ -147,8 +149,17 @@ const AdminPage = lazy(() =>
     'admin'
   )
 );
+const AdminAccessGate = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/AdminPage').then((m) => ({
+        default: m.AdminAccessGate,
+      })),
+    'admin-gate'
+  )
+);
 
-const CHROME_PREFIXES = [
+const FARMER_CHROME_PREFIXES = [
   "/dashboard",
   "/diagnosis",
   "/diseases",
@@ -159,7 +170,6 @@ const CHROME_PREFIXES = [
   "/history",
   "/insights",
   "/settings",
-  "/admin",
 ];
 
 function RouteFallback() {
@@ -236,16 +246,20 @@ class RouteErrorBoundary extends Component<
 
 function AppRoutes() {
   const location = useLocation();
-  const isChromeRoute = CHROME_PREFIXES.some(
+  const { isAdmin, isLoading: authLoading } = useAuth();
+  const isAdminRoute =
+    location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+  const isFarmerChromeRoute = FARMER_CHROME_PREFIXES.some(
     (prefix) =>
       location.pathname === prefix ||
       location.pathname.startsWith(`${prefix}/`),
   );
+  const isThemedDashboardRoute = isAdminRoute || isFarmerChromeRoute;
 
   useLayoutEffect(() => {
     const syncTheme = () => {
       const wantsDark = loadUserPreferences().dashboardTheme === "dark";
-      applyDashboardThemeToDocument(isChromeRoute && wantsDark);
+      applyDashboardThemeToDocument(isThemedDashboardRoute && wantsDark);
     };
 
     syncTheme();
@@ -255,7 +269,7 @@ function AppRoutes() {
       window.removeEventListener(USER_PREFERENCES_CHANGE_EVENT, syncTheme);
       window.removeEventListener("storage", syncTheme);
     };
-  }, [isChromeRoute]);
+  }, [isThemedDashboardRoute]);
 
   useEffect(() => {
     if (!location.hash) {
@@ -263,7 +277,64 @@ function AppRoutes() {
     }
   }, [location.pathname, location.hash]);
 
-  if (!isChromeRoute) {
+  // Dedicated Admin Portal (strictly isolated from Farmer Portal)
+  if (isAdminRoute) {
+    if (authLoading) {
+      return <RouteFallback />;
+    }
+    if (!isAdmin) {
+      return (
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<RouteFallback />}>
+            <AdminAccessGate />
+          </Suspense>
+        </RouteErrorBoundary>
+      );
+    }
+
+    return (
+      <AdminShell>
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<RouteFallback />}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              className="w-full min-w-0 overflow-x-clip"
+            >
+              <Routes location={location}>
+                <Route path="/admin" element={<AdminPage section="overview" />} />
+                <Route
+                  path="/admin/curation"
+                  element={<AdminPage section="curation" />}
+                />
+                <Route
+                  path="/admin/diseases"
+                  element={<AdminPage section="diseases" />}
+                />
+                <Route
+                  path="/admin/models"
+                  element={<AdminPage section="models" />}
+                />
+                <Route
+                  path="/admin/users"
+                  element={<AdminPage section="users" />}
+                />
+                <Route
+                  path="/admin/settings"
+                  element={<AdminPage section="settings" />}
+                />
+                <Route path="*" element={<Navigate to="/admin" replace />} />
+              </Routes>
+            </motion.div>
+          </Suspense>
+        </RouteErrorBoundary>
+      </AdminShell>
+    );
+  }
+
+  if (!isFarmerChromeRoute) {
     return (
       <RouteErrorBoundary resetKey={location.pathname}>
         <Suspense fallback={<RouteFallback />}>
@@ -289,6 +360,11 @@ function AppRoutes() {
     );
   }
 
+  // Strict role isolation: Admin accounts are kept inside the Admin Portal
+  if (!authLoading && isAdmin) {
+    return <Navigate to="/admin" replace />;
+  }
+
   return (
     <PersistentAppChrome>
       <RouteErrorBoundary resetKey={location.pathname}>
@@ -311,7 +387,6 @@ function AppRoutes() {
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/insights" element={<InsightsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/admin" element={<AdminPage />} />
             </Routes>
           </motion.div>
         </Suspense>
