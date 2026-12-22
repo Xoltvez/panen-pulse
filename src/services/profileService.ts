@@ -13,14 +13,24 @@ import {
   saveDemoWeatherRecord,
   upsertDemoProfile,
 } from '@/services/demoAccountService';
-import type { UserProfile, WeatherRecord, WeatherSnapshot } from '@/types/domain';
+import type {
+  UserProfile,
+  UserRole,
+  WeatherRecord,
+  WeatherSnapshot,
+} from '@/types/domain';
 
 interface ProfileRow {
   id: string;
   full_name: string | null;
   default_location: string | null;
+  role?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+function normalizeUserRole(raw?: string | null): UserRole {
+  return raw === 'admin' ? 'admin' : 'farmer';
 }
 
 interface WeatherRow {
@@ -66,6 +76,7 @@ export async function getUserProfile(
         id: row.id,
         fullName: row.full_name ?? '',
         defaultLocation: row.default_location ?? '',
+        role: normalizeUserRole(row.role),
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       };
@@ -105,6 +116,7 @@ export async function ensureFarmerProfile(
     id: row.id,
     fullName: row.full_name ?? '',
     defaultLocation: row.default_location ?? '',
+    role: normalizeUserRole(row.role),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

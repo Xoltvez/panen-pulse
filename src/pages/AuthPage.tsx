@@ -49,8 +49,9 @@ function resolveSafeRedirectPath(raw: string | null): string {
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTarget = resolveSafeRedirectPath(searchParams.get('redirect'));
-  const { user, isLoading, signInAsDemo } = useAuth();
+  const explicitRedirect = searchParams.get('redirect');
+  const redirectTarget = resolveSafeRedirectPath(explicitRedirect);
+  const { user, isAdmin, isLoading, signInAsDemo, signInAsDemoAdmin } = useAuth();
   const [rememberMe, setRememberMe] = useState(
     () => readRememberedEmailSync().rememberMe
   );
@@ -128,9 +129,14 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
   useEffect(() => {
     if (!isLoading && user && mode !== 'forgot') {
-      navigate(redirectTarget, { replace: true });
+      const target = explicitRedirect
+        ? redirectTarget
+        : isAdmin
+          ? '/admin'
+          : '/dashboard';
+      navigate(target, { replace: true });
     }
-  }, [user, isLoading, mode, navigate, redirectTarget]);
+  }, [user, isAdmin, isLoading, mode, navigate, explicitRedirect, redirectTarget]);
 
   const passwordChecks = [
     { id: 'length', label: 'Minimal 8 karakter', met: password.length >= 8 },
@@ -492,22 +498,36 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                     Coba Langsung dengan Akun Demo
                   </p>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
-                    Masuk ke Dashboard, AI Diagnosis, Kebun 3D, dan Analitik
-                    tanpa registrasi. Data demo tersimpan lokal di browser ini.
+                    Pilih mode Petani untuk mencoba Kebun 3D &amp; AI Diagnosis,
+                    atau mode Admin untuk mencoba Dashboard Admin &amp; Kurasi AI.
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
-                  onClick={() => {
-                    signInAsDemo();
-                    navigate(redirectTarget, { replace: true });
-                  }}
-                >
-                  Masuk dengan Akun Demo
-                </Button>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
+                    onClick={() => {
+                      signInAsDemo();
+                      navigate(redirectTarget, { replace: true });
+                    }}
+                  >
+                    Demo Petani
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    className="w-full rounded-xl border-[#174C38]/30 bg-[#174C38] font-semibold text-white hover:bg-[#123D2D]"
+                    onClick={() => {
+                      signInAsDemoAdmin();
+                      navigate('/admin', { replace: true });
+                    }}
+                  >
+                    Demo Admin
+                  </Button>
+                </div>
               </div>
             </div>
           )}

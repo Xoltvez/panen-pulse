@@ -47,10 +47,13 @@ export interface InferenceResult {
   timestamp: string;
 }
 
+export type UserRole = 'farmer' | 'admin';
+
 export interface UserProfile {
   id: string;
   fullName: string;
   defaultLocation: string;
+  role?: UserRole;
   createdAt: string;
   updatedAt: string;
 }
@@ -161,4 +164,64 @@ export interface ModelVersionRecord {
   notes: string | null;
   isActive: boolean;
   createdAt: string;
+}
+
+export type AdminReviewStatus = 'pending' | 'approved' | 'corrected' | 'rejected';
+
+export interface AdminDiagnosisReviewItem {
+  diagnosisId: string;
+  userId: string;
+  farmerName: string;
+  farmName: string | null;
+  predictedClass: TomatoDiseaseClass;
+  confidence: number;
+  isUncertain: boolean;
+  modelVersion: string;
+  backend: InferenceBackend | null;
+  inferenceDurationMs: number | null;
+  createdAt: string;
+  reviewStatus: AdminReviewStatus;
+  verifiedClass: TomatoDiseaseClass | null;
+  reviewerNotes: string | null;
+  reviewedAt: string | null;
+}
+
+export interface AdminFarmerItem {
+  id: string;
+  fullName: string;
+  defaultLocation: string;
+  role: UserRole;
+  farmCount: number;
+  diagnosisCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOverviewStats {
+  totalFarmers: number;
+  totalAdmins: number;
+  totalFarms: number;
+  totalDiagnoses: number;
+  healthyDiagnoses: number;
+  diseasedDiagnoses: number;
+  uncertainDiagnoses: number;
+  pendingReviews: number;
+  approvedReviews: number;
+  correctedReviews: number;
+  rejectedReviews: number;
+  diseaseDistribution: Array<{
+    diseaseClass: TomatoDiseaseClass;
+    count: number;
+  }>;
+  dailyTrend: Array<{
+    date: string;
+    total: number;
+    diseased: number;
+    healthy: number;
+  }>;
+  topLocations: Array<{
+    location: string;
+    farms: number;
+    diseasedScans: number;
+  }>;
 }
