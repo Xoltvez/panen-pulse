@@ -14,7 +14,6 @@ import {
   MapPin,
   Megaphone,
   Moon,
-  Radio,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -615,22 +614,9 @@ export function AdminPage({ section }: { section: AdminSection }) {
       {/* Section Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#18231D]">
-              {meta.title}
-            </h1>
-            <Badge
-              tone={bundle?.mode === 'demo' || isDemo ? 'warning' : 'healthy'}
-            >
-              {bundle?.mode === 'demo' || isDemo
-                ? 'Mode Demo Admin'
-                : 'Supabase RLS Aktif'}
-            </Badge>
-            <Badge tone="forest">
-              <Radio className="h-3 w-3 animate-pulse" />
-              <span>Real-Time</span>
-            </Badge>
-          </div>
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#18231D]">
+            {meta.title}
+          </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#5E6D64]">
             {meta.subtitle}
           </p>
