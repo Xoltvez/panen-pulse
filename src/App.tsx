@@ -156,8 +156,16 @@ const CHROME_PREFIXES = [
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center bg-[#F3F4F1]">
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#174C38] border-t-transparent" />
+    <div role="status" aria-live="polite" className="min-h-[60vh] space-y-5 bg-[#F3F4F1] py-2">
+      <span className="sr-only">Menyiapkan halaman...</span>
+      <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
+        <div className="h-7 w-3/5 max-w-80 rounded-xl bg-[#DDE6DC]" />
+        <div className="h-4 w-4/5 max-w-lg rounded-lg bg-[#E6EBE3]" />
+        <div className="grid gap-4 pt-3 sm:grid-cols-2">
+          <div className="h-56 rounded-3xl border border-[#E6E8E3] bg-white" />
+          <div className="h-56 rounded-3xl border border-[#E6E8E3] bg-white" />
+        </div>
+      </div>
     </div>
   );
 }

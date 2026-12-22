@@ -94,7 +94,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 10px;
+  font-size: 12px;
   margin: -6px 0 12px;
   color: var(--dash-quiet);
 }
@@ -186,7 +186,7 @@
   min-width: 0;
 }
 .dashboard-weather-location {
-  font-size: 10px;
+  font-size: 12px;
   display: flex;
   gap: 4px;
   align-items: center;
@@ -214,7 +214,7 @@
   letter-spacing: -1px;
 }
 .dashboard-weather-main p {
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 2px;
 }
 .dashboard-weather-values {
@@ -229,12 +229,12 @@
   gap: 8px;
 }
 .dashboard-weather-values b {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 .dashboard-weather-values small {
   display: block;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 400;
   margin-top: 3px;
 }
@@ -243,7 +243,7 @@
 }
 .dashboard-weather-source {
   display: block;
-  font-size: 8px;
+  font-size: 12px;
   color: #71816c;
   margin-top: 9px;
 }
@@ -255,7 +255,7 @@
   justify-content: center;
 }
 .weather-pending p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 .weather-pending strong {
@@ -265,7 +265,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
 }
 .dashboard-scope {
   display: flex;
@@ -274,7 +274,7 @@
   gap: 8px;
   margin: 11px 1px;
   color: var(--dash-quiet);
-  font-size: 10px;
+  font-size: 12px;
 }
 .dashboard-scope label {
   display: flex;
@@ -286,7 +286,7 @@
   max-width: 240px;
   min-width: 0;
   background: transparent;
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px;
   outline-offset: 2px;
 }
@@ -394,7 +394,7 @@
   letter-spacing: -0.4px;
 }
 .dashboard-panel-head a {
-  font-size: 10px;
+  font-size: 12px;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -403,7 +403,7 @@
   padding: 5px 8px;
   border: 1px solid var(--dash-line);
   border-radius: 16px;
-  font-size: 9px;
+  font-size: 12px;
   background: transparent;
 }
 .dashboard-chart-key {
@@ -411,7 +411,7 @@
   gap: 14px;
   margin: 14px 0;
   color: var(--dash-quiet);
-  font-size: 10px;
+  font-size: 12px;
 }
 .dashboard-chart-key span {
   display: flex;
@@ -451,7 +451,7 @@
   left: -24px;
   top: -8px;
   color: var(--dash-quiet);
-  font-size: 9px;
+  font-size: 12px;
   width: 16px;
   text-align: right;
 }
@@ -492,7 +492,7 @@
   right: 0;
   text-align: center;
   color: var(--dash-quiet);
-  font-size: 9px;
+  font-size: 12px;
 }
 .dashboard-chart-empty {
   position: absolute;
@@ -508,12 +508,12 @@
   font-size: 12px;
 }
 .dashboard-chart-empty > span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--dash-quiet);
   text-align: center;
 }
 .dashboard-chart-note {
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--dash-quiet);
   padding-top: 7px;
@@ -542,7 +542,7 @@
   flex: 0 0 auto;
 }
 .dashboard-history-row h3 {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   font-weight: 650;
   overflow: hidden;
@@ -550,13 +550,13 @@
   white-space: nowrap;
 }
 .dashboard-history-row time {
-  font-size: 9px;
+  font-size: 12px;
   color: var(--dash-quiet);
   display: block;
   margin-top: 4px;
 }
 .dashboard-history-row > span {
-  font-size: 8px;
+  font-size: 12px;
   padding: 6px;
   border-radius: 10px;
   background: #e2f0d3;
@@ -579,7 +579,7 @@
   margin-top: 14px;
 }
 .dashboard-history-empty p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--dash-quiet);
   margin-top: 7px;
@@ -588,7 +588,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   margin-top: 15px;
 }
@@ -626,7 +626,7 @@
   right: 18px;
 }
 .dashboard-garden-promo > div > span:first-child {
-  font-size: 7px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   color: #d7eacb;
 }
@@ -638,7 +638,7 @@
   margin: 9px 0;
 }
 .dashboard-garden-promo p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   opacity: 0.85;
 }
@@ -650,7 +650,7 @@
   color: #174c38;
   padding: 10px 13px;
   border-radius: 22px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   margin-top: 15px;
 }
@@ -682,7 +682,7 @@
   color: #397f48;
 }
 .dashboard-values p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 @media (min-width: 1600px) {
@@ -753,7 +753,7 @@
     min-height: 245px;
   }
   .dashboard-values p {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 @media (max-width: 600px) {
@@ -764,7 +764,7 @@
     padding: 8px 16px;
     margin: 0;
     background: #f1f5e9;
-    font-size: 9px;
+    font-size: 12px;
     gap: 7px;
   }
   .dashboard-demo > span {
@@ -839,7 +839,7 @@
     font-size: 23px;
   }
   .dashboard-weather-main p {
-    font-size: 9px;
+    font-size: 12px;
   }
   .dashboard-weather-main > div:first-child {
     max-width: 43px;
@@ -861,7 +861,7 @@
     font-size: 13px;
   }
   .dashboard-weather-source {
-    font-size: 8px;
+    font-size: 12px;
     margin: 5px 0 0;
   }
   .weather-pending {
@@ -879,18 +879,18 @@
     font-size: 12px;
   }
   .weather-pending p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .weather-pending span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .dashboard-scope {
     margin: 12px 16px 10px;
-    font-size: 8px;
+    font-size: 12px;
   }
   .dashboard-scope select {
     max-width: 185px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .dashboard-stat-grid {
     margin: 0 12px;
@@ -907,7 +907,7 @@
     height: 22px;
   }
   .dashboard-stat p {
-    font-size: 10px;
+    font-size: 12px;
     margin: 8px 0 6px;
   }
   .dashboard-stat strong {
@@ -942,16 +942,16 @@
     font-size: 14px;
   }
   .dashboard-panel-head a {
-    font-size: 10px;
+    font-size: 12px;
   }
   .dashboard-history-row h3 {
     font-size: 12px;
   }
   .dashboard-history-row time {
-    font-size: 10px;
+    font-size: 12px;
   }
   .dashboard-history-row > span {
-    font-size: 9px;
+    font-size: 12px;
   }
   .dashboard-history-empty {
     padding: 20px 0;
@@ -999,7 +999,7 @@
     height: 21px;
   }
   .dashboard-values p {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 html[data-admin-theme="dark"] .farmer-dashboard {
@@ -1046,7 +1046,7 @@ html[data-admin-theme="dark"] .dashboard-scope select {
     font-size: 25px;
   }
   .dashboard-welcome p {
-    font-size: 11px;
+    font-size: 12px;
     max-width: 200px;
     margin: 11px 0 13px;
   }

@@ -123,7 +123,21 @@ async function fetchVerifiedModelBytes(): Promise<Uint8Array> {
   return bytes;
 }
 
-export async function loadOnnxModel(): Promise<{
+type LoadedModel = { backend: InferenceBackend; metadata: ModelMetadata };
+let modelLoadPromise: Promise<LoadedModel> | null = null;
+
+// Share downloads and runtime initialization across concurrent mounts and retries.
+export function loadOnnxModel(): Promise<LoadedModel> {
+  if (cachedSession && cachedBackend && cachedMetadata) {
+    return Promise.resolve({ backend: cachedBackend, metadata: cachedMetadata });
+  }
+  if (!modelLoadPromise) {
+    modelLoadPromise = initializeOnnxModel().finally(() => { modelLoadPromise = null; });
+  }
+  return modelLoadPromise;
+}
+
+async function initializeOnnxModel(): Promise<{
   backend: InferenceBackend;
   metadata: ModelMetadata;
 }> {

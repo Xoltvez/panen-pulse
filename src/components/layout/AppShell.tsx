@@ -1,4 +1,5 @@
 import "./appChrome.css";
+import { prefetchPortalRoute } from "@/lib/portalRoutes";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LayoutGroup, motion } from "framer-motion";
@@ -214,7 +215,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
           data-tour="nav-sidebar"
           className={cn(
             "hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col border-r border-[#E6E8E3] bg-[#F8F9F7] transition-all duration-200 ease-out",
-            expanded ? "lg:w-[224px]" : "lg:w-[76px]",
+            expanded ? "lg:w-[256px]" : "lg:w-[76px]",
           )}
         >
           {/* Edge-mounted Circular Collapse / Expand Button (attached on right sidebar border) */}
@@ -272,6 +273,9 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                     <Link
                       key={item.to}
                       to={item.to}
+              onPointerEnter={() => prefetchPortalRoute(item.to)}
+              onFocus={() => prefetchPortalRoute(item.to)}
+              onTouchStart={() => prefetchPortalRoute(item.to)}
                       data-tour={`nav-${item.to.replace("/", "")}`}
                       title={item.label}
                       aria-label={item.label}
@@ -460,7 +464,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
         <div
           className={cn(
             "min-w-0 w-full transition-all duration-200 ease-out",
-            expanded ? "lg:pl-[224px]" : "lg:pl-[76px]",
+            expanded ? "lg:pl-[256px]" : "lg:pl-[76px]",
           )}
         >
           <main className="mx-auto w-full min-w-0 max-w-[1440px] px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:py-7 lg:pb-10">
@@ -475,18 +479,24 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
         >
           {[
             { to: "/dashboard", label: "Beranda", icon: LayoutGrid },
-            { to: "/diagnosis", label: "Diagnosis", icon: ScanLine },
             { to: "/farms", label: "Kebun", icon: Sprout },
+            { to: "/diagnosis", label: "Diagnosis", icon: ScanLine },
             { to: "/weather", label: "Cuaca", icon: CloudSun },
           ].map((item) => (
             <Link
               key={item.to}
+              className={item.to === "/diagnosis" ? "dock-diagnosis" : undefined}
               to={item.to}
+              onPointerEnter={() => prefetchPortalRoute(item.to)}
+              onFocus={() => prefetchPortalRoute(item.to)}
+              onTouchStart={() => prefetchPortalRoute(item.to)}
               aria-current={
                 isRouteMatch(pathname, item.to) ? "page" : undefined
               }
             >
-              <item.icon size={21} />
+              <span className={item.to === "/diagnosis" ? "dock-scan-glass" : "dock-icon"}>
+                <item.icon size={item.to === "/diagnosis" ? 27 : 21} aria-hidden="true" />
+              </span>
               <span>{item.label}</span>
             </Link>
           ))}
@@ -557,6 +567,9 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                 <Link
                   key={item.to}
                   to={item.to}
+              onPointerEnter={() => prefetchPortalRoute(item.to)}
+              onFocus={() => prefetchPortalRoute(item.to)}
+              onTouchStart={() => prefetchPortalRoute(item.to)}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
                     "flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm font-medium transition-all active:scale-95",
@@ -674,8 +687,8 @@ export function AppShell({
           <h1
             className={
               compactHeader
-                ? "truncate text-lg font-semibold tracking-tight text-[#18231D] sm:text-2xl"
-                : "font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#18231D]"
+                ? "portal-page-title font-semibold tracking-tight text-[#18231D]"
+                : "portal-page-title font-display font-semibold tracking-tight text-[#18231D]"
             }
           >
             {title}
@@ -684,8 +697,8 @@ export function AppShell({
             <p
               className={
                 compactHeader
-                  ? "mt-0.5 truncate text-xs text-[#52665B]"
-                  : "mt-0.5 text-xs sm:text-[13px] text-[#718078]"
+                  ? "portal-page-description mt-1 text-[#52665B]"
+                  : "portal-page-description mt-1 text-[#52665B]"
               }
             >
               {subtitle}

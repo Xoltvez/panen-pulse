@@ -25,7 +25,7 @@ export function Card({
         ? 'border-[#DCE3D9] bg-[#F5F7F3]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_6px_20px_-6px_rgba(20,38,28,0.06)]'
         : tone === 'glass'
           ? 'border-white/65 bg-white/74 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_16px_40px_-10px_rgba(16,36,26,0.12)]'
-          : 'border-[#D5DDD2] bg-white/95 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_-8px_rgba(20,38,28,0.08),0_2px_6px_rgba(20,38,28,0.04)]';
+          : 'border-[#D5DDD2] bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_-8px_rgba(20,38,28,0.08),0_2px_6px_rgba(20,38,28,0.04)]';
 
   return (
     <div
@@ -64,7 +64,7 @@ export function CardHeader({
           {title}
         </h3>
         {description && (
-          <p className="mt-1 text-xs sm:text-[13px] text-[#66766D] leading-relaxed">
+          <p className="mt-1 text-[13px] text-[#66766D] leading-relaxed">
             {description}
           </p>
         )}
