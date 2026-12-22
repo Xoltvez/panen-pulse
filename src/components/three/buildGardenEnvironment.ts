@@ -2444,48 +2444,6 @@ export function buildGardenEnvironment(): GardenAssets {
   const roofCanopy = new THREE.Mesh(canopyGeo, roofCanopyMat);
   group.add(roofCanopy);
 
-  // 5B. Cheerful Colorful Greenhouse Overhead Bunting Pennants (strung along upper arch chords)
-  const pennantColors = [
-    0xff6b6b, // Coral Red
-    0xffb82e, // Marigold Gold
-    0x38c976, // Fresh Emerald
-    0x3eb8ff, // Sky Cerulean
-    0xb07cff, // Soft Lavender
-    0xff7ac3, // Rose Blossom
-  ];
-  const pennantShape = new THREE.Shape();
-  pennantShape.moveTo(-0.11, 0);
-  pennantShape.lineTo(0.11, 0);
-  pennantShape.lineTo(0, -0.22);
-  pennantShape.closePath();
-  const pennantGeo = new THREE.ShapeGeometry(pennantShape);
-  const pennantMats = pennantColors.map(
-    (hex) =>
-      new THREE.MeshStandardMaterial({
-        color: hex,
-        roughness: 0.55,
-        side: THREE.DoubleSide,
-      })
-  );
-  const buntingGroups: THREE.Group[] = [];
-  [-2.6, 0, 2.6].forEach((bz, rowIdx) => {
-    const buntingRow = new THREE.Group();
-    const flagCount = 13;
-    for (let f = 0; f < flagCount; f++) {
-      const u = f / (flagCount - 1);
-      const fx = THREE.MathUtils.lerp(-3.75, 3.75, u);
-      const sag = Math.sin(u * Math.PI) * 0.16;
-      const flag = new THREE.Mesh(
-        pennantGeo,
-        pennantMats[(f + rowIdx * 2) % pennantMats.length]!
-      );
-      flag.position.set(fx, 2.52 - sag, bz);
-      buntingRow.add(flag);
-    }
-    group.add(buntingRow);
-    buntingGroups.push(buntingRow);
-  });
-
   // 6. Live 3D Environmental Weather Post at front-center of raised bed
   const weatherPostGroup = new THREE.Group();
   weatherPostGroup.position.set(0, 0.28, 2.85);
@@ -2834,12 +2792,6 @@ export function buildGardenEnvironment(): GardenAssets {
       b.rightWing.rotation.z = flap;
       b.leftWing.rotation.z = -flap;
     }
-
-    // Subtle sunlit breeze sway on overhead bunting pennants
-    for (let i = 0; i < buntingGroups.length; i++) {
-      const row = buntingGroups[i]!;
-      row.rotation.x = Math.sin(elapsed * 1.6 + i * 1.1) * 0.035;
-    }
   };
 
   const clampFarmerPosition = (pos: THREE.Vector3) => {
@@ -2882,7 +2834,6 @@ export function buildGardenEnvironment(): GardenAssets {
     generatedTextures.forEach((t) => t.dispose());
     foliageLeafGeo.dispose();
     heroLeafGeo.dispose();
-    pennantGeo.dispose();
     wingGeo.dispose();
     butterflyBodyGeo.dispose();
   };
