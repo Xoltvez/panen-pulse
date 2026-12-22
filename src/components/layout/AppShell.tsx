@@ -241,7 +241,6 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
           >
             <BrandLogo
               to="/"
-              inverted
               compact={!expanded}
               className="min-w-0"
             />

@@ -291,7 +291,7 @@ export function buildDiorama(group: THREE.Group, beds: number, length: number) {
   }
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(120, 120),
-    new THREE.MeshStandardMaterial({ color: 0xa9c780, roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: 0x819b69, roughness: 1 })
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.5;

@@ -722,11 +722,30 @@ export function FarmPlot3DVisualizer({
   const selectedGuide = DISEASE_GUIDES[selectedDisease];
 
   const [view, setView] = useState<GardenView>('island');
+  const [motionOverride, setMotionOverride] = useState<boolean | null>(null);
+  const [systemReduced, setSystemReduced] = useState(() =>
+    document.documentElement.dataset.reduceMotion === 'true' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  const animateAtmosphere = motionOverride ?? !systemReduced;
+  const animateAtmosphereRef = useRef(animateAtmosphere);
+  animateAtmosphereRef.current = animateAtmosphere;
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setSystemReduced(query.matches || document.documentElement.dataset.reduceMotion === 'true');
+    const observer = new MutationObserver(sync);
+    query.addEventListener('change', sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
+    return () => { query.removeEventListener('change', sync); observer.disconnect(); };
+  }, []);
+  useEffect(() => { wakeScene.current?.(); }, [animateAtmosphere]);
   const [rain, setRain] = useState(false);
   const rainRef = useRef(false);
   rainRef.current = rain;
-  useEffect(() => { wakeScene.current?.(); }, [rain]);
+  useEffect(() => { relight.current?.(eveningRef.current); wakeScene.current?.(); }, [rain]);
   const [evening, setEvening] = useState(false);
+  const eveningRef = useRef(false);
+  eveningRef.current = evening;
   const [schematic, setSchematic] = useState(false);
   const [gridError, setGridError] = useState('');
 
@@ -1021,14 +1040,13 @@ export function FarmPlot3DVisualizer({
     controls.enablePan = false;
     controls.maxDistance = 90;
     controls.maxPolarAngle = 1.43;
-    const motionOff = () =>
-      document.documentElement.dataset.reduceMotion === 'true' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionOff = () => !animateAtmosphereRef.current;
     relight.current = (late) => {
       sunLight.position.set(-6, late ? 4 : 10, -4);
-      sunLight.color.setHex(late ? 0xff9b46 : 0xfff4de);
+      sunLight.color.setHex(rainRef.current ? 0xc9ddec : late ? 0xff9b46 : 0xfff4de);
+      sunLight.intensity = rainRef.current ? 0.7 : 2.12;
       hemiLight.color.setHex(late ? 0xffdce6 : 0xf3faf5);
-      hemiLight.intensity = late ? 1.18 : 1.42;
+      hemiLight.intensity = rainRef.current ? 1.1 : late ? 1.18 : 1.42;
       fill.color.setHex(late ? 0xb0beff : 0xfff8dc);
       invalidate();
     };
@@ -1051,14 +1069,27 @@ export function FarmPlot3DVisualizer({
     const rainPositions = new Float32Array(600*6);
     const rainGeometry = new THREE.BufferGeometry();
     rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
-    const rainMaterial = new THREE.LineBasicMaterial({color:0xb9e2ff,transparent:true,opacity:.65});
+    const rainMaterial = new THREE.LineBasicMaterial({color:0xe3f4ff,transparent:true,opacity:.85});
     const rainLines = new THREE.LineSegments(rainGeometry,rainMaterial);
     rainLines.frustumCulled=false;
 
     scene.add(rainLines);
-    const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(.45,20,12),new THREE.MeshBasicMaterial({color:0xffdb72}));
-    sunOrb.position.set(-4,4,-4);
-    scene.add(sunOrb);
+    const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(.45,20,12),new THREE.MeshBasicMaterial({color:0xffdb72, depthTest:false, depthWrite:false}));
+    // Camera-relative atmosphere remains visible when orbiting or on narrow screens.
+    const solar = new THREE.Group();
+    solar.add(sunOrb);
+    const sunRays = new THREE.Group();
+    for (let i = 0; i < 12; i++) {
+      const angle = i / 12 * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.BoxGeometry(.045, .23, .025), sunOrb.material);
+      ray.position.set(Math.cos(angle) * .66, Math.sin(angle) * .66, 0);
+      ray.rotation.z = angle - Math.PI / 2;
+      sunRays.add(ray);
+    }
+    solar.add(sunRays);
+    solar.traverse((object) => { object.renderOrder = 1000; });
+    camera.add(solar);
+    scene.add(camera);
     const cloud = new THREE.Group();
     for(let i=0;i<4;i++){
       const puff=new THREE.Mesh(new THREE.SphereGeometry(.4,12,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}));
@@ -1832,17 +1863,21 @@ export function FarmPlot3DVisualizer({
     function renderLoop(now = performance.now()) {
       rafId = 0;
       if (!inViewport || document.hidden) return;
-      const blowing = (windEnabled.current || rainRef.current) && !motionOff();
-      if (blowing && !dirty && !flying && now - lastFrame < 32) {
+      const animating = !motionOff();
+      const blowing = windEnabled.current && animating;
+      if (animating && !dirty && !flying && now - lastFrame < 32) {
         rafId = requestAnimationFrame(renderLoop);
         return;
       }
-      windTime += Math.min((now - lastFrame) / 1000, 0.05);
+      if (animating) windTime += Math.min((now - lastFrame) / 1000, 0.05);
       lastFrame = now;
 
 
-      sunOrb.visible=!rainRef.current;
-      sunOrb.scale.setScalar(1+Math.sin(windTime*.7)*.035);
+      solar.visible = !rainRef.current;
+      solar.position.set(Math.tan(camera.fov * Math.PI / 360) * 10 * camera.aspect * .62, Math.tan(camera.fov * Math.PI / 360) * 10 * .5, -10);
+      solar.scale.setScalar(.72 + Math.sin(windTime * 1.3) * .04);
+      sunRays.rotation.z = windTime * .16;
+      sunOrb.material.color.setHex(eveningRef.current ? 0xffa64d : 0xffd55c);
       cloud.position.x=2+Math.sin(windTime*.2)*.8;
       rainLines.visible=rainRef.current;
       if(rainRef.current){
@@ -1872,7 +1907,7 @@ export function FarmPlot3DVisualizer({
       renderer.render(scene, camera);
       positionMarkers();
       if (flying || moved || dirty) invalidate();
-      else if (blowing) rafId = requestAnimationFrame(renderLoop);
+      else if (animating) rafId = requestAnimationFrame(renderLoop);
     }
     const interrupt = () => {
       flying = false;
@@ -1921,8 +1956,7 @@ export function FarmPlot3DVisualizer({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointercancel', cancelPointer);
-      sunOrb.geometry.dispose();
-      (sunOrb.material as THREE.Material).dispose();
+      disposeGroupResources(solar);
       disposeGroupResources(cloud);
       rainGeometry.dispose();
       rainMaterial.dispose();
@@ -2207,6 +2241,14 @@ export function FarmPlot3DVisualizer({
               {!flat && (
                 <div className="view-tools">
                   <button
+                    aria-label={animateAtmosphere ? 'Jeda animasi suasana' : 'Putar animasi suasana'}
+                    title={animateAtmosphere ? 'Jeda animasi suasana' : 'Putar animasi suasana'}
+                    aria-pressed={animateAtmosphere}
+                    onClick={() => setMotionOverride(!animateAtmosphere)}
+                  >
+                    {animateAtmosphere ? <Pause size={17} /> : <Play size={17} />}
+                  </button>
+                  <button
                     aria-label="Cahaya senja"
                     title="Cahaya senja"
                     aria-pressed={evening}
@@ -2245,7 +2287,7 @@ export function FarmPlot3DVisualizer({
                     : 'Kosong'}
                 </span>
                 <div className="view-tools">
-                  <button aria-label="Efek hujan" title="Efek hujan visual" aria-pressed={rain} onClick={() => setRain(!rain)}><CloudRain size={17} /></button>
+                  <button aria-label="Efek hujan" title="Efek hujan visual" aria-pressed={rain} onClick={() => setRain(!rain)}><CloudRain size={17} /><span>Hujan</span></button>
                   <button aria-label="Animasi angin" title="Animasi angin" aria-pressed={breeze} onClick={() => setBreeze(!breeze)}><Wind size={17} /><span>Angin</span></button>
                   <button
                     title="Atur ulang kamera"
