@@ -11,7 +11,6 @@ import {
   LogOut,
   MoreHorizontal,
   Settings,
-  ShieldCheck,
   Users,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -87,7 +86,7 @@ function isAdminRouteMatch(
 }
 
 export function AdminShell({ children }: { children: ReactNode }) {
-  const { user, isDemo, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [expanded, setExpanded] = useState(true);
@@ -153,27 +152,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </span>
             )}
           </div>
-
-          {/* Admin Identity Strip */}
-          {expanded && (
-            <div className="mx-3 mt-3 rounded-2xl border border-[#DCE5DF] bg-white px-3 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#174C38] text-[#B8E986]">
-                  <ShieldCheck className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[#18231D]">
-                    {typeof user?.user_metadata?.full_name === 'string'
-                      ? user.user_metadata.full_name
-                      : 'Administrator'}
-                  </p>
-                  <p className="truncate text-[10px] text-[#5E6D64]">
-                    {isDemo ? 'Sesi Demo Admin' : user?.email ?? 'Portal Admin'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* Admin Navigation Links */}
           <nav
