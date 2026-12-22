@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
 import { useAuth } from '@/hooks/useAuth';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
+import { INDONESIA_AGRICULTURE_REGIONS } from '@/data/regions';
 import {
   clearRememberedCredentials,
   loadRememberedCredentials,
@@ -69,11 +70,16 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState<string>(
+    INDONESIA_AGRICULTURE_REGIONS[0]?.label ?? 'Banyumas, Jawa Tengah'
+  );
+  const [customRegion, setCustomRegion] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     fullName?: string;
+    region?: string;
     email?: string;
     password?: string;
   }>({});
@@ -183,12 +189,21 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
     const nextErrors: {
       fullName?: string;
+      region?: string;
       email?: string;
       password?: string;
     } = {};
 
+    const resolvedRegion =
+      selectedRegion === '__custom__'
+        ? customRegion.trim()
+        : selectedRegion.trim();
+
     if (mode === 'register' && !fullName.trim()) {
       nextErrors.fullName = 'Nama lengkap belum diisi.';
+    }
+    if (mode === 'register' && !resolvedRegion) {
+      nextErrors.region = 'Pilih atau ketik wilayah kebun Anda.';
     }
 
     const trimmedEmail = email.trim();
@@ -266,12 +281,15 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           email: email.trim(),
           password,
           options: {
-            data: { full_name: fullName.trim() },
+            data: {
+              full_name: fullName.trim(),
+              default_location: resolvedRegion,
+            },
           },
         });
         if (error) throw error;
         setSuccessMsg(
-          'Pendaftaran berhasil. Silakan periksa email Anda untuk verifikasi akun sebelum masuk.'
+          `Pendaftaran berhasil untuk wilayah ${resolvedRegion}. Silakan periksa email Anda untuk verifikasi akun sebelum masuk.`
         );
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(
@@ -349,20 +367,82 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
           <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-4">
             {mode === 'register' && (
-              <Input
-                label="Nama Lengkap"
-                type="text"
-                required
-                placeholder="Contoh: Budi Santoso"
-                value={fullName}
-                error={fieldErrors.fullName}
-                onChange={(e) => {
-                  setFullName(e.target.value);
-                  if (fieldErrors.fullName) {
-                    setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
-                  }
-                }}
-              />
+              <>
+                <Input
+                  label="Nama Lengkap"
+                  type="text"
+                  required
+                  placeholder="Contoh: Budi Santoso"
+                  value={fullName}
+                  error={fieldErrors.fullName}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (fieldErrors.fullName) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        fullName: undefined,
+                      }));
+                    }
+                  }}
+                />
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#37463E]">
+                    Wilayah / Kabupaten Kebun
+                  </label>
+                  <select
+                    value={selectedRegion}
+                    onChange={(e) => {
+                      setSelectedRegion(e.target.value);
+                      if (fieldErrors.region) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          region: undefined,
+                        }));
+                      }
+                    }}
+                    className="w-full rounded-2xl border border-[#DCE2DA] bg-[#F8F9F7] px-3.5 py-2.5 text-sm text-[#18231D] focus:border-[#174C38] focus:bg-white focus:outline-none"
+                  >
+                    {INDONESIA_AGRICULTURE_REGIONS.map((region) => (
+                      <option key={region.id} value={region.label}>
+                        {region.label}
+                      </option>
+                    ))}
+                    <option value="__custom__">
+                      Wilayah Lainnya (ketik manual)
+                    </option>
+                  </select>
+                  {selectedRegion === '__custom__' && (
+                    <div className="mt-2">
+                      <Input
+                        label="Ketik Nama Kabupaten / Kota & Provinsi"
+                        type="text"
+                        placeholder="Contoh: Temanggung, Jawa Tengah"
+                        value={customRegion}
+                        error={fieldErrors.region}
+                        onChange={(e) => {
+                          setCustomRegion(e.target.value);
+                          if (fieldErrors.region) {
+                            setFieldErrors((prev) => ({
+                              ...prev,
+                              region: undefined,
+                            }));
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
+                  {selectedRegion !== '__custom__' && fieldErrors.region && (
+                    <p className="mt-1 text-xs text-[#C6423F]">
+                      {fieldErrors.region}
+                    </p>
+                  )}
+                  <p className="mt-1 text-[11px] text-[#718078]">
+                    Wilayah digunakan untuk menghubungkan kebun Anda dengan
+                    pemantauan &amp; peringatan dini Dinas Pertanian setempat.
+                  </p>
+                </div>
+              </>
             )}
 
             <Input

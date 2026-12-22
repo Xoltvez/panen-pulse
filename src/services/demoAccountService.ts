@@ -29,6 +29,7 @@ export const DEMO_DEFAULT_FARM_ID = 'demo-farm-lembang-01';
 
 const DEMO_SESSION_KEY = 'panenpulse_demo_session_v1';
 const DEMO_ROLE_KEY = 'panenpulse_demo_role_v1';
+const DEMO_ADMIN_REGION_KEY = 'panenpulse_demo_admin_region_v1';
 const DEMO_FARMS_KEY = 'panenpulse_demo_farms_v1';
 const DEMO_DIAGNOSES_KEY = 'panenpulse_demo_diagnoses_v1';
 const DEMO_WEATHER_KEY = 'panenpulse_demo_weather_v1';
@@ -54,6 +55,35 @@ export function isDemoAdminActive(): boolean {
 
 export function isDemoSuperAdminActive(): boolean {
   return isDemoModeActive() && getDemoRole() === 'super_admin';
+}
+
+export function getDemoAdminRegion(): string {
+  if (typeof window === 'undefined') return 'Lembang, Jawa Barat';
+  try {
+    return (
+      window.localStorage.getItem(DEMO_ADMIN_REGION_KEY)?.trim() ||
+      'Lembang, Jawa Barat'
+    );
+  } catch {
+    return 'Lembang, Jawa Barat';
+  }
+}
+
+export function setDemoAdminRegion(region: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      DEMO_ADMIN_REGION_KEY,
+      region.trim() || 'Semua Wilayah'
+    );
+  } catch {
+    // Ignore storage errors
+  }
+  window.dispatchEvent(
+    new CustomEvent(DEMO_AUTH_CHANGE_EVENT, {
+      detail: { active: isDemoModeActive(), role: getDemoRole(), region },
+    })
+  );
 }
 
 export function buildDemoUser(role?: UserRole): User {
@@ -245,7 +275,14 @@ export function enableDemoSession(role: UserRole = 'farmer'): void {
   );
 }
 
-export function enableDemoAdminSession(): void {
+export function enableDemoAdminSession(region?: string): void {
+  if (region && typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(DEMO_ADMIN_REGION_KEY, region.trim());
+    } catch {
+      // Ignore storage errors
+    }
+  }
   enableDemoSession('admin');
 }
 

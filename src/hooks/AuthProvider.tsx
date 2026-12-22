@@ -20,6 +20,7 @@ import {
   enableDemoAdminSession,
   enableDemoSession,
   enableDemoSuperAdminSession,
+  getDemoAdminRegion,
   getDemoRole,
   isDemoModeActive,
 } from '@/services/demoAccountService';
@@ -36,8 +37,12 @@ function resolveMetadataRole(session: Session | null): UserRole {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [dbRole, setDbRole] = useState<UserRole>('farmer');
+  const [dbAssignedRegion, setDbAssignedRegion] = useState<string | null>(null);
   const [isDemo, setIsDemo] = useState<boolean>(() => isDemoModeActive());
   const [demoRole, setDemoRole] = useState<UserRole>(() => getDemoRole());
+  const [demoAdminRegion, setDemoAdminRegionState] = useState<string>(() =>
+    getDemoAdminRegion()
+  );
   const [isLoading, setIsLoading] = useState<boolean>(
     () => isSupabaseConfigured && !isDemoModeActive()
   );
@@ -51,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const syncDemo = () => {
       setIsDemo(isDemoModeActive());
       setDemoRole(getDemoRole());
+      setDemoAdminRegionState(getDemoAdminRegion());
     };
     window.addEventListener(DEMO_AUTH_CHANGE_EVENT, syncDemo);
     window.addEventListener('storage', syncDemo);
@@ -70,7 +76,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const syncProfile = (nextSession: Session | null) => {
       if (!nextSession?.user) {
-        if (isMounted) setDbRole('farmer');
+        if (isMounted) {
+          setDbRole('farmer');
+          setDbAssignedRegion(null);
+        }
         return;
       }
       const metaRole = resolveMetadataRole(nextSession);
@@ -78,19 +87,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         typeof nextSession.user.user_metadata?.full_name === 'string'
           ? nextSession.user.user_metadata.full_name
           : undefined;
-      ensureFarmerProfile(nextSession.user.id, metaName)
+      const metaLocation =
+        typeof nextSession.user.user_metadata?.default_location === 'string'
+          ? nextSession.user.user_metadata.default_location
+          : undefined;
+      ensureFarmerProfile(nextSession.user.id, metaName, metaLocation)
         .then((profile) => {
           if (!isMounted) return;
           if (profile?.role === 'super_admin' || metaRole === 'super_admin') {
             setDbRole('super_admin');
+            setDbAssignedRegion(null);
           } else if (profile?.role === 'admin' || metaRole === 'admin') {
             setDbRole('admin');
+            setDbAssignedRegion(
+              profile?.assignedRegion ?? profile?.defaultLocation ?? null
+            );
           } else {
             setDbRole('farmer');
+            setDbAssignedRegion(null);
           }
         })
         .catch(() => {
-          if (isMounted) setDbRole(metaRole);
+          if (isMounted) {
+            setDbRole(metaRole);
+            setDbAssignedRegion(null);
+          }
         });
     };
 
@@ -111,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (isMounted) {
           setSession(null);
           setDbRole('farmer');
+          setDbAssignedRegion(null);
           setIsLoading(false);
         }
       });
@@ -149,11 +171,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     lastUserIdRef.current = DEMO_USER_ID;
   }, []);
 
-  const signInAsDemoAdmin = useCallback(() => {
+  const signInAsDemoAdmin = useCallback((region?: string) => {
     clearAllDataCache();
-    enableDemoAdminSession();
+    enableDemoAdminSession(region);
     setIsDemo(true);
     setDemoRole('admin');
+    setDemoAdminRegionState(getDemoAdminRegion());
     setIsLoading(false);
     lastUserIdRef.current = DEMO_ADMIN_ID;
   }, []);
@@ -171,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearAllDataCache();
     lastUserIdRef.current = null;
     setDbRole('farmer');
+    setDbAssignedRegion(null);
     if (isDemoModeActive()) {
       disableDemoSession();
       setIsDemo(false);
@@ -189,6 +213,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       : 'farmer';
   const isSuperAdmin = Boolean(activeUser) && userRole === 'super_admin';
   const isAdmin = Boolean(activeUser) && userRole === 'admin';
+  const assignedRegion: string | null = isAdmin
+    ? session?.user
+      ? dbAssignedRegion
+      : demoAdminRegion
+    : null;
 
   return (
     <AuthContext.Provider
@@ -196,6 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: activeUser,
         session,
         userRole,
+        assignedRegion,
         isAdmin,
         isSuperAdmin,
         isLoading,

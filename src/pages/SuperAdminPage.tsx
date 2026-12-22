@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  Building2,
   CheckCircle2,
   Cpu,
   Download,
   Edit3,
   LogOut,
+  MapPin,
   Moon,
   Plus,
   RefreshCw,
@@ -15,6 +17,7 @@ import {
   ShieldCheck,
   Sprout,
   Sun,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
@@ -26,12 +29,19 @@ import { ResponsiveModal } from '@/components/ui/ResponsiveModal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/hooks/useAuth';
 import {
+  ALL_REGIONS_LABEL,
+  INDONESIA_AGRICULTURE_REGIONS,
+} from '@/data/regions';
+import {
   activateModelVersion,
+  createAgriculturalAgency,
+  deleteAgriculturalAgency,
   exportAuditLogsCsv,
   fetchSuperAdminDashboardData,
   registerModelVersionEntry,
   setAccountRole,
   subscribeSuperAdminRealtime,
+  updateAgriculturalAgency,
   updateModelVersionRecord,
   type SuperAdminDashboardBundle,
 } from '@/services/superAdminService';
@@ -225,10 +235,19 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
     () => loadUserPreferences().dashboardTheme
   );
 
-  // Users filter & busy state
+  // Users & Regional Agencies state
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [addAgencyOpen, setAddAgencyOpen] = useState(false);
+  const [newAgencyName, setNewAgencyName] = useState('');
+  const [newAgencyEmail, setNewAgencyEmail] = useState('');
+  const [newAgencyRegion, setNewAgencyRegion] = useState<string>(
+    INDONESIA_AGRICULTURE_REGIONS[0]?.label ?? 'Banyumas, Jawa Tengah'
+  );
+  const [newAgencyCustomRegion, setNewAgencyCustomRegion] = useState('');
+  const [savingAgency, setSavingAgency] = useState(false);
+  const [busyAgencyId, setBusyAgencyId] = useState<string | null>(null);
 
   // Models modals state
   const [editingModel, setEditingModel] = useState<ModelVersionRecord | null>(
@@ -330,9 +349,10 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
     targetId: string,
     targetName: string,
     prevRole: UserRole,
-    nextRole: UserRole
+    nextRole: UserRole,
+    nextRegion?: string | null
   ) => {
-    if (!user || prevRole === nextRole) return;
+    if (!user) return;
     setBusyUserId(targetId);
     setFeedbackBanner(null);
     try {
@@ -341,13 +361,17 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
         targetName,
         previousRole: prevRole,
         nextRole,
+        assignedRegion: nextRegion,
         actorId: user.id,
         actorName,
       });
       await loadData();
       setFeedbackBanner({
         type: 'success',
-        message: `Peran ${targetName} berhasil diperbarui menjadi ${getRoleMeta(nextRole).label}.`,
+        message:
+          nextRole === 'admin'
+            ? `Akun ${targetName} ditetapkan sebagai Dinas / PPL (${nextRegion || ALL_REGIONS_LABEL}).`
+            : `Peran ${targetName} berhasil diperbarui menjadi ${getRoleMeta(nextRole).label}.`,
       });
     } catch (err) {
       setFeedbackBanner({
@@ -357,6 +381,113 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
       });
     } finally {
       setBusyUserId(null);
+    }
+  };
+
+  const handleCreateAgency = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const resolvedRegion =
+      newAgencyRegion === '__custom__'
+        ? newAgencyCustomRegion.trim()
+        : newAgencyRegion.trim();
+    if (!resolvedRegion) {
+      setFeedbackBanner({
+        type: 'error',
+        message: 'Wilayah kerja Dinas Pertanian wajib diisi.',
+      });
+      return;
+    }
+    setSavingAgency(true);
+    setFeedbackBanner(null);
+    try {
+      await createAgriculturalAgency({
+        agencyName: newAgencyName,
+        officialEmail: newAgencyEmail,
+        region: resolvedRegion,
+        actorId: user.id,
+        actorName,
+      });
+      setAddAgencyOpen(false);
+      setNewAgencyName('');
+      setNewAgencyEmail('');
+      setNewAgencyCustomRegion('');
+      await loadData();
+      setFeedbackBanner({
+        type: 'success',
+        message: `Unit Dinas untuk wilayah ${resolvedRegion} berhasil ditambahkan.`,
+      });
+    } catch (err) {
+      setFeedbackBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menambahkan unit Dinas Pertanian.',
+      });
+    } finally {
+      setSavingAgency(false);
+    }
+  };
+
+  const handleToggleAgency = async (
+    agencyId: string,
+    agencyName: string,
+    region: string,
+    nextActive: boolean
+  ) => {
+    if (!user) return;
+    setBusyAgencyId(agencyId);
+    setFeedbackBanner(null);
+    try {
+      await updateAgriculturalAgency({
+        id: agencyId,
+        agencyName,
+        region,
+        isActive: nextActive,
+        actorId: user.id,
+        actorName,
+      });
+      await loadData();
+      setFeedbackBanner({
+        type: 'success',
+        message: `${agencyName} berhasil ${nextActive ? 'diaktifkan' : 'dinonaktifkan'}.`,
+      });
+    } catch (err) {
+      setFeedbackBanner({
+        type: 'error',
+        message:
+          err instanceof Error ? err.message : 'Gagal memperbarui unit Dinas.',
+      });
+    } finally {
+      setBusyAgencyId(null);
+    }
+  };
+
+  const handleDeleteAgency = async (agencyId: string, agencyName: string) => {
+    if (!user) return;
+    setBusyAgencyId(agencyId);
+    setFeedbackBanner(null);
+    try {
+      await deleteAgriculturalAgency({
+        id: agencyId,
+        agencyName,
+        actorId: user.id,
+        actorName,
+      });
+      await loadData();
+      setFeedbackBanner({
+        type: 'success',
+        message: `Unit ${agencyName} berhasil dihapus.`,
+      });
+    } catch (err) {
+      setFeedbackBanner({
+        type: 'error',
+        message:
+          err instanceof Error ? err.message : 'Gagal menghapus unit Dinas.',
+      });
+    } finally {
+      setBusyAgencyId(null);
     }
   };
 
@@ -484,6 +615,16 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
 
         {section !== 'settings' && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {section === 'users' && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setAddAgencyOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Tambah Dinas Pertanian</span>
+              </Button>
+            )}
             {section === 'models' && (
               <Button
                 type="button"
@@ -713,9 +854,112 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
         </div>
       )}
 
-      {/* ==================== PENGGUNA & PERAN ==================== */}
+      {/* ==================== PENGGUNA & PERAN + UNIT DINAS ==================== */}
       {bundle && section === 'users' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          {/* Regional Agencies Directory */}
+          <Card className="p-5 space-y-3.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-[#174C38]" />
+                <div>
+                  <h2 className="font-display text-sm font-bold text-[#18231D]">
+                    Unit Dinas / Badan Pertanian per Wilayah (
+                    {bundle.agencies.length})
+                  </h2>
+                  <p className="text-[11px] text-[#5E6D64]">
+                    Saat email resmi Dinas mendaftar atau login, akun otomatis
+                    mendapat peran Dinas / PPL khusus wilayah kerjanya.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setAddAgencyOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Tambah Dinas</span>
+              </Button>
+            </div>
+
+            {bundle.agencies.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#DCE5DF] bg-[#F6F7F4] p-5 text-center text-xs text-[#5E6D64]">
+                Belum ada unit Dinas Pertanian terdaftar. Klik{' '}
+                <strong>Tambah Dinas</strong> untuk menambahkan wilayah kerja
+                baru (mis. Dinas Pertanian Kab. Banyumas).
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {bundle.agencies.map((agency) => {
+                  const isBusy = busyAgencyId === agency.id;
+                  return (
+                    <div
+                      key={agency.id}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-display text-sm font-bold text-[#18231D]">
+                            {agency.agencyName}
+                          </p>
+                          <Badge
+                            tone={agency.isActive ? 'healthy' : 'neutral'}
+                          >
+                            {agency.isActive ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
+                        </div>
+                        <p className="flex items-center gap-1 text-xs text-[#174C38] font-semibold">
+                          <MapPin className="h-3.5 w-3.5 shrink-0" />
+                          <span>{agency.region}</span>
+                        </p>
+                        <p className="text-[11px] text-[#5E6D64]">
+                          Email resmi: <code>{agency.officialEmail}</code>
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          isLoading={isBusy}
+                          onClick={() =>
+                            void handleToggleAgency(
+                              agency.id,
+                              agency.agencyName,
+                              agency.region,
+                              !agency.isActive
+                            )
+                          }
+                        >
+                          {agency.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          isLoading={isBusy}
+                          aria-label={`Hapus ${agency.agencyName}`}
+                          onClick={() =>
+                            void handleDeleteAgency(
+                              agency.id,
+                              agency.agencyName
+                            )
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          {/* Registered User Accounts */}
           <Card className="p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -749,7 +993,7 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                   type="text"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Cari nama atau lokasi..."
+                  placeholder="Cari nama atau wilayah..."
                   className="w-full rounded-xl border border-[#DCE5DF] bg-white py-2 pl-8 pr-3 text-xs text-[#18231D] focus:border-[#174C38] focus:outline-none"
                 />
               </div>
@@ -761,42 +1005,95 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
               const roleMeta = getRoleMeta(account.role);
               const isSelf = account.id === user?.id;
               const isBusy = busyUserId === account.id;
+              const currentAssigned =
+                account.assignedRegion ||
+                account.defaultLocation ||
+                ALL_REGIONS_LABEL;
+              const regionInCatalog =
+                currentAssigned === ALL_REGIONS_LABEL ||
+                INDONESIA_AGRICULTURE_REGIONS.some(
+                  (r) => r.label === currentAssigned
+                );
+
               return (
                 <Card key={account.id} className="p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-bold text-[#18231D]">
                           {account.fullName}
                         </p>
                         <Badge tone={roleMeta.tone}>{roleMeta.label}</Badge>
-                        {isSelf && <Badge tone="healthy">Akun Anda</Badge>}
+                        {account.role === 'admin' && (
+                          <Badge tone="healthy">
+                            Wilayah: {currentAssigned}
+                          </Badge>
+                        )}
+                        {isSelf && <Badge tone="info">Akun Anda</Badge>}
                       </div>
                       <p className="mt-0.5 text-xs text-[#5E6D64]">
-                        {account.defaultLocation} · {account.farmCount} kebun ·{' '}
-                        {account.diagnosisCount} scan AI
+                        Domisili: {account.defaultLocation} · {account.farmCount}{' '}
+                        kebun · {account.diagnosisCount} scan AI
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <select
                         aria-label={`Ubah peran ${account.fullName}`}
                         disabled={isSelf || isBusy}
                         value={account.role}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextRole = e.target.value as UserRole;
                           void handleRoleChange(
                             account.id,
                             account.fullName,
                             account.role,
-                            e.target.value as UserRole
-                          )
-                        }
+                            nextRole,
+                            nextRole === 'admin'
+                              ? account.assignedRegion ||
+                                  account.defaultLocation ||
+                                  INDONESIA_AGRICULTURE_REGIONS[0]?.label
+                              : null
+                          );
+                        }}
                         className="rounded-xl border border-[#DCE5DF] bg-white px-3 py-2 text-xs font-semibold text-[#18231D] focus:border-[#174C38] focus:outline-none disabled:opacity-60"
                       >
                         <option value="farmer">Petani</option>
                         <option value="admin">Dinas / PPL</option>
                         <option value="super_admin">Super Admin</option>
                       </select>
+
+                      {account.role === 'admin' && (
+                        <select
+                          aria-label={`Wilayah kerja ${account.fullName}`}
+                          disabled={isBusy}
+                          value={currentAssigned}
+                          onChange={(e) =>
+                            void handleRoleChange(
+                              account.id,
+                              account.fullName,
+                              account.role,
+                              'admin',
+                              e.target.value
+                            )
+                          }
+                          className="rounded-xl border border-[#DCE5DF] bg-white px-3 py-2 text-xs font-medium text-[#174C38] focus:border-[#174C38] focus:outline-none disabled:opacity-60"
+                        >
+                          <option value={ALL_REGIONS_LABEL}>
+                            {ALL_REGIONS_LABEL} (Nasional)
+                          </option>
+                          {!regionInCatalog && (
+                            <option value={currentAssigned}>
+                              {currentAssigned}
+                            </option>
+                          )}
+                          {INDONESIA_AGRICULTURE_REGIONS.map((region) => (
+                            <option key={region.id} value={region.label}>
+                              {region.label}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   </div>
                 </Card>
@@ -1119,6 +1416,81 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
             </div>
           </div>
         )}
+      </ResponsiveModal>
+
+      {/* MODAL: Add Regional Agricultural Agency */}
+      <ResponsiveModal
+        open={addAgencyOpen}
+        onClose={() => setAddAgencyOpen(false)}
+        title="Tambah Dinas / Badan Pertanian"
+        subtitle="Daftarkan instansi Dinas Pertanian per kabupaten/wilayah kerja."
+      >
+        <form
+          onSubmit={(e) => void handleCreateAgency(e)}
+          className="space-y-3.5"
+        >
+          <Input
+            label="Nama Instansi / Dinas"
+            placeholder="Mis. Dinas Pertanian Kab. Banyumas"
+            value={newAgencyName}
+            onChange={(e) => setNewAgencyName(e.target.value)}
+            required
+          />
+          <Input
+            label="Email Resmi Dinas"
+            type="email"
+            placeholder="dinas.banyumas@panenpulse.id"
+            value={newAgencyEmail}
+            onChange={(e) => setNewAgencyEmail(e.target.value)}
+            required
+          />
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[#18231D]">
+              Wilayah Kerja
+            </label>
+            <select
+              value={newAgencyRegion}
+              onChange={(e) => setNewAgencyRegion(e.target.value)}
+              className="w-full rounded-xl border border-[#DCE5DF] bg-white px-3 py-2.5 text-xs text-[#18231D] focus:border-[#174C38] focus:outline-none"
+            >
+              {INDONESIA_AGRICULTURE_REGIONS.map((region) => (
+                <option key={region.id} value={region.label}>
+                  {region.label}
+                </option>
+              ))}
+              <option value={ALL_REGIONS_LABEL}>
+                {ALL_REGIONS_LABEL} (Nasional / Pusat)
+              </option>
+              <option value="__custom__">Wilayah Lainnya (ketik manual)</option>
+            </select>
+          </div>
+          {newAgencyRegion === '__custom__' && (
+            <Input
+              label="Ketik Nama Kabupaten / Kota & Provinsi"
+              placeholder="Mis. Purbalingga, Jawa Tengah"
+              value={newAgencyCustomRegion}
+              onChange={(e) => setNewAgencyCustomRegion(e.target.value)}
+              required
+            />
+          )}
+          <p className="text-[11px] leading-relaxed text-[#5E6D64]">
+            Ketika petugas Dinas mendaftar atau masuk dengan email resmi di
+            atas, sistem otomatis mengarahkan mereka ke Portal Dinas khusus
+            wilayah kerja tersebut.
+          </p>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAddAgencyOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button type="submit" isLoading={savingAgency}>
+              Simpan Unit Dinas
+            </Button>
+          </div>
+        </form>
       </ResponsiveModal>
 
       {/* MODAL: Register New Model Version */}

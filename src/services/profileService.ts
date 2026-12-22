@@ -25,6 +25,7 @@ interface ProfileRow {
   full_name: string | null;
   default_location: string | null;
   role?: string | null;
+  assigned_region?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -79,6 +80,7 @@ export async function getUserProfile(
         fullName: row.full_name ?? '',
         defaultLocation: row.default_location ?? '',
         role: normalizeUserRole(row.role),
+        assignedRegion: row.assigned_region ?? null,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       };
@@ -89,15 +91,38 @@ export async function getUserProfile(
 
 /**
  * Ensures a farmer_profiles row exists on first authenticated session without overwriting custom edits.
+ * Also claims pre-authorized Dinas Pertanian / PPL role if the user's email is registered by Super Admin.
  */
 export async function ensureFarmerProfile(
   userId: string,
-  fallbackFullName?: string
+  fallbackFullName?: string,
+  fallbackLocation?: string
 ): Promise<UserProfile | null> {
   if (isDemoModeActive()) return getDemoProfile();
   if (!supabase) return null;
-  const existing = await getUserProfile(userId);
-  if (existing) return existing;
+
+  // Best-effort auto-claim if Super Admin pre-registered this official agency email
+  try {
+    const { data: claimed } = await supabase.rpc('claim_agricultural_agency_role');
+    if (Array.isArray(claimed) && claimed.length > 0) {
+      invalidateCacheByPrefix(`profile:${userId}`);
+    }
+  } catch {
+    // Silent fallback when RPC is not yet migrated
+  }
+
+  const existing = await getUserProfile(userId, { force: true });
+  if (existing) {
+    if (!existing.defaultLocation && fallbackLocation?.trim()) {
+      await supabase
+        .from('farmer_profiles')
+        .update({ default_location: fallbackLocation.trim() })
+        .eq('id', userId)
+        .then(() => {}, () => {});
+      return { ...existing, defaultLocation: fallbackLocation.trim() };
+    }
+    return existing;
+  }
 
   const { data, error } = await supabase
     .from('farmer_profiles')
@@ -105,7 +130,7 @@ export async function ensureFarmerProfile(
       {
         id: userId,
         full_name: fallbackFullName?.trim() || null,
-        default_location: null,
+        default_location: fallbackLocation?.trim() || 'Lembang, Jawa Barat',
       },
       { onConflict: 'id', ignoreDuplicates: true }
     )
@@ -119,6 +144,7 @@ export async function ensureFarmerProfile(
     fullName: row.full_name ?? '',
     defaultLocation: row.default_location ?? '',
     role: normalizeUserRole(row.role),
+    assignedRegion: row.assigned_region ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

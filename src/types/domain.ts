@@ -54,6 +54,7 @@ export interface UserProfile {
   fullName: string;
   defaultLocation: string;
   role?: UserRole;
+  assignedRegion?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -221,8 +222,19 @@ export interface AdminFarmerItem {
   fullName: string;
   defaultLocation: string;
   role: UserRole;
+  assignedRegion?: string | null;
   farmCount: number;
   diagnosisCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgriculturalAgencyItem {
+  id: string;
+  agencyName: string;
+  officialEmail: string;
+  region: string;
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }

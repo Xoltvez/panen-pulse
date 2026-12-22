@@ -1,4 +1,8 @@
 import { DISEASE_GUIDES } from '@/data/diseases';
+import {
+  ALL_REGIONS_LABEL,
+  matchesRegionScope,
+} from '@/data/regions';
 import { downloadCsv, formatIndonesianDate } from '@/lib/utils';
 import { recordAuditLog } from '@/services/superAdminService';
 import {
@@ -6,6 +10,7 @@ import {
   DEMO_ADMIN_NAME,
   DEMO_USER_ID,
   DEMO_USER_NAME,
+  getDemoAdminRegion,
   isDemoAdminActive,
   isDemoModeActive,
   listDemoDiagnoses,
@@ -35,6 +40,7 @@ const ADMIN_DATA_CHANGED_EVENT = 'panenpulse:admin-data-changed';
 
 export interface AdminDashboardBundle {
   mode: 'live' | 'demo';
+  regionScope: string;
   overview: AdminOverviewStats;
   farms: AdminFarmDirectoryItem[];
   reviews: AdminDiagnosisReviewItem[];
@@ -423,16 +429,35 @@ export async function listActiveBroadcastAlerts(): Promise<
   }));
 }
 
-export async function fetchAdminDashboardData(): Promise<AdminDashboardBundle> {
+export async function fetchAdminDashboardData(
+  assignedRegion?: string | null
+): Promise<AdminDashboardBundle> {
+  const effectiveRegion =
+    assignedRegion?.trim() ||
+    (isDemoAdminActive() ? getDemoAdminRegion() : ALL_REGIONS_LABEL);
+
   if (isDemoAdminActive()) {
-    const demoFarms = listDemoFarms();
-    const demoDiagnoses = listDemoDiagnoses(100);
-    const demoWeather = listDemoWeatherRecords(50);
+    const allDemoFarms = listDemoFarms();
+    const scopedFarms = allDemoFarms.filter((f) =>
+      matchesRegionScope(f.location, effectiveRegion)
+    );
+    const scopedFarmIds = new Set(scopedFarms.map((f) => f.id));
+
+    const allDemoDiagnoses = listDemoDiagnoses(100);
+    const demoDiagnoses = allDemoDiagnoses.filter((d) => {
+      if (d.farmId) return scopedFarmIds.has(d.farmId);
+      return matchesRegionScope('Lembang, Jawa Barat', effectiveRegion);
+    });
+    const demoWeather = listDemoWeatherRecords(50).filter(
+      (w) =>
+        (w.farmId && scopedFarmIds.has(w.farmId)) ||
+        matchesRegionScope(w.locationName, effectiveRegion)
+    );
     const reviewMap = readStorageJson<Record<string, StoredDemoReview>>(
       DEMO_ADMIN_REVIEWS_KEY,
       {}
     );
-    const farmLocationById = new Map(demoFarms.map((f) => [f.id, f.location]));
+    const farmLocationById = new Map(scopedFarms.map((f) => [f.id, f.location]));
     const diagnosisFarmLocations = new Map<string, string>();
 
     const reviews: AdminDiagnosisReviewItem[] = demoDiagnoses.map((d) => {
@@ -478,23 +503,28 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardBundle> {
       {
         id: DEMO_ADMIN_ID,
         fullName: DEMO_ADMIN_NAME,
-        defaultLocation: 'Lembang, Jawa Barat',
+        defaultLocation: effectiveRegion,
         role: 'admin' as UserRole,
+        assignedRegion: effectiveRegion,
         farmCount: 0,
         diagnosisCount: 0,
         createdAt: now,
         updatedAt: now,
       },
-      {
-        id: DEMO_USER_ID,
-        fullName: DEMO_USER_NAME,
-        defaultLocation: 'Lembang, Jawa Barat',
-        role: 'farmer' as UserRole,
-        farmCount: demoFarms.length,
-        diagnosisCount: demoDiagnoses.length,
-        createdAt: now,
-        updatedAt: now,
-      },
+      ...(matchesRegionScope('Lembang, Jawa Barat', effectiveRegion)
+        ? [
+            {
+              id: DEMO_USER_ID,
+              fullName: DEMO_USER_NAME,
+              defaultLocation: 'Lembang, Jawa Barat',
+              role: 'farmer' as UserRole,
+              farmCount: scopedFarms.length,
+              diagnosisCount: demoDiagnoses.length,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ]
+        : []),
     ];
 
     const ownerNameByUserId = new Map<string, string>([
@@ -503,7 +533,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardBundle> {
     ]);
 
     const farmDirectory = buildFarmDirectory({
-      rawFarms: demoFarms.map((f) => ({
+      rawFarms: scopedFarms.map((f) => ({
         id: f.id,
         user_id: f.userId,
         name: f.name,
@@ -519,17 +549,22 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardBundle> {
     });
 
     const recommendations = seedDemoRecommendations();
-    const broadcasts = readDemoBroadcasts();
+    const broadcasts = readDemoBroadcasts().filter(
+      (b) =>
+        b.targetRegion.toLowerCase() === ALL_REGIONS_LABEL.toLowerCase() ||
+        matchesRegionScope(b.targetRegion, effectiveRegion)
+    );
 
     const overview = buildOverviewFromRecords({
       farmers,
-      farms: demoFarms.map((f) => ({ id: f.id, location: f.location })),
+      farms: scopedFarms.map((f) => ({ id: f.id, location: f.location })),
       reviews,
       diagnosisFarmLocations,
     });
 
     return {
       mode: 'demo',
+      regionScope: effectiveRegion,
       overview,
       farms: farmDirectory,
       reviews,
@@ -638,11 +673,34 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardBundle> {
     }));
   }
 
-  const rawFarms = (farmsRes.data ?? []) as RawFarm[];
-  const rawDiagnoses = (diagnosesRes.data ?? []) as RawDiagnosis[];
+  const allRawFarms = (farmsRes.data ?? []) as RawFarm[];
+  const rawFarms = allRawFarms.filter((f) =>
+    matchesRegionScope(f.location, effectiveRegion)
+  );
+  const scopedFarmIdSet = new Set(rawFarms.map((f) => f.id));
+
+  const profileLocationMap = new Map<string, string>();
+  rawProfiles.forEach((p) => {
+    profileLocationMap.set(p.id, p.default_location?.trim() ?? '');
+  });
+
+  const allRawDiagnoses = (diagnosesRes.data ?? []) as RawDiagnosis[];
+  const rawDiagnoses = allRawDiagnoses.filter((d) => {
+    if (d.farm_id) return scopedFarmIdSet.has(d.farm_id);
+    return matchesRegionScope(
+      profileLocationMap.get(d.user_id) ?? '',
+      effectiveRegion
+    );
+  });
   const rawWeather = (
     weatherRes.error ? [] : (weatherRes.data ?? [])
   ) as RawWeather[];
+
+  broadcasts = broadcasts.filter(
+    (b) =>
+      b.targetRegion.toLowerCase() === ALL_REGIONS_LABEL.toLowerCase() ||
+      matchesRegionScope(b.targetRegion, effectiveRegion)
+  );
 
   const profileNameMap = new Map<string, string>();
   rawProfiles.forEach((p) => {
@@ -751,6 +809,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardBundle> {
 
   return {
     mode: 'live',
+    regionScope: effectiveRegion,
     overview,
     farms: farmDirectory,
     reviews,
@@ -1280,7 +1339,7 @@ export function printAdminMonitoringReportPdf(
 <body>
   <div class="head">
     <div>
-      <h1>PANENPULSE · Laporan Monitoring Ekosistem</h1>
+      <h1>PANENPULSE · Laporan Monitoring Wilayah (${escapeHtml(bundle.regionScope)})</h1>
       <div class="sub">Rekap Kesehatan Kebun, Distribusi Penyakit Daun &amp; Status Kurasi AI</div>
     </div>
     <div class="sub">Dicetak: ${escapeHtml(formatIndonesianDate(bundle.fetchedAt))}</div>

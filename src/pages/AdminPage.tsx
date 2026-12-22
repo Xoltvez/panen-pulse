@@ -43,7 +43,10 @@ import { Input } from '@/components/ui/Input';
 import { ResponsiveModal } from '@/components/ui/ResponsiveModal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { DISEASE_GUIDES } from '@/data/diseases';
+import { ALL_REGIONS_LABEL } from '@/data/regions';
 import { useAuth } from '@/hooks/useAuth';
+import { setDemoAdminRegion } from '@/services/demoAccountService';
+import { listDemoAgencies } from '@/services/superAdminService';
 import {
   createBroadcastAlert,
   deleteBroadcastAlert,
@@ -270,8 +273,13 @@ export function AdminAccessGate() {
 }
 
 export function AdminPage({ section }: { section: AdminSection }) {
-  const { user, isAdmin, isDemo, signOut } = useAuth();
+  const { user, isAdmin, isDemo, assignedRegion, signOut } = useAuth();
   const navigate = useNavigate();
+
+  const effectiveRegion = assignedRegion?.trim() || ALL_REGIONS_LABEL;
+  const isRegionLocked =
+    effectiveRegion.toLowerCase() !== ALL_REGIONS_LABEL.toLowerCase();
+  const demoAgencies = useMemo(() => (isDemo ? listDemoAgencies() : []), [isDemo]);
 
   const [bundle, setBundle] = useState<AdminDashboardBundle | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -308,12 +316,16 @@ export function AdminPage({ section }: { section: AdminSection }) {
 
   // Broadcast alert creation state
   const [alertTitle, setAlertTitle] = useState('');
-  const [alertRegion, setAlertRegion] = useState('Semua Wilayah');
+  const [alertRegion, setAlertRegion] = useState(effectiveRegion);
   const [alertSeverity, setAlertSeverity] =
     useState<AdminBroadcastSeverity>('warning');
   const [alertMessage, setAlertMessage] = useState('');
   const [savingAlert, setSavingAlert] = useState(false);
   const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAlertRegion(effectiveRegion);
+  }, [effectiveRegion]);
 
   // Recommendation editor modal state
   const [editingRec, setEditingRec] = useState<SupabaseRecommendation | null>(
@@ -331,7 +343,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const data = await fetchAdminDashboardData();
+      const data = await fetchAdminDashboardData(assignedRegion);
       setBundle(data);
     } catch (err) {
       setErrorMsg(
@@ -342,7 +354,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
     } finally {
       setIsLoading(false);
     }
-  }, [isAdmin]);
+  }, [isAdmin, assignedRegion]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -486,12 +498,12 @@ export function AdminPage({ section }: { section: AdminSection }) {
         title: alertTitle,
         message: alertMessage,
         severity: alertSeverity,
-        targetRegion: alertRegion,
+        targetRegion: isRegionLocked ? effectiveRegion : alertRegion,
         createdBy: user.id,
       });
       setAlertTitle('');
       setAlertMessage('');
-      setAlertRegion('Semua Wilayah');
+      setAlertRegion(effectiveRegion);
       setAlertSeverity('warning');
       await loadData();
       setFeedbackBanner({
@@ -626,6 +638,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
             {meta.title}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#5E6D64]">
+            Wilayah kerja: <strong className="text-[#174C38]">{effectiveRegion}</strong> ·{' '}
             {meta.subtitle}
           </p>
         </div>
@@ -1262,8 +1275,9 @@ export function AdminPage({ section }: { section: AdminSection }) {
               />
               <Input
                 label="Target Wilayah"
-                placeholder="Mis. Lembang, Jawa Barat atau Semua Wilayah"
-                value={alertRegion}
+                placeholder="Mis. Banyumas, Jawa Tengah atau Semua Wilayah"
+                value={isRegionLocked ? effectiveRegion : alertRegion}
+                disabled={isRegionLocked}
                 onChange={(e) => setAlertRegion(e.target.value)}
               />
               <div>
@@ -1662,14 +1676,45 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 </strong>
               </p>
               <p className="text-[#5E6D64]">
+                Wilayah Kerja:{' '}
+                <strong className="text-[#174C38]">{effectiveRegion}</strong>
+              </p>
+              <p className="text-[#5E6D64]">
                 Mode:{' '}
                 <strong className="text-[#18231D]">
                   {isDemo
-                    ? 'Demo Admin Lokal (Sandbox)'
+                    ? 'Demo Dinas Lokal (Sandbox)'
                     : 'Produksi Supabase RLS + Realtime'}
                 </strong>
               </p>
             </div>
+            {isDemo && demoAgencies.length > 0 && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#18231D]">
+                  Ganti Wilayah Unit Dinas Demo (untuk Uji Coba)
+                </label>
+                <select
+                  value={effectiveRegion}
+                  onChange={(e) => {
+                    setDemoAdminRegion(e.target.value);
+                    setFeedbackBanner({
+                      type: 'success',
+                      message: `Wilayah kerja Demo Dinas diubah ke ${e.target.value}.`,
+                    });
+                  }}
+                  className="w-full rounded-xl border border-[#DCE5DF] bg-white px-3 py-2 text-xs font-semibold text-[#174C38] focus:border-[#174C38] focus:outline-none"
+                >
+                  <option value={ALL_REGIONS_LABEL}>
+                    {ALL_REGIONS_LABEL} (Nasional)
+                  </option>
+                  {demoAgencies.map((agency) => (
+                    <option key={agency.id} value={agency.region}>
+                      {agency.agencyName} ({agency.region})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <Button
               type="button"
               variant="danger"

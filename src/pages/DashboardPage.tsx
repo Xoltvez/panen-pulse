@@ -23,6 +23,7 @@ import {
 import { WeatherIllustration } from "@/components/ui/WeatherIllustration";
 import { DiseaseLeafIllustration } from "@/components/ui/DiseaseLeafIllustration";
 import { DISEASE_GUIDES } from "@/data/diseases";
+import { matchesRegionScope } from "@/data/regions";
 import { triggerAppTour } from "@/lib/appTour";
 import { useAuth } from "@/hooks/useAuth";
 import { useBentoReveal } from "@/hooks/useBentoReveal";
@@ -304,7 +305,17 @@ export function DashboardPage() {
         </p>
       )}
       {broadcasts
-        .filter((alert) => !dismissedBroadcastIds.includes(alert.id))
+        .filter((alert) => {
+          if (dismissedBroadcastIds.includes(alert.id)) return false;
+          const farmerLocations = [
+            ...farms.map((f) => f.location),
+            profileLocation,
+          ].filter(Boolean);
+          if (farmerLocations.length === 0) return true;
+          return farmerLocations.some((loc) =>
+            matchesRegionScope(loc, alert.targetRegion),
+          );
+        })
         .map((alert) => {
           const toneClasses =
             alert.severity === "danger"

@@ -17,6 +17,7 @@ import {
   type AdminAuditCategory,
   type AdminAuditLogItem,
   type AdminFarmerItem,
+  type AgriculturalAgencyItem,
   type ModelMetadata,
   type ModelVersionRecord,
   type TomatoDiseaseClass,
@@ -25,12 +26,14 @@ import {
 
 const DEMO_SA_USERS_KEY = 'panenpulse_demo_sa_users_v1';
 const DEMO_SA_MODELS_KEY = 'panenpulse_demo_sa_models_v1';
+const DEMO_SA_AGENCIES_KEY = 'panenpulse_demo_sa_agencies_v1';
 const DEMO_AUDIT_LOGS_KEY = 'panenpulse_demo_audit_logs_v1';
 const SUPER_ADMIN_DATA_CHANGED_EVENT = 'panenpulse:superadmin-data-changed';
 
 export interface SuperAdminDashboardBundle {
   mode: 'live' | 'demo';
   users: AdminFarmerItem[];
+  agencies: AgriculturalAgencyItem[];
   modelVersions: ModelVersionRecord[];
   auditLogs: AdminAuditLogItem[];
   totalFarms: number;
@@ -45,6 +48,17 @@ interface RawProfile {
   full_name: string | null;
   default_location: string | null;
   role?: string | null;
+  assigned_region?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RawAgency {
+  id: string;
+  agency_name: string;
+  official_email: string;
+  region: string;
+  is_active: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -192,6 +206,42 @@ async function seedDemoModelVersions(): Promise<ModelVersionRecord[]> {
   return [record];
 }
 
+function seedDemoAgencies(): AgriculturalAgencyItem[] {
+  const stored = readJson<AgriculturalAgencyItem[] | null>(
+    DEMO_SA_AGENCIES_KEY,
+    null
+  );
+  if (stored && stored.length > 0) return stored;
+
+  const now = new Date().toISOString();
+  const initial: AgriculturalAgencyItem[] = [
+    {
+      id: 'demo-agency-lembang',
+      agencyName: 'Dinas Pertanian Bandung Barat (Lembang)',
+      officialEmail: 'dinas-demo@panenpulse.id',
+      region: 'Lembang, Jawa Barat',
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'demo-agency-banyumas',
+      agencyName: 'Dinas Pertanian Kab. Banyumas',
+      officialEmail: 'dinas.banyumas@panenpulse.id',
+      region: 'Banyumas, Jawa Tengah',
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+  writeJson(DEMO_SA_AGENCIES_KEY, initial);
+  return initial;
+}
+
+export function listDemoAgencies(): AgriculturalAgencyItem[] {
+  return seedDemoAgencies().filter((a) => a.isActive);
+}
+
 function seedDemoUsers(
   farmCount: number,
   diagnosisCount: number
@@ -202,6 +252,7 @@ function seedDemoUsers(
       fullName: string;
       defaultLocation: string;
       role: UserRole;
+      assignedRegion?: string | null;
       createdAt: string;
     }> | null
   >(DEMO_SA_USERS_KEY, null);
@@ -216,6 +267,7 @@ function seedDemoUsers(
             fullName: DEMO_SUPER_ADMIN_NAME,
             defaultLocation: 'Pusat Sistem PANENPULSE',
             role: 'super_admin' as UserRole,
+            assignedRegion: null,
             createdAt: now,
           },
           {
@@ -223,6 +275,7 @@ function seedDemoUsers(
             fullName: DEMO_ADMIN_NAME,
             defaultLocation: 'Lembang, Jawa Barat',
             role: 'admin' as UserRole,
+            assignedRegion: 'Lembang, Jawa Barat',
             createdAt: now,
           },
           {
@@ -230,6 +283,7 @@ function seedDemoUsers(
             fullName: DEMO_USER_NAME,
             defaultLocation: 'Lembang, Jawa Barat',
             role: 'farmer' as UserRole,
+            assignedRegion: null,
             createdAt: now,
           },
         ];
@@ -240,6 +294,7 @@ function seedDemoUsers(
 
   return base.map((u) => ({
     ...u,
+    assignedRegion: u.assignedRegion ?? (u.role === 'admin' ? u.defaultLocation : null),
     farmCount: u.id === DEMO_USER_ID ? farmCount : 0,
     diagnosisCount: u.id === DEMO_USER_ID ? diagnosisCount : 0,
     updatedAt: now,
@@ -251,6 +306,7 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
     const demoFarms = listDemoFarms();
     const demoDiagnoses = listDemoDiagnoses(100);
     const users = seedDemoUsers(demoFarms.length, demoDiagnoses.length);
+    const agencies = seedDemoAgencies();
     const modelVersions = await seedDemoModelVersions();
     const auditLogs = readJson<AdminAuditLogItem[]>(DEMO_AUDIT_LOGS_KEY, []);
     const demoBroadcasts = readJson<Array<{ isActive?: boolean }>>(
@@ -261,6 +317,7 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
     return {
       mode: 'demo',
       users,
+      agencies,
       modelVersions,
       auditLogs,
       totalFarms: demoFarms.length,
@@ -284,10 +341,13 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
     modelsRes,
     auditRes,
     broadcastsRes,
+    agenciesRes,
   ] = await Promise.all([
     supabase
       .from('farmer_profiles')
-      .select('id, full_name, default_location, role, created_at, updated_at')
+      .select(
+        'id, full_name, default_location, role, assigned_region, created_at, updated_at'
+      )
       .order('created_at', { ascending: false }),
     supabase.from('farms').select('id, user_id'),
     supabase.from('diagnoses').select('id, user_id'),
@@ -302,9 +362,26 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
       .order('created_at', { ascending: false })
       .limit(150),
     supabase.from('admin_broadcasts').select('id').eq('is_active', true),
+    supabase
+      .from('agricultural_agencies')
+      .select('*')
+      .order('created_at', { ascending: false }),
   ]);
 
-  if (profilesRes.error) throw new Error(profilesRes.error.message);
+  let rawProfiles: RawProfile[] = [];
+  if (profilesRes.error) {
+    const fallback = await supabase
+      .from('farmer_profiles')
+      .select('id, full_name, default_location, role, created_at, updated_at')
+      .order('created_at', { ascending: false });
+    if (fallback.error) throw new Error(fallback.error.message);
+    rawProfiles = (fallback.data ?? []) as RawProfile[];
+    schemaNotice =
+      'Kolom assigned_region belum tersedia di Supabase. Jalankan migrasi supabase/migrations/20261222_admin_dashboard.sql.';
+  } else {
+    rawProfiles = (profilesRes.data ?? []) as RawProfile[];
+  }
+
   if (farmsRes.error) throw new Error(farmsRes.error.message);
   if (diagnosesRes.error) throw new Error(diagnosesRes.error.message);
   if (modelsRes.error) throw new Error(modelsRes.error.message);
@@ -312,7 +389,8 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
   let auditLogs: AdminAuditLogItem[] = [];
   if (auditRes.error) {
     schemaNotice =
-      'Tabel admin_audit_logs belum tersedia di Supabase. Jalankan supabase/migrations/20261222_admin_dashboard.sql untuk mengaktifkan log audit.';
+      schemaNotice ??
+      'Tabel admin_audit_logs belum tersedia di Supabase. Jalankan supabase/migrations/20261222_admin_dashboard.sql.';
   } else {
     auditLogs = ((auditRes.data ?? []) as RawAuditLog[]).map((row) => ({
       id: row.id,
@@ -324,6 +402,23 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
       targetLabel: row.target_label,
       details: row.details,
       createdAt: row.created_at,
+    }));
+  }
+
+  let agencies: AgriculturalAgencyItem[] = [];
+  if (agenciesRes.error) {
+    schemaNotice =
+      schemaNotice ??
+      'Tabel agricultural_agencies belum tersedia di Supabase. Jalankan supabase/migrations/20261222_admin_dashboard.sql untuk mengelola unit Dinas Pertanian per wilayah.';
+  } else {
+    agencies = ((agenciesRes.data ?? []) as RawAgency[]).map((row) => ({
+      id: row.id,
+      agencyName: row.agency_name,
+      officialEmail: row.official_email,
+      region: row.region,
+      isActive: Boolean(row.is_active),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
     }));
   }
 
@@ -342,18 +437,17 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
     diagCountByUser.set(d.user_id, (diagCountByUser.get(d.user_id) ?? 0) + 1)
   );
 
-  const users: AdminFarmerItem[] = ((profilesRes.data ?? []) as RawProfile[]).map(
-    (p) => ({
-      id: p.id,
-      fullName: p.full_name?.trim() || 'Belum mengisi nama',
-      defaultLocation: p.default_location?.trim() || 'Belum diatur',
-      role: normalizeRole(p.role),
-      farmCount: farmCountByUser.get(p.id) ?? 0,
-      diagnosisCount: diagCountByUser.get(p.id) ?? 0,
-      createdAt: p.created_at,
-      updatedAt: p.updated_at,
-    })
-  );
+  const users: AdminFarmerItem[] = rawProfiles.map((p) => ({
+    id: p.id,
+    fullName: p.full_name?.trim() || 'Belum mengisi nama',
+    defaultLocation: p.default_location?.trim() || 'Belum diatur',
+    role: normalizeRole(p.role),
+    assignedRegion: p.assigned_region ?? null,
+    farmCount: farmCountByUser.get(p.id) ?? 0,
+    diagnosisCount: diagCountByUser.get(p.id) ?? 0,
+    createdAt: p.created_at,
+    updatedAt: p.updated_at,
+  }));
 
   const modelVersions: ModelVersionRecord[] = (
     (modelsRes.data ?? []) as RawModelVersion[]
@@ -378,6 +472,7 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
   return {
     mode: 'live',
     users,
+    agencies,
     modelVersions,
     auditLogs,
     totalFarms: farmRows.length,
@@ -395,6 +490,7 @@ export async function setAccountRole(input: {
   targetName: string;
   previousRole: UserRole;
   nextRole: UserRole;
+  assignedRegion?: string | null;
   actorId: string;
   actorName: string;
 }): Promise<void> {
@@ -407,6 +503,11 @@ export async function setAccountRole(input: {
     );
   }
 
+  const nextRegion =
+    input.nextRole === 'admin'
+      ? input.assignedRegion?.trim() || 'Semua Wilayah'
+      : null;
+
   if (isDemoSuperAdminActive()) {
     const stored = readJson<
       Array<{
@@ -414,21 +515,24 @@ export async function setAccountRole(input: {
         fullName: string;
         defaultLocation: string;
         role: UserRole;
+        assignedRegion?: string | null;
         createdAt: string;
       }>
     >(DEMO_SA_USERS_KEY, []);
     const next = stored.map((u) =>
-      u.id === input.targetUserId ? { ...u, role: input.nextRole } : u
+      u.id === input.targetUserId
+        ? { ...u, role: input.nextRole, assignedRegion: nextRegion }
+        : u
     );
     writeJson(DEMO_SA_USERS_KEY, next);
   } else {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
     const { error } = await supabase
       .from('farmer_profiles')
-      .update({ role: input.nextRole })
+      .update({ role: input.nextRole, assigned_region: nextRegion })
       .eq('id', input.targetUserId);
     if (error) {
-      throw new Error(`Gagal mengubah peran pengguna: ${error.message}`);
+      throw new Error(`Gagal mengubah peran/wilayah pengguna: ${error.message}`);
     }
   }
 
@@ -437,9 +541,176 @@ export async function setAccountRole(input: {
     actorName: input.actorName,
     actorRole: 'super_admin',
     category: 'role',
-    action: 'Ubah Peran Akun',
+    action: 'Atur Peran & Wilayah Akun',
     targetLabel: input.targetName,
-    details: `${input.previousRole} -> ${input.nextRole}`,
+    details:
+      input.nextRole === 'admin'
+        ? `${input.previousRole} -> admin (Wilayah: ${nextRegion})`
+        : `${input.previousRole} -> ${input.nextRole}`,
+  });
+}
+
+export async function createAgriculturalAgency(input: {
+  agencyName: string;
+  officialEmail: string;
+  region: string;
+  actorId: string;
+  actorName: string;
+}): Promise<AgriculturalAgencyItem> {
+  const agencyName = input.agencyName.trim();
+  const officialEmail = input.officialEmail.trim().toLowerCase();
+  const region = input.region.trim();
+
+  if (!agencyName || !officialEmail || !region) {
+    throw new Error('Nama Dinas, email resmi, dan wilayah kerja wajib diisi.');
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail)) {
+    throw new Error('Format email resmi Dinas belum valid.');
+  }
+
+  const now = new Date().toISOString();
+  let created: AgriculturalAgencyItem;
+
+  if (isDemoSuperAdminActive()) {
+    const existing = seedDemoAgencies();
+    if (
+      existing.some(
+        (a) => a.officialEmail.toLowerCase() === officialEmail
+      )
+    ) {
+      throw new Error('Email Dinas tersebut sudah terdaftar.');
+    }
+    created = {
+      id: generateId('demo-agency'),
+      agencyName,
+      officialEmail,
+      region,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    writeJson(DEMO_SA_AGENCIES_KEY, [created, ...existing]);
+  } else {
+    if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
+    const { data, error } = await supabase
+      .from('agricultural_agencies')
+      .insert({
+        agency_name: agencyName,
+        official_email: officialEmail,
+        region,
+        is_active: true,
+        created_by: input.actorId,
+      })
+      .select('*')
+      .single();
+    if (error || !data) {
+      throw new Error(
+        `Gagal menambahkan unit Dinas (${error?.message ?? 'unknown'}). Pastikan migrasi SQL terbaru sudah dijalankan.`
+      );
+    }
+    const row = data as RawAgency;
+    created = {
+      id: row.id,
+      agencyName: row.agency_name,
+      officialEmail: row.official_email,
+      region: row.region,
+      isActive: Boolean(row.is_active),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  await recordAuditLog({
+    actorId: input.actorId,
+    actorName: input.actorName,
+    actorRole: 'super_admin',
+    category: 'role',
+    action: 'Tambah Unit Dinas Pertanian',
+    targetLabel: `${agencyName} (${region})`,
+    details: `Email resmi: ${officialEmail}`,
+  });
+
+  return created;
+}
+
+export async function updateAgriculturalAgency(input: {
+  id: string;
+  agencyName: string;
+  region: string;
+  isActive: boolean;
+  actorId: string;
+  actorName: string;
+}): Promise<void> {
+  const agencyName = input.agencyName.trim();
+  const region = input.region.trim();
+
+  if (isDemoSuperAdminActive()) {
+    const next = seedDemoAgencies().map((a) =>
+      a.id === input.id
+        ? {
+            ...a,
+            agencyName,
+            region,
+            isActive: input.isActive,
+            updatedAt: new Date().toISOString(),
+          }
+        : a
+    );
+    writeJson(DEMO_SA_AGENCIES_KEY, next);
+  } else {
+    if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
+    const { error } = await supabase
+      .from('agricultural_agencies')
+      .update({
+        agency_name: agencyName,
+        region,
+        is_active: input.isActive,
+      })
+      .eq('id', input.id);
+    if (error) {
+      throw new Error(`Gagal memperbarui unit Dinas: ${error.message}`);
+    }
+  }
+
+  await recordAuditLog({
+    actorId: input.actorId,
+    actorName: input.actorName,
+    actorRole: 'super_admin',
+    category: 'role',
+    action: 'Perbarui Unit Dinas Pertanian',
+    targetLabel: `${agencyName} (${region})`,
+    details: input.isActive ? 'Status: Aktif' : 'Status: Nonaktif',
+  });
+}
+
+export async function deleteAgriculturalAgency(input: {
+  id: string;
+  agencyName: string;
+  actorId: string;
+  actorName: string;
+}): Promise<void> {
+  if (isDemoSuperAdminActive()) {
+    const next = seedDemoAgencies().filter((a) => a.id !== input.id);
+    writeJson(DEMO_SA_AGENCIES_KEY, next);
+  } else {
+    if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
+    const { error } = await supabase
+      .from('agricultural_agencies')
+      .delete()
+      .eq('id', input.id);
+    if (error) {
+      throw new Error(`Gagal menghapus unit Dinas: ${error.message}`);
+    }
+  }
+
+  await recordAuditLog({
+    actorId: input.actorId,
+    actorName: input.actorName,
+    actorRole: 'super_admin',
+    category: 'role',
+    action: 'Hapus Unit Dinas Pertanian',
+    targetLabel: input.agencyName,
+    details: null,
   });
 }
 
