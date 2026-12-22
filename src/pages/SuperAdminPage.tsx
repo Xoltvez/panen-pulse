@@ -10,7 +10,6 @@ import {
   MapPin,
   Moon,
   Plus,
-  RefreshCw,
   ScrollText,
   Search,
   ShieldAlert,
@@ -613,38 +612,28 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
           </p>
         </div>
 
-        {section !== 'settings' && (
+        {(section === 'users' || section === 'models') && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {section === 'users' && (
               <Button
                 type="button"
                 size="sm"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => setAddAgencyOpen(true)}
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Tambah Dinas Pertanian</span>
+                Tambah Dinas Pertanian
               </Button>
             )}
             {section === 'models' && (
               <Button
                 type="button"
                 size="sm"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => setAddModelOpen(true)}
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Daftarkan Versi</span>
+                Daftarkan Versi
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadData()}
-              isLoading={isLoading}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Segarkan Data</span>
-            </Button>
           </div>
         )}
       </div>
@@ -877,10 +866,10 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                 type="button"
                 size="sm"
                 variant="outline"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => setAddAgencyOpen(true)}
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Tambah Dinas</span>
+                Tambah Dinas
               </Button>
             </div>
 
@@ -1165,23 +1154,23 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                       type="button"
                       size="sm"
                       isLoading={savingModel}
+                      leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
                       onClick={() => void handleActivateModel(model)}
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>Aktifkan</span>
+                      Aktifkan
                     </Button>
                   )}
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
+                    leftIcon={<Edit3 className="h-3.5 w-3.5" />}
                     onClick={() => {
                       setEditingModel(model);
                       setModelNotesDraft(model.notes ?? '');
                     }}
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span>Edit Catatan</span>
+                    Edit Catatan
                   </Button>
                 </div>
               </div>
@@ -1226,6 +1215,7 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                 type="button"
                 size="sm"
                 variant="outline"
+                leftIcon={<Download className="h-3.5 w-3.5" />}
                 onClick={() => {
                   const n = exportAuditLogsCsv(filteredAuditLogs);
                   setFeedbackBanner({
@@ -1234,8 +1224,7 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                   });
                 }}
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>Ekspor Audit CSV</span>
+                Ekspor Audit CSV
               </Button>
             </div>
           </Card>

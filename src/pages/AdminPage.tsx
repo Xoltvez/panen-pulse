@@ -14,7 +14,6 @@ import {
   MapPin,
   Megaphone,
   Moon,
-  RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -632,31 +631,15 @@ export function AdminPage({ section }: { section: AdminSection }) {
   return (
     <div className="space-y-5 min-w-0">
       {/* Section Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#18231D]">
-            {meta.title}
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-[#5E6D64]">
-            Wilayah kerja: <strong className="text-[#174C38]">{effectiveRegion}</strong> ·{' '}
-            {meta.subtitle}
-          </p>
-        </div>
-
-        {section !== 'settings' && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadData()}
-              isLoading={isLoading}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Segarkan Data</span>
-            </Button>
-          </div>
-        )}
+      <div className="min-w-0">
+        <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#18231D]">
+          {meta.title}
+        </h1>
+        <p className="mt-1 text-xs sm:text-sm text-[#5E6D64]">
+          Wilayah kerja:{' '}
+          <strong className="text-[#174C38]">{effectiveRegion}</strong> ·{' '}
+          {meta.subtitle}
+        </p>
       </div>
 
       {/* Notices */}
@@ -1009,6 +992,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
                   type="button"
                   size="sm"
                   variant="outline"
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
                   onClick={() => {
                     const count = exportFarmsDirectoryCsv(filteredFarms);
                     setFeedbackBanner({
@@ -1017,8 +1001,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
                     });
                   }}
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Ekspor CSV</span>
+                  Ekspor CSV
                 </Button>
               </div>
             </div>
@@ -1230,19 +1213,21 @@ export function AdminPage({ section }: { section: AdminSection }) {
                             size="sm"
                             variant="outline"
                             isLoading={isBusy}
+                            leftIcon={
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#174C38]" />
+                            }
                             onClick={() => void handleQuickApprove(item)}
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#174C38]" />
-                            <span>Setujui</span>
+                            Setujui
                           </Button>
                         )}
                         <Button
                           type="button"
                           size="sm"
+                          leftIcon={<Edit3 className="h-3.5 w-3.5" />}
                           onClick={() => openReviewModal(item)}
                         >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          <span>Tinjau / Koreksi</span>
+                          Tinjau / Koreksi
                         </Button>
                       </div>
                     </div>
@@ -1446,10 +1431,10 @@ export function AdminPage({ section }: { section: AdminSection }) {
                     type="button"
                     size="sm"
                     variant="outline"
+                    leftIcon={<Edit3 className="h-3.5 w-3.5" />}
                     onClick={() => openRecEditor(rec)}
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span>Edit</span>
+                    Edit
                   </Button>
                 </div>
 
@@ -1510,6 +1495,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 type="button"
                 size="sm"
                 className="flex-1"
+                leftIcon={<Download className="h-3.5 w-3.5" />}
                 onClick={() => {
                   const n = exportCuratedDatasetCsv(bundle.reviews);
                   setFeedbackBanner({
@@ -1518,14 +1504,14 @@ export function AdminPage({ section }: { section: AdminSection }) {
                   });
                 }}
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>CSV</span>
+                CSV
               </Button>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 className="flex-1"
+                leftIcon={<Download className="h-3.5 w-3.5" />}
                 onClick={() => {
                   const n = exportCuratedDatasetJson(bundle.reviews);
                   setFeedbackBanner({
@@ -1534,8 +1520,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
                   });
                 }}
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>JSON</span>
+                JSON
               </Button>
             </div>
           </Card>
@@ -1565,6 +1550,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
               type="button"
               size="sm"
               className="w-full"
+              leftIcon={<Download className="h-3.5 w-3.5" />}
               onClick={() => {
                 const n = exportFarmsDirectoryCsv(bundle.farms);
                 setFeedbackBanner({
@@ -1573,8 +1559,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 });
               }}
             >
-              <Download className="h-3.5 w-3.5" />
-              <span>Unduh Rekap Kebun (CSV)</span>
+              Unduh Rekap Kebun (CSV)
             </Button>
           </Card>
 
@@ -1603,10 +1588,10 @@ export function AdminPage({ section }: { section: AdminSection }) {
               type="button"
               size="sm"
               className="w-full"
+              leftIcon={<FileText className="h-3.5 w-3.5" />}
               onClick={() => printAdminMonitoringReportPdf(bundle)}
             >
-              <FileText className="h-3.5 w-3.5" />
-              <span>Cetak / Simpan PDF A4</span>
+              Cetak / Simpan PDF A4
             </Button>
           </Card>
         </div>
