@@ -5,24 +5,43 @@ import { ensureFarmerProfile } from '@/services/profileService';
 import { clearAllDataCache } from '@/lib/dataCache';
 import {
   buildDemoUser,
+  DEMO_ADMIN_ID,
   DEMO_AUTH_CHANGE_EVENT,
+  DEMO_USER_ID,
   disableDemoSession,
+  enableDemoAdminSession,
   enableDemoSession,
+  getDemoRole,
   isDemoModeActive,
 } from '@/services/demoAccountService';
+import type { UserRole } from '@/types/domain';
 import { AuthContext } from './authContext';
+
+function resolveMetadataRole(session: Session | null): UserRole {
+  const appRole = session?.user?.app_metadata?.role;
+  if (appRole === 'admin') return 'admin';
+  return 'farmer';
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [dbRole, setDbRole] = useState<UserRole>('farmer');
   const [isDemo, setIsDemo] = useState<boolean>(() => isDemoModeActive());
+  const [demoRole, setDemoRole] = useState<UserRole>(() => getDemoRole());
   const [isLoading, setIsLoading] = useState<boolean>(
     () => isSupabaseConfigured && !isDemoModeActive()
   );
   const lastUserIdRef = useRef<string | null>(null);
-  const demoUser = useMemo(() => (isDemo ? buildDemoUser() : null), [isDemo]);
+  const demoUser = useMemo(
+    () => (isDemo ? buildDemoUser(demoRole) : null),
+    [isDemo, demoRole]
+  );
 
   useEffect(() => {
-    const syncDemo = () => setIsDemo(isDemoModeActive());
+    const syncDemo = () => {
+      setIsDemo(isDemoModeActive());
+      setDemoRole(getDemoRole());
+    };
     window.addEventListener(DEMO_AUTH_CHANGE_EVENT, syncDemo);
     window.addEventListener('storage', syncDemo);
     return () => {
@@ -40,14 +59,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let isMounted = true;
 
     const syncProfile = (nextSession: Session | null) => {
-      if (!nextSession?.user) return;
+      if (!nextSession?.user) {
+        if (isMounted) setDbRole('farmer');
+        return;
+      }
+      const metaRole = resolveMetadataRole(nextSession);
       const metaName =
         typeof nextSession.user.user_metadata?.full_name === 'string'
           ? nextSession.user.user_metadata.full_name
           : undefined;
-      ensureFarmerProfile(nextSession.user.id, metaName).catch(() => {
-        // Silent best-effort initialization
-      });
+      ensureFarmerProfile(nextSession.user.id, metaName)
+        .then((profile) => {
+          if (!isMounted) return;
+          if (profile?.role === 'admin' || metaRole === 'admin') {
+            setDbRole('admin');
+          } else {
+            setDbRole('farmer');
+          }
+        })
+        .catch(() => {
+          if (isMounted) setDbRole(metaRole);
+        });
     };
 
     supabase.auth
@@ -66,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (isMounted) {
           setSession(null);
+          setDbRole('farmer');
           setIsLoading(false);
         }
       });
@@ -97,18 +130,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInAsDemo = useCallback(() => {
     clearAllDataCache();
-    enableDemoSession();
+    enableDemoSession('farmer');
     setIsDemo(true);
+    setDemoRole('farmer');
     setIsLoading(false);
-    lastUserIdRef.current = 'demo-farmer-panenpulse';
+    lastUserIdRef.current = DEMO_USER_ID;
+  }, []);
+
+  const signInAsDemoAdmin = useCallback(() => {
+    clearAllDataCache();
+    enableDemoAdminSession();
+    setIsDemo(true);
+    setDemoRole('admin');
+    setIsLoading(false);
+    lastUserIdRef.current = DEMO_ADMIN_ID;
   }, []);
 
   const signOut = useCallback(async () => {
     clearAllDataCache();
     lastUserIdRef.current = null;
+    setDbRole('farmer');
     if (isDemoModeActive()) {
       disableDemoSession();
       setIsDemo(false);
+      setDemoRole('farmer');
     }
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -116,16 +161,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const activeUser = session?.user ?? demoUser;
   const activeIsDemo = !session?.user && isDemo;
+  const userRole: UserRole = session?.user
+    ? dbRole
+    : activeIsDemo
+      ? demoRole
+      : 'farmer';
+  const isAdmin = Boolean(activeUser) && userRole === 'admin';
 
   return (
     <AuthContext.Provider
       value={{
         user: activeUser,
         session,
+        userRole,
+        isAdmin,
         isLoading,
         isConfigured: isSupabaseConfigured || activeIsDemo,
         isDemo: activeIsDemo,
         signInAsDemo,
+        signInAsDemoAdmin,
         signOut,
       }}
     >

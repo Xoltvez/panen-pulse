@@ -460,3 +460,194 @@ set architecture = excluded.architecture,
     model_size_mb = excluded.model_size_mb,
     notes = excluded.notes,
     is_active = excluded.is_active;
+
+-- ----------------------------------------------------------------------------
+-- 11. ADMIN ROLE-BASED ACCESS & HUMAN-IN-THE-LOOP CURATION
+-- ----------------------------------------------------------------------------
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+alter table public.farmer_profiles
+  add column if not exists role text not null default 'farmer'
+  check (role in ('farmer', 'admin'));
+
+create index if not exists idx_farmer_profiles_role on public.farmer_profiles (role);
+
+create or replace function private.is_panenpulse_admin()
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.farmer_profiles
+    where id = (select auth.uid())
+      and role = 'admin'
+  );
+$$;
+
+create or replace function private.get_my_farmer_role()
+returns text
+language sql
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (
+      select role
+      from public.farmer_profiles
+      where id = (select auth.uid())
+    ),
+    'farmer'
+  );
+$$;
+
+revoke execute on function private.is_panenpulse_admin() from public, anon, authenticated, service_role;
+revoke execute on function private.get_my_farmer_role() from public, anon, authenticated, service_role;
+
+drop policy if exists "farmer_profiles_insert_own" on public.farmer_profiles;
+create policy "farmer_profiles_insert_own"
+  on public.farmer_profiles for insert
+  to authenticated
+  with check ((select auth.uid()) = id and role = 'farmer');
+
+drop policy if exists "farmer_profiles_update_own" on public.farmer_profiles;
+create policy "farmer_profiles_update_own"
+  on public.farmer_profiles for update
+  to authenticated
+  using ((select auth.uid()) = id)
+  with check (
+    (select auth.uid()) = id
+    and role = (select private.get_my_farmer_role())
+  );
+
+drop policy if exists "farmer_profiles_admin_select_all" on public.farmer_profiles;
+create policy "farmer_profiles_admin_select_all"
+  on public.farmer_profiles for select
+  to authenticated
+  using ((select private.is_panenpulse_admin()));
+
+drop policy if exists "farmer_profiles_admin_update_all" on public.farmer_profiles;
+create policy "farmer_profiles_admin_update_all"
+  on public.farmer_profiles for update
+  to authenticated
+  using ((select private.is_panenpulse_admin()))
+  with check ((select private.is_panenpulse_admin()));
+
+drop policy if exists "farms_admin_select_all" on public.farms;
+create policy "farms_admin_select_all"
+  on public.farms for select
+  to authenticated
+  using ((select private.is_panenpulse_admin()));
+
+drop policy if exists "diagnoses_admin_select_all" on public.diagnoses;
+create policy "diagnoses_admin_select_all"
+  on public.diagnoses for select
+  to authenticated
+  using ((select private.is_panenpulse_admin()));
+
+drop policy if exists "diagnosis_images_admin_select_all" on public.diagnosis_images;
+create policy "diagnosis_images_admin_select_all"
+  on public.diagnosis_images for select
+  to authenticated
+  using ((select private.is_panenpulse_admin()));
+
+drop policy if exists "weather_records_admin_select_all" on public.weather_records;
+create policy "weather_records_admin_select_all"
+  on public.weather_records for select
+  to authenticated
+  using ((select private.is_panenpulse_admin()));
+
+drop policy if exists "recommendations_admin_insert" on public.recommendations;
+create policy "recommendations_admin_insert"
+  on public.recommendations for insert
+  to authenticated
+  with check ((select private.is_panenpulse_admin()));
+
+drop policy if exists "recommendations_admin_update" on public.recommendations;
+create policy "recommendations_admin_update"
+  on public.recommendations for update
+  to authenticated
+  using ((select private.is_panenpulse_admin()))
+  with check ((select private.is_panenpulse_admin()));
+
+drop policy if exists "model_versions_admin_insert" on public.model_versions;
+create policy "model_versions_admin_insert"
+  on public.model_versions for insert
+  to authenticated
+  with check ((select private.is_panenpulse_admin()));
+
+drop policy if exists "model_versions_admin_update" on public.model_versions;
+create policy "model_versions_admin_update"
+  on public.model_versions for update
+  to authenticated
+  using ((select private.is_panenpulse_admin()))
+  with check ((select private.is_panenpulse_admin()));
+
+create table if not exists public.diagnosis_reviews (
+  id uuid primary key default gen_random_uuid(),
+  diagnosis_id uuid not null unique references public.diagnoses (id) on delete cascade,
+  review_status text not null default 'pending' check (
+    review_status in ('pending', 'approved', 'corrected', 'rejected')
+  ),
+  verified_class text check (
+    verified_class is null or verified_class in (
+      'Healthy',
+      'Early Blight',
+      'Late Blight',
+      'Bacterial Spot',
+      'Leaf Mold',
+      'Target Spot'
+    )
+  ),
+  reviewer_notes text,
+  reviewed_by uuid references auth.users (id) on delete set null,
+  reviewed_at timestamptz not null default timezone('utc', now()),
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_diagnosis_reviews_status on public.diagnosis_reviews (review_status);
+create index if not exists idx_diagnosis_reviews_reviewed_by on public.diagnosis_reviews (reviewed_by);
+
+alter table public.diagnosis_reviews enable row level security;
+
+drop policy if exists "diagnosis_reviews_admin_select" on public.diagnosis_reviews;
+create policy "diagnosis_reviews_admin_select"
+  on public.diagnosis_reviews for select
+  to authenticated
+  using ((select private.is_panenpulse_admin()));
+
+drop policy if exists "diagnosis_reviews_admin_insert" on public.diagnosis_reviews;
+create policy "diagnosis_reviews_admin_insert"
+  on public.diagnosis_reviews for insert
+  to authenticated
+  with check ((select private.is_panenpulse_admin()));
+
+drop policy if exists "diagnosis_reviews_admin_update" on public.diagnosis_reviews;
+create policy "diagnosis_reviews_admin_update"
+  on public.diagnosis_reviews for update
+  to authenticated
+  using ((select private.is_panenpulse_admin()))
+  with check ((select private.is_panenpulse_admin()));
+
+drop policy if exists "diagnosis_reviews_admin_delete" on public.diagnosis_reviews;
+create policy "diagnosis_reviews_admin_delete"
+  on public.diagnosis_reviews for delete
+  to authenticated
+  using ((select private.is_panenpulse_admin()));
+
+drop trigger if exists set_diagnosis_reviews_updated_at on public.diagnosis_reviews;
+create trigger set_diagnosis_reviews_updated_at
+  before update on public.diagnosis_reviews
+  for each row execute function public.panenpulse_set_updated_at();
+
+drop policy if exists "leaf_images_admin_select_all" on storage.objects;
+create policy "leaf_images_admin_select_all"
+  on storage.objects for select
+  to authenticated
+  using (
+    bucket_id = 'leaf-images'
+    and (select private.is_panenpulse_admin())
+  );

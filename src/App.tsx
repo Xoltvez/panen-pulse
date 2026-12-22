@@ -140,6 +140,13 @@ const SettingsPage = lazy(() =>
     "settings",
   ),
 );
+const AdminPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/AdminPage').then((m) => ({ default: m.AdminPage })),
+    'admin'
+  )
+);
 
 const CHROME_PREFIXES = [
   "/dashboard",
@@ -152,6 +159,7 @@ const CHROME_PREFIXES = [
   "/history",
   "/insights",
   "/settings",
+  "/admin",
 ];
 
 function RouteFallback() {
@@ -303,6 +311,7 @@ function AppRoutes() {
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/insights" element={<InsightsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/admin" element={<AdminPage />} />
             </Routes>
           </motion.div>
         </Suspense>

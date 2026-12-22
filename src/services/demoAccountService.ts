@@ -4,6 +4,7 @@ import type {
   Farm,
   InferenceResult,
   UserProfile,
+  UserRole,
   WeatherRecord,
   WeatherSnapshot,
 } from '@/types/domain';
@@ -18,9 +19,13 @@ import {
 export const DEMO_USER_ID = 'demo-farmer-panenpulse';
 export const DEMO_USER_EMAIL = 'demo@panenpulse.id';
 export const DEMO_USER_NAME = 'Petani Demo';
+export const DEMO_ADMIN_ID = 'demo-admin-panenpulse';
+export const DEMO_ADMIN_EMAIL = 'admin-demo@panenpulse.id';
+export const DEMO_ADMIN_NAME = 'Admin Demo (PPL)';
 export const DEMO_DEFAULT_FARM_ID = 'demo-farm-lembang-01';
 
 const DEMO_SESSION_KEY = 'panenpulse_demo_session_v1';
+const DEMO_ROLE_KEY = 'panenpulse_demo_role_v1';
 const DEMO_FARMS_KEY = 'panenpulse_demo_farms_v1';
 const DEMO_DIAGNOSES_KEY = 'panenpulse_demo_diagnoses_v1';
 const DEMO_WEATHER_KEY = 'panenpulse_demo_weather_v1';
@@ -28,13 +33,30 @@ const DEMO_PROFILE_KEY = 'panenpulse_demo_profile_v1';
 
 export const DEMO_AUTH_CHANGE_EVENT = 'panenpulse:demo-auth-changed';
 
-export function buildDemoUser(): User {
+export function getDemoRole(): UserRole {
+  if (typeof window === 'undefined') return 'farmer';
+  try {
+    return window.localStorage.getItem(DEMO_ROLE_KEY) === 'admin'
+      ? 'admin'
+      : 'farmer';
+  } catch {
+    return 'farmer';
+  }
+}
+
+export function isDemoAdminActive(): boolean {
+  return isDemoModeActive() && getDemoRole() === 'admin';
+}
+
+export function buildDemoUser(role?: UserRole): User {
+  const effectiveRole = role ?? getDemoRole();
+  const isAdmin = effectiveRole === 'admin';
   const now = new Date().toISOString();
   return {
-    id: DEMO_USER_ID,
+    id: isAdmin ? DEMO_ADMIN_ID : DEMO_USER_ID,
     aud: 'authenticated',
     role: 'authenticated',
-    email: DEMO_USER_EMAIL,
+    email: isAdmin ? DEMO_ADMIN_EMAIL : DEMO_USER_EMAIL,
     email_confirmed_at: now,
     phone: '',
     confirmed_at: now,
@@ -42,10 +64,12 @@ export function buildDemoUser(): User {
     app_metadata: {
       provider: 'demo',
       providers: ['demo'],
+      role: effectiveRole,
     },
     user_metadata: {
-      full_name: DEMO_USER_NAME,
+      full_name: isAdmin ? DEMO_ADMIN_NAME : DEMO_USER_NAME,
       is_demo: true,
+      role: effectiveRole,
     },
     identities: [],
     created_at: now,
@@ -186,28 +210,34 @@ function seedDemoFarmAndPlotIfNeeded(): void {
   }
 }
 
-export function enableDemoSession(): void {
+export function enableDemoSession(role: UserRole = 'farmer'): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(DEMO_SESSION_KEY, '1');
+    window.localStorage.setItem(DEMO_ROLE_KEY, role);
   } catch {
     // Ignore storage errors
   }
   seedDemoFarmAndPlotIfNeeded();
   window.dispatchEvent(
-    new CustomEvent(DEMO_AUTH_CHANGE_EVENT, { detail: true })
+    new CustomEvent(DEMO_AUTH_CHANGE_EVENT, { detail: { active: true, role } })
   );
+}
+
+export function enableDemoAdminSession(): void {
+  enableDemoSession('admin');
 }
 
 export function disableDemoSession(): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(DEMO_SESSION_KEY);
+    window.localStorage.removeItem(DEMO_ROLE_KEY);
   } catch {
     // Ignore storage errors
   }
   window.dispatchEvent(
-    new CustomEvent(DEMO_AUTH_CHANGE_EVENT, { detail: false })
+    new CustomEvent(DEMO_AUTH_CHANGE_EVENT, { detail: { active: false } })
   );
 }
 
