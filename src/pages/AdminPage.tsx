@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  ArrowUpRight,
+  BarChart3,
   CheckCircle2,
   ClipboardCheck,
   Download,
@@ -10,6 +12,7 @@ import {
   FileJson,
   FileSpreadsheet,
   FileText,
+  Leaf,
   LogOut,
   MapPin,
   Megaphone,
@@ -29,6 +32,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -399,11 +403,43 @@ export function AdminPage({ section }: { section: AdminSection }) {
 
   const chartDistributionData = useMemo(() => {
     if (!bundle) return [];
+    const colorMap: Record<TomatoDiseaseClass, string> = {
+      Healthy: '#1D9A5C',
+      'Early Blight': '#D97706',
+      'Late Blight': '#DC2626',
+      'Bacterial Spot': '#EA580C',
+      'Leaf Mold': '#CA8A04',
+      'Target Spot': '#B45309',
+    };
     return bundle.overview.diseaseDistribution.map((entry) => ({
+      diseaseClass: entry.diseaseClass,
       name: entry.diseaseClass === 'Healthy' ? 'Sehat' : entry.diseaseClass,
       jumlah: entry.count,
+      fill: colorMap[entry.diseaseClass],
     }));
   }, [bundle]);
+
+  const healthyRatePct = useMemo(() => {
+    if (!bundle || bundle.overview.totalDiagnoses === 0) return null;
+    return Math.round(
+      (bundle.overview.healthyDiagnoses / bundle.overview.totalDiagnoses) * 100
+    );
+  }, [bundle]);
+
+  const activeAlertsCount = useMemo(
+    () => (bundle ? bundle.broadcasts.filter((b) => b.isActive).length : 0),
+    [bundle]
+  );
+
+  const highRiskFarmsCount = useMemo(
+    () =>
+      bundle
+        ? bundle.farms.filter(
+            (f) => f.riskLevel === 'kritis' || f.riskLevel === 'waspada'
+          ).length
+        : 0,
+    [bundle]
+  );
 
   const curatedReadyCount = useMemo(() => {
     if (!bundle) return 0;
@@ -630,17 +666,21 @@ export function AdminPage({ section }: { section: AdminSection }) {
 
   return (
     <div className="space-y-5 min-w-0">
-      {/* Section Header */}
-      <div className="min-w-0">
-        <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#18231D]">
-          {meta.title}
-        </h1>
-        <p className="mt-1 text-xs sm:text-sm text-[#5E6D64]">
-          Wilayah kerja:{' '}
-          <strong className="text-[#174C38]">{effectiveRegion}</strong> ·{' '}
-          {meta.subtitle}
-        </p>
-      </div>
+      {/* Section Header (hidden on overview since overview uses its dedicated executive hero) */}
+      {section !== 'overview' && (
+        <div className="min-w-0 rounded-3xl border border-[#E2EAE4] bg-gradient-to-r from-white via-white to-[#F2F8F4] px-5 py-4 sm:px-6 sm:py-5">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#174C38]">
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
+            <span>Wilayah Kerja: {effectiveRegion}</span>
+          </div>
+          <h1 className="mt-1 font-display text-xl sm:text-2xl font-bold tracking-tight text-[#18231D]">
+            {meta.title}
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-[#5E6D64]">
+            {meta.subtitle}
+          </p>
+        </div>
+      )}
 
       {/* Notices */}
       {bundle?.schemaNotice && (
@@ -675,96 +715,274 @@ export function AdminPage({ section }: { section: AdminSection }) {
       {/* ==================== SECTION: OVERVIEW GLOBAL ==================== */}
       {bundle && section === 'overview' && (
         <div className="space-y-5">
+          {/* Executive Botanical Hero Banner */}
+          <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0E3124] via-[#174C38] to-[#1E754F] p-5 sm:p-7 text-white shadow-[0_18px_40px_rgba(16,59,45,0.18)]">
+            <img
+              src="/images/tomato-greenhouse-hd.jpg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.16] mix-blend-luminosity"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-16 h-60 w-60 rounded-full bg-[#B8E986]/18 blur-3xl"
+            />
+
+            <div className="relative z-10 grid gap-5 lg:grid-cols-12 lg:items-center">
+              <div className="lg:col-span-8 space-y-3">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#B8E986]/35 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#B8E986] backdrop-blur-sm">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                  <span>Wilayah Kerja · {effectiveRegion}</span>
+                </div>
+
+                <div>
+                  <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                    Dashboard Dinas Pertanian &amp; PPL
+                  </h1>
+                  <p className="mt-1.5 max-w-2xl text-xs sm:text-sm leading-relaxed text-white/82">
+                    Pantau kesehatan kebun tomat di wilayah{' '}
+                    <strong className="text-white">{effectiveRegion}</strong>,
+                    verifikasi hasil skrining AI petani, dan kirim peringatan
+                    dini wabah secara real-time.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <Link
+                    to="/admin/alerts"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#B8E986] px-4 py-2.5 text-xs font-bold text-[#0F3527] shadow-sm transition-transform hover:brightness-105 active:scale-[0.98]"
+                  >
+                    <Megaphone className="h-3.5 w-3.5" />
+                    <span>Terbitkan Peringatan Dini</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => printAdminMonitoringReportPdf(bundle)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/12 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 cursor-pointer"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-[#B8E986]" />
+                    <span>Cetak Laporan PDF A4</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Frosted Regional Health Summary Card */}
+              <div className="lg:col-span-4">
+                <div className="rounded-2xl border border-white/18 bg-white/10 p-4 backdrop-blur-md">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B8E986]">
+                        Indeks Kesehatan Daun
+                      </p>
+                      <p className="mt-1 font-display text-3xl font-extrabold tabular-nums text-white">
+                        {healthyRatePct !== null ? `${healthyRatePct}%` : '—'}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-white/75">
+                        {bundle.overview.totalDiagnoses > 0
+                          ? `${bundle.overview.healthyDiagnoses} dari ${bundle.overview.totalDiagnoses} scan sehat`
+                          : 'Menunggu scan pertama petani'}
+                      </p>
+                    </div>
+                    <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
+                      <svg className="h-16 w-16 -rotate-90" viewBox="0 0 64 64">
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="26"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.18)"
+                          strokeWidth="6"
+                        />
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="26"
+                          fill="none"
+                          stroke="#B8E986"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={163.36}
+                          strokeDashoffset={
+                            163.36 -
+                            (163.36 * (healthyRatePct ?? 0)) / 100
+                          }
+                        />
+                      </svg>
+                      <Leaf className="absolute h-5 w-5 text-[#B8E986]" />
+                    </div>
+                  </div>
+
+                  <div className="mt-3.5 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
+                    <div>
+                      <p className="font-display text-sm font-bold tabular-nums text-white">
+                        {bundle.overview.totalFarms}
+                      </p>
+                      <p className="text-[10px] text-white/70">Kebun</p>
+                    </div>
+                    <div>
+                      <p className="font-display text-sm font-bold tabular-nums text-[#FDE68A]">
+                        {highRiskFarmsCount}
+                      </p>
+                      <p className="text-[10px] text-white/70">Waspada</p>
+                    </div>
+                    <div>
+                      <p className="font-display text-sm font-bold tabular-nums text-[#B8E986]">
+                        {bundle.overview.approvedReviews +
+                          bundle.overview.correctedReviews}
+                      </p>
+                      <p className="text-[10px] text-white/70">Terkurasi</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Interactive Bento KPI Strip */}
           <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#5E6D64]">
-                  Kebun Terdaftar
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
-                  <Sprout className="h-4 w-4" />
+            <Link to="/admin/farms" className="group block">
+              <Card className="h-full p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#174C38]/35 hover:shadow-[0_12px_28px_rgba(23,76,56,0.08)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#5E6D64]">
+                    Kebun Terdaftar
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E6F5EC] to-[#D1EDDC] text-[#174C38]">
+                    <Sprout className="h-4.5 w-4.5" />
+                  </div>
                 </div>
-              </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#18231D]">
-                {bundle.overview.totalFarms}
-              </p>
-              <p className="mt-1 text-[11px] text-[#5E6D64]">
-                Tersebar di {bundle.overview.topLocations.length} lokasi terdata
-              </p>
-            </Card>
+                <div className="mt-3 flex items-end justify-between">
+                  <p className="font-display text-3xl font-bold tabular-nums text-[#18231D]">
+                    {bundle.overview.totalFarms}
+                  </p>
+                  <ArrowUpRight className="h-4 w-4 text-[#8A9991] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#174C38]" />
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#5E6D64]">
+                  {bundle.overview.topLocations.length} titik lokasi ·{' '}
+                  {highRiskFarmsCount > 0
+                    ? `${highRiskFarmsCount} perlu perhatian`
+                    : 'semua terpantau aman'}
+                </p>
+              </Card>
+            </Link>
 
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#5E6D64]">
-                  Total Scan AI
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
-                  <Activity className="h-4 w-4" />
+            <Link to="/admin/reports" className="group block">
+              <Card className="h-full p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#174C38]/35 hover:shadow-[0_12px_28px_rgba(23,76,56,0.08)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#5E6D64]">
+                    Total Scan AI
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E6F4FE] to-[#D0E9FC] text-[#1D5B96]">
+                    <Activity className="h-4.5 w-4.5" />
+                  </div>
                 </div>
-              </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#18231D]">
-                {bundle.overview.totalDiagnoses}
-              </p>
-              <p className="mt-1 text-[11px] text-[#5E6D64]">
-                {bundle.overview.healthyDiagnoses} sehat ·{' '}
-                {bundle.overview.diseasedDiagnoses} bergejala
-              </p>
-            </Card>
+                <div className="mt-3 flex items-end justify-between">
+                  <p className="font-display text-3xl font-bold tabular-nums text-[#18231D]">
+                    {bundle.overview.totalDiagnoses}
+                  </p>
+                  <ArrowUpRight className="h-4 w-4 text-[#8A9991] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#174C38]" />
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#5E6D64]">
+                  <span className="font-semibold text-[#174C38]">
+                    {bundle.overview.healthyDiagnoses} sehat
+                  </span>{' '}
+                  ·{' '}
+                  <span className="font-semibold text-[#B45309]">
+                    {bundle.overview.diseasedDiagnoses} bergejala
+                  </span>
+                </p>
+              </Card>
+            </Link>
 
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#5E6D64]">
-                  Antrean Kurasi
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92400E]">
-                  <ClipboardCheck className="h-4 w-4" />
+            <Link to="/admin/curation" className="group block">
+              <Card className="h-full p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D97706]/40 hover:shadow-[0_12px_28px_rgba(217,119,6,0.08)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#5E6D64]">
+                    Antrean Kurasi AI
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A] text-[#92400E]">
+                    <ClipboardCheck className="h-4.5 w-4.5" />
+                  </div>
                 </div>
-              </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#18231D]">
-                {bundle.overview.pendingReviews}
-              </p>
-              <p className="mt-1 text-[11px] text-[#5E6D64]">
-                {bundle.overview.uncertainDiagnoses} keyakinan rendah (&lt;60%)
-              </p>
-            </Card>
+                <div className="mt-3 flex items-end justify-between">
+                  <p className="font-display text-3xl font-bold tabular-nums text-[#18231D]">
+                    {bundle.overview.pendingReviews}
+                  </p>
+                  <ArrowUpRight className="h-4 w-4 text-[#8A9991] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#92400E]" />
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#5E6D64]">
+                  {bundle.overview.uncertainDiagnoses} keyakinan rendah (&lt;60%)
+                </p>
+              </Card>
+            </Link>
 
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#5E6D64]">
-                  Peringatan Dini Aktif
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
-                  <Megaphone className="h-4 w-4" />
+            <Link to="/admin/alerts" className="group block">
+              <Card className="h-full p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#174C38]/35 hover:shadow-[0_12px_28px_rgba(23,76,56,0.08)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#5E6D64]">
+                    Peringatan Dini Aktif
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FEE2E2] to-[#FECACA] text-[#B91C1C]">
+                    <Megaphone className="h-4.5 w-4.5" />
+                  </div>
                 </div>
-              </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#18231D]">
-                {bundle.broadcasts.filter((b) => b.isActive).length}
-              </p>
-              <p className="mt-1 text-[11px] text-[#5E6D64]">
-                Tayang otomatis di Dashboard Petani
-              </p>
-            </Card>
+                <div className="mt-3 flex items-end justify-between">
+                  <p className="font-display text-3xl font-bold tabular-nums text-[#18231D]">
+                    {activeAlertsCount}
+                  </p>
+                  <ArrowUpRight className="h-4 w-4 text-[#8A9991] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#174C38]" />
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#5E6D64]">
+                  Tayang otomatis di Dashboard Petani
+                </p>
+              </Card>
+            </Link>
           </div>
 
+          {/* Analytics Charts Row */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="p-5">
-              <div className="mb-3">
-                <h2 className="font-display text-sm font-bold text-[#18231D]">
-                  Distribusi 6 Kelas Daun Global
-                </h2>
-                <p className="text-[11px] text-[#5E6D64]">
-                  Menggunakan label terverifikasi kurator bila sudah dikoreksi
-                </p>
+            <Card className="p-5 sm:p-6">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
+                    <BarChart3 className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-[#18231D]">
+                      Distribusi 6 Kelas Daun Wilayah
+                    </h2>
+                    <p className="text-[11px] text-[#5E6D64]">
+                      Menggunakan label terverifikasi kurator bila sudah dikoreksi
+                    </p>
+                  </div>
+                </div>
+                <Badge tone="neutral">6 Kelas</Badge>
               </div>
               {bundle.overview.totalDiagnoses === 0 ? (
-                <div className="flex h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-[#DCE5DF] bg-[#F6F7F4] p-4 text-center">
-                  <p className="text-xs font-semibold text-[#18231D]">
-                    Belum ada riwayat scan AI tercatat
+                <div className="flex h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-[#D3E0D7] bg-gradient-to-b from-[#F7FAF8] to-[#F2F6F3] p-5 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#174C38] shadow-sm">
+                    <BarChart3 className="h-5 w-5" />
+                  </div>
+                  <p className="mt-3 text-xs font-bold text-[#18231D]">
+                    Menunggu Pemindaian Daun Wilayah {effectiveRegion}
                   </p>
-                  <p className="mt-1 max-w-xs text-[11px] text-[#5E6D64]">
-                    Grafik sebaran penyakit akan terisi otomatis saat petani
-                    melakukan dan menyimpan hasil pemindaian daun.
+                  <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-[#5E6D64]">
+                    Grafik otomatis terisi real-time saat petani menyimpan hasil
+                    AI Diagnosis.
                   </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+                    {chartDistributionData.map((item) => (
+                      <span
+                        key={item.diseaseClass}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E2EAE4] bg-white px-2.5 py-0.5 text-[10px] font-medium text-[#4E5E55]"
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: item.fill }}
+                        />
+                        {item.name}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <div className="h-56 w-full">
@@ -790,28 +1008,55 @@ export function AdminPage({ section }: { section: AdminSection }) {
                       <Bar
                         dataKey="jumlah"
                         name="Jumlah Scan"
-                        fill="#174C38"
-                        radius={[6, 6, 0, 0]}
-                      />
+                        radius={[8, 8, 0, 0]}
+                      >
+                        {chartDistributionData.map((entry) => (
+                          <Cell key={entry.diseaseClass} fill={entry.fill} />
+                        ))}
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </Card>
 
-            <Card className="p-5">
-              <div className="mb-3">
-                <h2 className="font-display text-sm font-bold text-[#18231D]">
-                  Tren Pemindaian Harian (14 Hari Terakhir)
-                </h2>
-                <p className="text-[11px] text-[#5E6D64]">
-                  Perbandingan daun sehat vs terindikasi gejala penyakit
-                </p>
+            <Card className="p-5 sm:p-6">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6F4FE] text-[#1D5B96]">
+                    <Activity className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-[#18231D]">
+                      Tren Pemindaian Harian (14 Hari)
+                    </h2>
+                    <p className="text-[11px] text-[#5E6D64]">
+                      Perbandingan daun sehat vs terindikasi gejala penyakit
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 text-[10px] font-semibold">
+                  <span className="inline-flex items-center gap-1 text-[#174C38]">
+                    <span className="h-2 w-2 rounded-full bg-[#1D9A5C]" />
+                    Sehat
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#B45309]">
+                    <span className="h-2 w-2 rounded-full bg-[#D97706]" />
+                    Gejala
+                  </span>
+                </div>
               </div>
               {bundle.overview.dailyTrend.length === 0 ? (
-                <div className="flex h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-[#DCE5DF] bg-[#F6F7F4] p-4 text-center">
-                  <p className="text-xs font-semibold text-[#18231D]">
-                    Tren harian akan muncul otomatis setelah scan pertama
+                <div className="flex h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-[#D3E0D7] bg-gradient-to-b from-[#F7FAF8] to-[#F2F6F3] p-5 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#1D5B96] shadow-sm">
+                    <Activity className="h-5 w-5" />
+                  </div>
+                  <p className="mt-3 text-xs font-bold text-[#18231D]">
+                    Belum Ada Tren Harian Tercatat
+                  </p>
+                  <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-[#5E6D64]">
+                    Kurva perbandingan harian akan terbentuk otomatis begitu ada
+                    aktivitas pemindaian daun di wilayah ini.
                   </p>
                 </div>
               ) : (
@@ -835,8 +1080,9 @@ export function AdminPage({ section }: { section: AdminSection }) {
                         type="monotone"
                         dataKey="healthy"
                         name="Sehat"
-                        stroke="#1D7A52"
-                        fill="#1D7A52"
+                        stroke="#1D9A5C"
+                        strokeWidth={2}
+                        fill="#1D9A5C"
                         fillOpacity={0.18}
                       />
                       <Area
@@ -844,6 +1090,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
                         dataKey="diseased"
                         name="Bergejala"
                         stroke="#D97706"
+                        strokeWidth={2}
                         fill="#D97706"
                         fillOpacity={0.18}
                       />
@@ -854,40 +1101,62 @@ export function AdminPage({ section }: { section: AdminSection }) {
             </Card>
           </div>
 
+          {/* Bottom Bento Row */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-[#174C38]" />
-                  <h2 className="font-display text-sm font-bold text-[#18231D]">
-                    Radar Wilayah Kebun &amp; Temuan Gejala
-                  </h2>
+            <Card className="p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-[#18231D]">
+                      Radar Wilayah Kebun &amp; Temuan Gejala
+                    </h2>
+                    <p className="text-[11px] text-[#5E6D64]">
+                      Sebaran lokasi kebun terpantau di {effectiveRegion}
+                    </p>
+                  </div>
                 </div>
                 <Link
                   to="/admin/farms"
-                  className="text-xs font-semibold text-[#174C38] hover:underline"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#EAF4EE] px-3 py-1 text-[11px] font-semibold text-[#174C38] hover:bg-[#DCEEE3] transition-colors"
                 >
-                  Lihat Semua Kebun
+                  <span>Semua Kebun</span>
+                  <ArrowUpRight className="h-3 w-3" />
                 </Link>
               </div>
               {bundle.overview.topLocations.length === 0 ? (
-                <p className="text-xs text-[#5E6D64]">
-                  Belum ada lokasi kebun terdaftar.
-                </p>
+                <div className="rounded-2xl border border-dashed border-[#D3E0D7] bg-[#F7FAF8] p-5 text-center text-xs text-[#5E6D64]">
+                  Belum ada kebun terdaftar di wilayah{' '}
+                  <strong>{effectiveRegion}</strong>.
+                </div>
               ) : (
                 <div className="space-y-2.5">
                   {bundle.overview.topLocations.map((loc) => (
                     <div
                       key={loc.location}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] px-3.5 py-2.5"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#E4EBE6] bg-[#F7FAF8] px-4 py-3 transition-colors hover:border-[#174C38]/30"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-[#18231D]">
-                          {loc.location}
-                        </p>
-                        <p className="text-[11px] text-[#5E6D64]">
-                          {loc.farms} kebun terdaftar
-                        </p>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={cn(
+                            'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl',
+                            loc.diseasedScans > 0
+                              ? 'bg-[#FEF3C7] text-[#B45309]'
+                              : 'bg-[#E6F5EC] text-[#174C38]'
+                          )}
+                        >
+                          <Sprout className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-[#18231D]">
+                            {loc.location}
+                          </p>
+                          <p className="text-[11px] text-[#5E6D64]">
+                            {loc.farms} kebun terdaftar
+                          </p>
+                        </div>
                       </div>
                       <Badge
                         tone={loc.diseasedScans > 0 ? 'warning' : 'healthy'}
@@ -900,43 +1169,88 @@ export function AdminPage({ section }: { section: AdminSection }) {
               )}
             </Card>
 
-            <Card className="p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[#174C38]" />
-                  <h2 className="font-display text-sm font-bold text-[#18231D]">
-                    Status Kurasi Human-in-the-Loop
-                  </h2>
+            <Card className="p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
+                    <ShieldCheck className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-[#18231D]">
+                      Status Kurasi Human-in-the-Loop
+                    </h2>
+                    <p className="text-[11px] text-[#5E6D64]">
+                      Kualitas verifikasi sampel oleh petugas PPL
+                    </p>
+                  </div>
                 </div>
                 <Link
                   to="/admin/curation"
-                  className="text-xs font-semibold text-[#174C38] hover:underline"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#EAF4EE] px-3 py-1 text-[11px] font-semibold text-[#174C38] hover:bg-[#DCEEE3] transition-colors"
                 >
-                  Buka Antrean
+                  <span>Buka Antrean</span>
+                  <ArrowUpRight className="h-3 w-3" />
                 </Link>
               </div>
+
+              {/* Segmented Progress Bar */}
+              <div className="mb-3.5 h-2.5 w-full overflow-hidden rounded-full bg-[#E8EFEA] flex">
+                {bundle.overview.totalDiagnoses > 0 ? (
+                  <>
+                    <div
+                      className="h-full bg-[#1D9A5C]"
+                      style={{
+                        width: `${(bundle.overview.approvedReviews / bundle.overview.totalDiagnoses) * 100}%`,
+                      }}
+                    />
+                    <div
+                      className="h-full bg-[#D97706]"
+                      style={{
+                        width: `${(bundle.overview.correctedReviews / bundle.overview.totalDiagnoses) * 100}%`,
+                      }}
+                    />
+                    <div
+                      className="h-full bg-[#DC2626]"
+                      style={{
+                        width: `${(bundle.overview.rejectedReviews / bundle.overview.totalDiagnoses) * 100}%`,
+                      }}
+                    />
+                  </>
+                ) : (
+                  <div className="h-full w-0" />
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3">
-                  <p className="text-[11px] text-[#5E6D64]">Menunggu Review</p>
-                  <p className="mt-1 font-display text-xl font-bold text-[#18231D]">
+                <div className="rounded-2xl border border-[#E4EBE6] bg-[#F7FAF8] p-3.5">
+                  <p className="text-[11px] font-medium text-[#5E6D64]">
+                    Menunggu Review
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#18231D]">
                     {bundle.overview.pendingReviews}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3">
-                  <p className="text-[11px] text-[#5E6D64]">Disetujui</p>
-                  <p className="mt-1 font-display text-xl font-bold text-[#174C38]">
+                <div className="rounded-2xl border border-[#CBEAD6] bg-[#EDF7F1] p-3.5">
+                  <p className="text-[11px] font-medium text-[#174C38]">
+                    Disetujui
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#174C38]">
                     {bundle.overview.approvedReviews}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3">
-                  <p className="text-[11px] text-[#5E6D64]">Dikoreksi Ahli</p>
-                  <p className="mt-1 font-display text-xl font-bold text-[#B45309]">
+                <div className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
+                  <p className="text-[11px] font-medium text-[#92400E]">
+                    Dikoreksi Ahli
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#B45309]">
                     {bundle.overview.correctedReviews}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3">
-                  <p className="text-[11px] text-[#5E6D64]">Sampel Ditolak</p>
-                  <p className="mt-1 font-display text-xl font-bold text-[#B91C1C]">
+                <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3.5">
+                  <p className="text-[11px] font-medium text-[#991B1B]">
+                    Sampel Ditolak
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#B91C1C]">
                     {bundle.overview.rejectedReviews}
                   </p>
                 </div>

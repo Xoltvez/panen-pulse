@@ -144,18 +144,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           </motion.button>
 
-          {/* Brand + Admin Console Badge */}
+          {/* Brand + Portal Label (never truncates PANENPULSE) */}
           <div
             className={cn(
-              'flex h-[62px] items-center border-b border-[#E6E8E3]/70 px-4',
-              expanded ? 'justify-between gap-2' : 'justify-center'
+              'border-b border-[#E6E8E3]/70 px-4 py-3',
+              expanded ? 'space-y-2' : 'flex h-[62px] items-center justify-center py-0'
             )}
           >
             <BrandLogo to="/admin" compact={!expanded} className="min-w-0" />
             {expanded && (
-              <span className="shrink-0 rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#174C38]">
-                Dinas / PPL
-              </span>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#CBEAD6] bg-[#EDF7F1] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] text-[#174C38]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#1D9A5C]" />
+                <span>Portal Dinas / PPL</span>
+              </div>
             )}
           </div>
 
