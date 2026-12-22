@@ -306,20 +306,24 @@ function AppRoutes() {
               <Routes location={location}>
                 <Route path="/admin" element={<AdminPage section="overview" />} />
                 <Route
+                  path="/admin/farms"
+                  element={<AdminPage section="farms" />}
+                />
+                <Route
                   path="/admin/curation"
                   element={<AdminPage section="curation" />}
+                />
+                <Route
+                  path="/admin/alerts"
+                  element={<AdminPage section="alerts" />}
                 />
                 <Route
                   path="/admin/diseases"
                   element={<AdminPage section="diseases" />}
                 />
                 <Route
-                  path="/admin/models"
-                  element={<AdminPage section="models" />}
-                />
-                <Route
-                  path="/admin/users"
-                  element={<AdminPage section="users" />}
+                  path="/admin/reports"
+                  element={<AdminPage section="reports" />}
                 />
                 <Route
                   path="/admin/settings"

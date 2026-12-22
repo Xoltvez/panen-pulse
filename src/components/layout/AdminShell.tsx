@@ -7,11 +7,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Cpu,
+  FileSpreadsheet,
   LogOut,
+  Megaphone,
   MoreHorizontal,
   Settings,
-  Users,
+  Sprout,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { Button } from '@/components/ui/Button';
@@ -42,6 +43,11 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
         exact: true,
       },
       {
+        to: '/admin/farms',
+        label: 'Data Kebun & Wilayah',
+        icon: Sprout,
+      },
+      {
         to: '/admin/curation',
         label: 'Kurasi Scan AI',
         icon: ClipboardCheck,
@@ -49,22 +55,22 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     ],
   },
   {
-    title: 'Manajemen Sistem',
+    title: 'Operasional & Data',
     items: [
+      {
+        to: '/admin/alerts',
+        label: 'Peringatan Dini',
+        icon: Megaphone,
+      },
       {
         to: '/admin/diseases',
         label: 'Katalog Penyakit',
         icon: BookOpen,
       },
       {
-        to: '/admin/models',
-        label: 'Model AI',
-        icon: Cpu,
-      },
-      {
-        to: '/admin/users',
-        label: 'Pengguna & Peran',
-        icon: Users,
+        to: '/admin/reports',
+        label: 'Laporan & Dataset',
+        icon: FileSpreadsheet,
       },
     ],
   },
@@ -107,14 +113,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const isSettingsActive = isAdminRouteMatch(pathname, '/admin/settings');
   const isMoreActive =
     mobileMenuOpen ||
-    ['/admin/models', '/admin/users', '/admin/settings'].some((route) =>
-      isAdminRouteMatch(pathname, route)
+    ['/admin/alerts', '/admin/diseases', '/admin/reports', '/admin/settings'].some(
+      (route) => isAdminRouteMatch(pathname, route)
     );
 
   return (
     <LayoutGroup id="panenpulse-admin-shell-nav">
       <div className="min-h-screen w-full overflow-x-clip bg-[#F3F4F1] text-[#18231D]">
-        {/* Desktop Admin Sidebar (100% terpisah dari Sidebar Petani) */}
+        {/* Desktop Admin Sidebar */}
         <aside
           className={cn(
             'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col border-r border-[#E6E8E3] bg-[#F8F9F7] transition-all duration-200 ease-out',
@@ -332,15 +338,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </main>
 
-        {/* Mobile Bottom Bar (Admin-only) */}
+        {/* Mobile Bottom Bar */}
         <nav
           aria-label="Navigasi Mobile Admin"
           className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-[26px] border border-[#E6E8E3] bg-white/95 px-2 py-2 shadow-[0_12px_32px_rgba(24,35,29,0.12)] backdrop-blur lg:hidden"
         >
           {[
             { to: '/admin', label: 'Overview', icon: BarChart3, exact: true },
+            { to: '/admin/farms', label: 'Kebun', icon: Sprout },
             { to: '/admin/curation', label: 'Kurasi', icon: ClipboardCheck },
-            { to: '/admin/diseases', label: 'Katalog', icon: BookOpen },
           ].map((item) => {
             const Icon = item.icon;
             const active = isAdminRouteMatch(pathname, item.to, item.exact);
@@ -350,9 +356,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 to={item.to}
                 className={cn(
                   'flex flex-col items-center gap-1 rounded-2xl px-3.5 py-1.5 text-[11px] font-semibold transition-colors',
-                  active
-                    ? 'bg-[#EAF4EE] text-[#174C38]'
-                    : 'text-[#6B7B72]'
+                  active ? 'bg-[#EAF4EE] text-[#174C38]' : 'text-[#6B7B72]'
                 )}
               >
                 <Icon className="h-4.5 w-4.5" />
@@ -370,7 +374,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           >
             <MoreHorizontal className="h-4.5 w-4.5" />
-            <span>Sistem</span>
+            <span>Lainnya</span>
           </button>
         </nav>
 
@@ -378,13 +382,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <ResponsiveModal
           open={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
-          title="Menu Sistem Admin"
-          subtitle="Kelola model AI, pengguna, dan pengaturan portal admin."
+          title="Menu Operasional Admin"
+          subtitle="Peringatan dini, katalog penyakit, ekspor dataset, dan pengaturan."
         >
           <div className="grid grid-cols-1 gap-2">
             {[
-              { to: '/admin/models', label: 'Model AI', icon: Cpu },
-              { to: '/admin/users', label: 'Pengguna & Peran', icon: Users },
+              { to: '/admin/alerts', label: 'Peringatan Dini', icon: Megaphone },
+              { to: '/admin/diseases', label: 'Katalog Penyakit', icon: BookOpen },
+              {
+                to: '/admin/reports',
+                label: 'Laporan & Dataset',
+                icon: FileSpreadsheet,
+              },
               { to: '/admin/settings', label: 'Pengaturan Admin', icon: Settings },
             ].map((item) => {
               const Icon = item.icon;

@@ -168,6 +168,36 @@ export interface ModelVersionRecord {
 
 export type AdminReviewStatus = 'pending' | 'approved' | 'corrected' | 'rejected';
 
+export type AdminBroadcastSeverity = 'info' | 'warning' | 'danger';
+
+export interface AdminBroadcastAlert {
+  id: string;
+  title: string;
+  message: string;
+  severity: AdminBroadcastSeverity;
+  targetRegion: string;
+  isActive: boolean;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminFarmDirectoryItem {
+  id: string;
+  name: string;
+  location: string;
+  ownerName: string;
+  notes: string | null;
+  totalScans: number;
+  healthyScans: number;
+  diseasedScans: number;
+  dominantDisease: Exclude<TomatoDiseaseClass, 'Healthy'> | null;
+  latestTemperatureC: number | null;
+  latestHumidity: number | null;
+  latestWeatherAt: string | null;
+  riskLevel: 'sehat' | 'waspada' | 'kritis' | 'belum_dipindai';
+}
+
 export interface AdminDiagnosisReviewItem {
   diagnosisId: string;
   userId: string;

@@ -202,6 +202,55 @@ create policy "leaf_images_admin_select_all"
     and (select private.is_panenpulse_admin())
   );
 
+-- 8. Admin Early Warning Broadcast Alerts (visible to farmers on /dashboard)
+create table if not exists public.admin_broadcasts (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(trim(title)) between 1 and 140),
+  message text not null check (char_length(trim(message)) between 1 and 800),
+  severity text not null default 'warning' check (
+    severity in ('info', 'warning', 'danger')
+  ),
+  target_region text not null default 'Semua Wilayah',
+  is_active boolean not null default true,
+  created_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_admin_broadcasts_active on public.admin_broadcasts (is_active, created_at desc);
+
+alter table public.admin_broadcasts enable row level security;
+
+drop policy if exists "admin_broadcasts_read_active" on public.admin_broadcasts;
+create policy "admin_broadcasts_read_active"
+  on public.admin_broadcasts for select
+  to anon, authenticated
+  using (is_active = true or (select private.is_panenpulse_admin()));
+
+drop policy if exists "admin_broadcasts_admin_insert" on public.admin_broadcasts;
+create policy "admin_broadcasts_admin_insert"
+  on public.admin_broadcasts for insert
+  to authenticated
+  with check ((select private.is_panenpulse_admin()));
+
+drop policy if exists "admin_broadcasts_admin_update" on public.admin_broadcasts;
+create policy "admin_broadcasts_admin_update"
+  on public.admin_broadcasts for update
+  to authenticated
+  using ((select private.is_panenpulse_admin()))
+  with check ((select private.is_panenpulse_admin()));
+
+drop policy if exists "admin_broadcasts_admin_delete" on public.admin_broadcasts;
+create policy "admin_broadcasts_admin_delete"
+  on public.admin_broadcasts for delete
+  to authenticated
+  using ((select private.is_panenpulse_admin()));
+
+drop trigger if exists set_admin_broadcasts_updated_at on public.admin_broadcasts;
+create trigger set_admin_broadcasts_updated_at
+  before update on public.admin_broadcasts
+  for each row execute function public.panenpulse_set_updated_at();
+
 -- ============================================================================
 -- HOW TO PROMOTE YOUR ACCOUNT TO ADMIN (run manually in Supabase SQL Editor):
 --   update public.farmer_profiles

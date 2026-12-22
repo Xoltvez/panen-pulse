@@ -34,7 +34,16 @@ import {
 import { getCachedDiagnoses, listDiagnoses } from "@/services/diagnosisService";
 import { getCachedFarms, listFarms } from "@/services/farmService";
 import { getUserProfile } from "@/services/profileService";
-import type { DiagnosisRecord, Farm, WeatherSnapshot } from "@/types/domain";
+import {
+  listActiveBroadcastAlerts,
+  subscribeBroadcastRealtime,
+} from "@/services/adminService";
+import type {
+  AdminBroadcastAlert,
+  DiagnosisRecord,
+  Farm,
+  WeatherSnapshot,
+} from "@/types/domain";
 import { formatIndonesianDate } from "@/lib/utils";
 import "./dashboard.css";
 export function DashboardPage() {
@@ -66,6 +75,27 @@ export function DashboardPage() {
   const [profileLocation, setProfileLocation] = useState<string>("");
   const [accountReady, setAccountReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [broadcasts, setBroadcasts] = useState<AdminBroadcastAlert[]>([]);
+  const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>(
+    [],
+  );
+
+  useEffect(() => {
+    let active = true;
+    const loadAlerts = () => {
+      listActiveBroadcastAlerts()
+        .then((items) => {
+          if (active) setBroadcasts(items);
+        })
+        .catch(() => {});
+    };
+    loadAlerts();
+    const unsub = subscribeBroadcastRealtime(loadAlerts);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -273,6 +303,45 @@ export function DashboardPage() {
           ulang untuk mencoba kembali.
         </p>
       )}
+      {broadcasts
+        .filter((alert) => !dismissedBroadcastIds.includes(alert.id))
+        .map((alert) => {
+          const toneClasses =
+            alert.severity === "danger"
+              ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]"
+              : alert.severity === "warning"
+                ? "border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]"
+                : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]";
+          return (
+            <div
+              key={alert.id}
+              role="status"
+              className={`mb-3 flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm ${toneClasses}`}
+            >
+              <div className="min-w-0">
+                <p className="font-semibold">
+                  Peringatan Dini PPL · {alert.title}{" "}
+                  <span className="font-normal opacity-80">
+                    ({alert.targetRegion})
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed opacity-90">
+                  {alert.message}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setDismissedBroadcastIds((prev) => [...prev, alert.id])
+                }
+                aria-label="Tutup peringatan"
+                className="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          );
+        })}
       <section
         className="dashboard-hero-grid"
         data-tour="dashboard-weather-scanner"

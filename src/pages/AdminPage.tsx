@@ -1,21 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   CheckCircle2,
   ClipboardCheck,
-  Cpu,
+  Download,
+  Droplets,
   Edit3,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
   LogOut,
   MapPin,
+  Megaphone,
   Moon,
+  Radio,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sprout,
   Sun,
-  Users,
+  Thermometer,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import {
@@ -39,11 +46,17 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { DISEASE_GUIDES } from '@/data/diseases';
 import { useAuth } from '@/hooks/useAuth';
 import {
+  createBroadcastAlert,
+  deleteBroadcastAlert,
+  exportCuratedDatasetCsv,
+  exportCuratedDatasetJson,
+  exportFarmsDirectoryCsv,
   fetchAdminDashboardData,
-  saveModelVersionNotes,
+  printAdminMonitoringReportPdf,
   saveRecommendationEntry,
   submitDiagnosisReview,
-  updateFarmerRole,
+  subscribeAdminRealtime,
+  toggleBroadcastAlert,
   type AdminDashboardBundle,
 } from '@/services/adminService';
 import {
@@ -53,12 +66,12 @@ import {
 } from '@/services/userPreferences';
 import {
   TOMATO_DISEASE_CLASSES,
+  type AdminBroadcastSeverity,
   type AdminDiagnosisReviewItem,
+  type AdminFarmDirectoryItem,
   type AdminReviewStatus,
-  type ModelVersionRecord,
   type SupabaseRecommendation,
   type TomatoDiseaseClass,
-  type UserRole,
 } from '@/types/domain';
 import {
   cn,
@@ -68,10 +81,11 @@ import {
 
 export type AdminSection =
   | 'overview'
+  | 'farms'
   | 'curation'
+  | 'alerts'
   | 'diseases'
-  | 'models'
-  | 'users'
+  | 'reports'
   | 'settings';
 
 const SECTION_META: Record<
@@ -81,32 +95,37 @@ const SECTION_META: Record<
   overview: {
     title: 'Overview Global',
     subtitle:
-      'Ringkasan ekosistem kebun, distribusi penyakit daun, tren pemindaian, dan status kurasi AI.',
+      'Ringkasan ekosistem kebun, distribusi penyakit daun, tren pemindaian, dan status kurasi AI secara real-time.',
+  },
+  farms: {
+    title: 'Data Kebun & Wilayah',
+    subtitle:
+      'Pantau seluruh kebun terdaftar lintas petani, tingkat risiko penyakit, dan kondisi cuaca terkini untuk prioritas PPL.',
   },
   curation: {
     title: 'Kurasi Scan AI',
     subtitle:
       'Validasi Human-in-the-Loop hasil pemindaian petani untuk menjaga kualitas dataset pelatihan ulang.',
   },
+  alerts: {
+    title: 'Peringatan Dini & Broadcast',
+    subtitle:
+      'Terbitkan peringatan wabah atau cuaca ekstrem yang langsung muncul secara real-time di Dashboard Petani.',
+  },
   diseases: {
     title: 'Katalog Penyakit',
     subtitle:
       'Kelola panduan gejala, langkah pencegahan, penanganan awal, dan referensi agronomi 6 kelas daun tomat.',
   },
-  models: {
-    title: 'Model AI',
+  reports: {
+    title: 'Laporan & Ekspor Dataset',
     subtitle:
-      'Pantau registri model ONNX on-device, metrik evaluasi terukur, dan catatan rilis versi.',
-  },
-  users: {
-    title: 'Pengguna & Peran',
-    subtitle:
-      'Kelola daftar akun petani dan administrator dengan isolasi Row Level Security (RLS).',
+      'Unduh dataset hasil kurasi AI (CSV/JSON) untuk retraining model dan rekap monitoring ekosistem (CSV/PDF A4).',
   },
   settings: {
     title: 'Pengaturan Admin',
     subtitle:
-      'Atur tema tampilan Portal Admin, informasi sesi administrator, dan status konfigurasi database.',
+      'Atur tema tampilan Portal Admin, informasi sesi administrator, dan kontrol keluar.',
   },
 };
 
@@ -126,6 +145,36 @@ function getReviewStatusMeta(status: AdminReviewStatus): {
   }
 }
 
+function getFarmRiskMeta(risk: AdminFarmDirectoryItem['riskLevel']): {
+  label: string;
+  tone: BadgeTone;
+} {
+  switch (risk) {
+    case 'kritis':
+      return { label: 'Kritis', tone: 'danger' };
+    case 'waspada':
+      return { label: 'Waspada', tone: 'warning' };
+    case 'sehat':
+      return { label: 'Sehat', tone: 'healthy' };
+    default:
+      return { label: 'Belum Dipindai', tone: 'neutral' };
+  }
+}
+
+function getSeverityMeta(severity: AdminBroadcastSeverity): {
+  label: string;
+  tone: BadgeTone;
+} {
+  switch (severity) {
+    case 'danger':
+      return { label: 'Kritis', tone: 'danger' };
+    case 'warning':
+      return { label: 'Waspada', tone: 'warning' };
+    default:
+      return { label: 'Info', tone: 'info' };
+  }
+}
+
 export function AdminAccessGate() {
   const { user, isDemo, signInAsDemoAdmin, signOut } = useAuth();
   const navigate = useNavigate();
@@ -141,7 +190,7 @@ export function AdminAccessGate() {
         </h1>
         <p className="mx-auto mt-2 text-xs sm:text-sm leading-relaxed text-[#5E6D64]">
           {!user
-            ? 'Portal Admin PANENPULSE terpisah dari Dashboard Petani. Masuk menggunakan akun Administrator untuk mengelola monitoring global, kurasi AI, katalog penyakit, dan pengguna.'
+            ? 'Portal Admin PANENPULSE terpisah dari Dashboard Petani. Masuk menggunakan akun Administrator untuk mengelola monitoring wilayah, peringatan dini, kurasi AI, dan katalog penyakit.'
             : 'Akun Anda saat ini masuk sebagai Petani. Hak akses Portal Petani dan Portal Admin dipisahkan secara ketat demi keamanan data.'}
         </p>
 
@@ -225,10 +274,16 @@ export function AdminPage({ section }: { section: AdminSection }) {
     message: string;
   } | null>(null);
 
-  // Theme preference for /admin/settings
+  // Theme preference
   const [theme, setTheme] = useState<DashboardTheme>(
     () => loadUserPreferences().dashboardTheme
   );
+
+  // Farms directory filter state
+  const [farmSearch, setFarmSearch] = useState('');
+  const [farmRiskFilter, setFarmRiskFilter] = useState<
+    'all' | AdminFarmDirectoryItem['riskLevel']
+  >('all');
 
   // Curation filter & modal state
   const [reviewFilter, setReviewFilter] = useState<'all' | AdminReviewStatus>(
@@ -244,6 +299,15 @@ export function AdminPage({ section }: { section: AdminSection }) {
   const [reviewFormNotes, setReviewFormNotes] = useState('');
   const [savingReviewId, setSavingReviewId] = useState<string | null>(null);
 
+  // Broadcast alert creation state
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertRegion, setAlertRegion] = useState('Semua Wilayah');
+  const [alertSeverity, setAlertSeverity] =
+    useState<AdminBroadcastSeverity>('warning');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [savingAlert, setSavingAlert] = useState(false);
+  const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
+
   // Recommendation editor modal state
   const [editingRec, setEditingRec] = useState<SupabaseRecommendation | null>(
     null
@@ -254,15 +318,6 @@ export function AdminPage({ section }: { section: AdminSection }) {
   const [recManagementText, setRecManagementText] = useState('');
   const [recSource, setRecSource] = useState('');
   const [savingRec, setSavingRec] = useState(false);
-
-  // Model notes editor & user search state
-  const [editingModel, setEditingModel] = useState<ModelVersionRecord | null>(
-    null
-  );
-  const [modelNotesDraft, setModelNotesDraft] = useState('');
-  const [savingModel, setSavingModel] = useState(false);
-  const [userSearch, setUserSearch] = useState('');
-  const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!isAdmin) return;
@@ -283,14 +338,33 @@ export function AdminPage({ section }: { section: AdminSection }) {
   }, [isAdmin]);
 
   useEffect(() => {
-    if (isAdmin) {
+    if (!isAdmin) return;
+    void loadData();
+    const unsubscribe = subscribeAdminRealtime(() => {
       void loadData();
-    }
+    });
+    return unsubscribe;
   }, [isAdmin, loadData]);
 
   useEffect(() => {
     setFeedbackBanner(null);
   }, [section]);
+
+  const filteredFarms = useMemo(() => {
+    if (!bundle) return [];
+    const q = farmSearch.trim().toLowerCase();
+    return bundle.farms.filter((farm) => {
+      if (farmRiskFilter !== 'all' && farm.riskLevel !== farmRiskFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        farm.name.toLowerCase().includes(q) ||
+        farm.location.toLowerCase().includes(q) ||
+        farm.ownerName.toLowerCase().includes(q)
+      );
+    });
+  }, [bundle, farmSearch, farmRiskFilter]);
 
   const filteredReviews = useMemo(() => {
     if (!bundle) return [];
@@ -305,24 +379,19 @@ export function AdminPage({ section }: { section: AdminSection }) {
     });
   }, [bundle, reviewFilter, onlyUncertain]);
 
-  const filteredFarmers = useMemo(() => {
-    if (!bundle) return [];
-    const q = userSearch.trim().toLowerCase();
-    if (!q) return bundle.farmers;
-    return bundle.farmers.filter(
-      (f) =>
-        f.fullName.toLowerCase().includes(q) ||
-        f.defaultLocation.toLowerCase().includes(q) ||
-        f.role.toLowerCase().includes(q)
-    );
-  }, [bundle, userSearch]);
-
   const chartDistributionData = useMemo(() => {
     if (!bundle) return [];
     return bundle.overview.diseaseDistribution.map((entry) => ({
       name: entry.diseaseClass === 'Healthy' ? 'Sehat' : entry.diseaseClass,
       jumlah: entry.count,
     }));
+  }, [bundle]);
+
+  const curatedReadyCount = useMemo(() => {
+    if (!bundle) return 0;
+    return (
+      bundle.overview.approvedReviews + bundle.overview.correctedReviews
+    );
   }, [bundle]);
 
   const openReviewModal = (item: AdminDiagnosisReviewItem) => {
@@ -400,6 +469,88 @@ export function AdminPage({ section }: { section: AdminSection }) {
     }
   };
 
+  const handleCreateBroadcast = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSavingAlert(true);
+    setFeedbackBanner(null);
+    try {
+      await createBroadcastAlert({
+        title: alertTitle,
+        message: alertMessage,
+        severity: alertSeverity,
+        targetRegion: alertRegion,
+        createdBy: user.id,
+      });
+      setAlertTitle('');
+      setAlertMessage('');
+      setAlertRegion('Semua Wilayah');
+      setAlertSeverity('warning');
+      await loadData();
+      setFeedbackBanner({
+        type: 'success',
+        message:
+          'Peringatan dini berhasil diterbitkan dan otomatis aktif di Dashboard Petani.',
+      });
+    } catch (err) {
+      setFeedbackBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menerbitkan peringatan dini.',
+      });
+    } finally {
+      setSavingAlert(false);
+    }
+  };
+
+  const handleToggleBroadcast = async (id: string, nextActive: boolean) => {
+    setBusyAlertId(id);
+    setFeedbackBanner(null);
+    try {
+      await toggleBroadcastAlert(id, nextActive);
+      await loadData();
+      setFeedbackBanner({
+        type: 'success',
+        message: nextActive
+          ? 'Peringatan dini diaktifkan kembali di Dashboard Petani.'
+          : 'Peringatan dini dinonaktifkan.',
+      });
+    } catch (err) {
+      setFeedbackBanner({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengubah status peringatan.',
+      });
+    } finally {
+      setBusyAlertId(null);
+    }
+  };
+
+  const handleDeleteBroadcast = async (id: string) => {
+    setBusyAlertId(id);
+    setFeedbackBanner(null);
+    try {
+      await deleteBroadcastAlert(id);
+      await loadData();
+      setFeedbackBanner({
+        type: 'success',
+        message: 'Peringatan dini berhasil dihapus.',
+      });
+    } catch (err) {
+      setFeedbackBanner({
+        type: 'error',
+        message:
+          err instanceof Error ? err.message : 'Gagal menghapus peringatan.',
+      });
+    } finally {
+      setBusyAlertId(null);
+    }
+  };
+
   const openRecEditor = (rec: SupabaseRecommendation) => {
     setEditingRec(rec);
     setRecTitle(rec.title);
@@ -448,61 +599,6 @@ export function AdminPage({ section }: { section: AdminSection }) {
     }
   };
 
-  const handleSaveModelNotes = async () => {
-    if (!editingModel) return;
-    setSavingModel(true);
-    setFeedbackBanner(null);
-    try {
-      await saveModelVersionNotes({
-        id: editingModel.id,
-        notes: modelNotesDraft,
-      });
-      setEditingModel(null);
-      await loadData();
-      setFeedbackBanner({
-        type: 'success',
-        message: `Catatan rilis model ${editingModel.version} berhasil diperbarui.`,
-      });
-    } catch (err) {
-      setFeedbackBanner({
-        type: 'error',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Gagal memperbarui catatan model.',
-      });
-    } finally {
-      setSavingModel(false);
-    }
-  };
-
-  const handleToggleRole = async (farmerId: string, currentRole: UserRole) => {
-    if (!user) return;
-    const nextRole: UserRole = currentRole === 'admin' ? 'farmer' : 'admin';
-    setUpdatingRoleId(farmerId);
-    setFeedbackBanner(null);
-    try {
-      await updateFarmerRole({
-        farmerId,
-        nextRole,
-        currentUserId: user.id,
-      });
-      await loadData();
-      setFeedbackBanner({
-        type: 'success',
-        message: `Peran pengguna berhasil diubah menjadi ${nextRole === 'admin' ? 'Admin' : 'Petani'}.`,
-      });
-    } catch (err) {
-      setFeedbackBanner({
-        type: 'error',
-        message:
-          err instanceof Error ? err.message : 'Gagal memperbarui peran.',
-      });
-    } finally {
-      setUpdatingRoleId(null);
-    }
-  };
-
   const handleThemeChange = (nextTheme: DashboardTheme) => {
     setTheme(nextTheme);
     saveUserPreferences({ dashboardTheme: nextTheme });
@@ -523,10 +619,16 @@ export function AdminPage({ section }: { section: AdminSection }) {
             <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#18231D]">
               {meta.title}
             </h1>
-            <Badge tone={bundle?.mode === 'demo' || isDemo ? 'warning' : 'healthy'}>
+            <Badge
+              tone={bundle?.mode === 'demo' || isDemo ? 'warning' : 'healthy'}
+            >
               {bundle?.mode === 'demo' || isDemo
                 ? 'Mode Demo Admin'
                 : 'Supabase RLS Aktif'}
+            </Badge>
+            <Badge tone="forest">
+              <Radio className="h-3 w-3 animate-pulse" />
+              <span>Real-Time</span>
             </Badge>
           </div>
           <p className="mt-1 text-xs sm:text-sm text-[#5E6D64]">
@@ -562,9 +664,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
         </Alert>
       )}
       {feedbackBanner && (
-        <Alert
-          tone={feedbackBanner.type === 'success' ? 'healthy' : 'danger'}
-        >
+        <Alert tone={feedbackBanner.type === 'success' ? 'healthy' : 'danger'}>
           {feedbackBanner.message}
         </Alert>
       )}
@@ -586,28 +686,6 @@ export function AdminPage({ section }: { section: AdminSection }) {
       {bundle && section === 'overview' && (
         <div className="space-y-5">
           <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#5E6D64]">
-                  Total Pengguna
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
-                  <Users className="h-4 w-4" />
-                </div>
-              </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#18231D]">
-                {bundle.overview.totalFarmers}
-              </p>
-              <p className="mt-1 text-[11px] text-[#5E6D64]">
-                {bundle.overview.totalAdmins} admin ·{' '}
-                {Math.max(
-                  0,
-                  bundle.overview.totalFarmers - bundle.overview.totalAdmins
-                )}{' '}
-                petani
-              </p>
-            </Card>
-
             <Card className="p-4 sm:p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#5E6D64]">
@@ -657,6 +735,23 @@ export function AdminPage({ section }: { section: AdminSection }) {
               </p>
               <p className="mt-1 text-[11px] text-[#5E6D64]">
                 {bundle.overview.uncertainDiagnoses} keyakinan rendah (&lt;60%)
+              </p>
+            </Card>
+
+            <Card className="p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#5E6D64]">
+                  Peringatan Dini Aktif
+                </span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
+                  <Megaphone className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-2 font-display text-2xl font-bold text-[#18231D]">
+                {bundle.broadcasts.filter((b) => b.isActive).length}
+              </p>
+              <p className="mt-1 text-[11px] text-[#5E6D64]">
+                Tayang otomatis di Dashboard Petani
               </p>
             </Card>
           </div>
@@ -771,11 +866,19 @@ export function AdminPage({ section }: { section: AdminSection }) {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="p-5">
-              <div className="mb-3 flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#174C38]" />
-                <h2 className="font-display text-sm font-bold text-[#18231D]">
-                  Radar Wilayah Kebun &amp; Temuan Gejala
-                </h2>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-[#174C38]" />
+                  <h2 className="font-display text-sm font-bold text-[#18231D]">
+                    Radar Wilayah Kebun &amp; Temuan Gejala
+                  </h2>
+                </div>
+                <Link
+                  to="/admin/farms"
+                  className="text-xs font-semibold text-[#174C38] hover:underline"
+                >
+                  Lihat Semua Kebun
+                </Link>
               </div>
               {bundle.overview.topLocations.length === 0 ? (
                 <p className="text-xs text-[#5E6D64]">
@@ -853,6 +956,155 @@ export function AdminPage({ section }: { section: AdminSection }) {
         </div>
       )}
 
+      {/* ==================== SECTION: DATA KEBUN & WILAYAH ==================== */}
+      {bundle && section === 'farms' && (
+        <div className="space-y-4">
+          <Card className="p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'Semua' },
+                    { id: 'kritis', label: 'Kritis' },
+                    { id: 'waspada', label: 'Waspada' },
+                    { id: 'sehat', label: 'Sehat' },
+                    { id: 'belum_dipindai', label: 'Belum Dipindai' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setFarmRiskFilter(item.id)}
+                    className={cn(
+                      'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                      farmRiskFilter === item.id
+                        ? 'bg-[#174C38] text-white'
+                        : 'bg-[#F6F7F4] text-[#5E6D64] hover:text-[#18231D]'
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 sm:w-64 sm:flex-none">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#718078]" />
+                  <input
+                    type="text"
+                    value={farmSearch}
+                    onChange={(e) => setFarmSearch(e.target.value)}
+                    placeholder="Cari kebun, pemilik, wilayah..."
+                    className="w-full rounded-xl border border-[#DCE5DF] bg-white py-2 pl-8 pr-3 text-xs text-[#18231D] focus:border-[#174C38] focus:outline-none"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const count = exportFarmsDirectoryCsv(filteredFarms);
+                    setFeedbackBanner({
+                      type: 'success',
+                      message: `Rekap ${count} kebun berhasil diunduh (CSV).`,
+                    });
+                  }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Ekspor CSV</span>
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          {filteredFarms.length === 0 ? (
+            <Card className="p-8 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
+                <Sprout className="h-6 w-6" />
+              </div>
+              <h3 className="mt-3 font-display text-base font-bold text-[#18231D]">
+                Tidak Ada Kebun Sesuai Filter
+              </h3>
+              <p className="mx-auto mt-1 max-w-md text-xs text-[#5E6D64]">
+                Ubah kata kunci pencarian atau pilih filter risiko lainnya untuk
+                melihat seluruh kebun terdaftar.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid gap-3.5 md:grid-cols-2">
+              {filteredFarms.map((farm) => {
+                const riskMeta = getFarmRiskMeta(farm.riskLevel);
+                return (
+                  <Card key={farm.id} className="p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="truncate font-display text-base font-bold text-[#18231D]">
+                          {farm.name}
+                        </h3>
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-[#5E6D64]">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#174C38]" />
+                          <span className="truncate">
+                            {farm.location} · Pemilik: <strong>{farm.ownerName}</strong>
+                          </span>
+                        </p>
+                      </div>
+                      <Badge tone={riskMeta.tone}>{riskMeta.label}</Badge>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-xl bg-[#F6F7F4] p-2.5">
+                        <p className="text-[10px] text-[#5E6D64]">Total Scan</p>
+                        <p className="mt-0.5 font-display text-base font-bold text-[#18231D]">
+                          {farm.totalScans}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[#F6F7F4] p-2.5">
+                        <p className="text-[10px] text-[#5E6D64]">Sehat</p>
+                        <p className="mt-0.5 font-display text-base font-bold text-[#174C38]">
+                          {farm.healthyScans}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[#F6F7F4] p-2.5">
+                        <p className="text-[10px] text-[#5E6D64]">Bergejala</p>
+                        <p className="mt-0.5 font-display text-base font-bold text-[#B45309]">
+                          {farm.diseasedScans}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E8E3] pt-2.5 text-[11px] text-[#5E6D64]">
+                      <span>
+                        Dominan:{' '}
+                        <strong>
+                          {farm.dominantDisease
+                            ? DISEASE_GUIDES[farm.dominantDisease].indonesianName
+                            : 'Tidak ada gejala'}
+                        </strong>
+                      </span>
+                      {farm.latestTemperatureC !== null &&
+                      farm.latestHumidity !== null ? (
+                        <span className="inline-flex items-center gap-2">
+                          <span className="inline-flex items-center gap-0.5">
+                            <Thermometer className="h-3 w-3 text-[#174C38]" />
+                            {farm.latestTemperatureC.toFixed(1)}°C
+                          </span>
+                          <span className="inline-flex items-center gap-0.5">
+                            <Droplets className="h-3 w-3 text-[#174C38]" />
+                            {Math.round(farm.latestHumidity)}%
+                          </span>
+                        </span>
+                      ) : (
+                        <span>Belum ada log cuaca</span>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ==================== SECTION: KURASI SCAN AI ==================== */}
       {bundle && section === 'curation' && (
         <div className="space-y-4">
@@ -908,7 +1160,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
               </h3>
               <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#5E6D64]">
                 {bundle.reviews.length === 0
-                  ? 'Antrean ini hanya menampilkan hasil inferensi AI nyata dari akun petani. Begitu petani menyimpan hasil pemindaian daun, sampel akan otomatis masuk ke sini untuk diverifikasi kurator.'
+                  ? 'Antrean ini hanya menampilkan hasil inferensi AI nyata dari akun petani. Begitu petani menyimpan hasil pemindaian daun, sampel akan otomatis masuk secara real-time untuk diverifikasi kurator.'
                   : 'Ubah filter status atau matikan filter keyakinan rendah untuk melihat seluruh antrean.'}
               </p>
             </Card>
@@ -995,6 +1247,167 @@ export function AdminPage({ section }: { section: AdminSection }) {
         </div>
       )}
 
+      {/* ==================== SECTION: PERINGATAN DINI / BROADCAST ==================== */}
+      {bundle && section === 'alerts' && (
+        <div className="grid gap-5 lg:grid-cols-12">
+          <Card className="p-5 lg:col-span-5 h-fit">
+            <div className="mb-4 flex items-center gap-2">
+              <Megaphone className="h-4 w-4 text-[#174C38]" />
+              <h2 className="font-display text-base font-bold text-[#18231D]">
+                Terbitkan Peringatan Baru
+              </h2>
+            </div>
+
+            <form onSubmit={(e) => void handleCreateBroadcast(e)} className="space-y-3.5">
+              <Input
+                label="Judul Peringatan"
+                placeholder="Mis. Waspada Hawar Daun (Late Blight)"
+                value={alertTitle}
+                onChange={(e) => setAlertTitle(e.target.value)}
+                required
+              />
+              <Input
+                label="Target Wilayah"
+                placeholder="Mis. Lembang, Jawa Barat atau Semua Wilayah"
+                value={alertRegion}
+                onChange={(e) => setAlertRegion(e.target.value)}
+              />
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#18231D]">
+                  Tingkat Urgensi
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'info', label: 'Info' },
+                      { id: 'warning', label: 'Waspada' },
+                      { id: 'danger', label: 'Kritis' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAlertSeverity(opt.id)}
+                      className={cn(
+                        'rounded-xl border py-2 text-xs font-semibold transition-colors cursor-pointer',
+                        alertSeverity === opt.id
+                          ? 'border-[#174C38] bg-[#174C38] text-white'
+                          : 'border-[#DCE5DF] bg-white text-[#4E5E55]'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#18231D]">
+                  Isi Pesan / Anjuran PPL
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={alertMessage}
+                  onChange={(e) => setAlertMessage(e.target.value)}
+                  placeholder="Tuliskan himbauan pengendalian, jadwal inspeksi daun, atau peringatan kelembapan tinggi..."
+                  className="w-full rounded-xl border border-[#DCE5DF] bg-white px-3 py-2 text-xs text-[#18231D] focus:border-[#174C38] focus:outline-none"
+                />
+              </div>
+              <Button
+                type="submit"
+                className="w-full"
+                isLoading={savingAlert}
+              >
+                Terbitkan ke Dashboard Petani
+              </Button>
+            </form>
+          </Card>
+
+          <div className="space-y-3 lg:col-span-7">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-bold text-[#18231D]">
+                Daftar Peringatan ({bundle.broadcasts.length})
+              </h2>
+              <span className="text-[11px] text-[#5E6D64]">
+                Peringatan aktif langsung muncul di <code>/dashboard</code> petani
+              </span>
+            </div>
+
+            {bundle.broadcasts.length === 0 ? (
+              <Card className="p-8 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
+                  <Megaphone className="h-6 w-6" />
+                </div>
+                <h3 className="mt-3 font-display text-sm font-bold text-[#18231D]">
+                  Belum Ada Peringatan Dini Diterbitkan
+                </h3>
+                <p className="mx-auto mt-1 max-w-sm text-xs text-[#5E6D64]">
+                  Gunakan formulir di samping untuk mengirim peringatan wabah
+                  atau cuaca ekstrem ke seluruh petani.
+                </p>
+              </Card>
+            ) : (
+              bundle.broadcasts.map((alert) => {
+                const sevMeta = getSeverityMeta(alert.severity);
+                const isBusy = busyAlertId === alert.id;
+                return (
+                  <Card key={alert.id} className="p-4 space-y-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-display text-sm font-bold text-[#18231D]">
+                            {alert.title}
+                          </h3>
+                          <Badge tone={sevMeta.tone}>{sevMeta.label}</Badge>
+                          <Badge tone={alert.isActive ? 'healthy' : 'neutral'}>
+                            {alert.isActive ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#5E6D64]">
+                          Wilayah: <strong>{alert.targetRegion}</strong> ·{' '}
+                          {formatIndonesianDate(alert.createdAt)}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          isLoading={isBusy}
+                          onClick={() =>
+                            void handleToggleBroadcast(
+                              alert.id,
+                              !alert.isActive
+                            )
+                          }
+                        >
+                          {alert.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          isLoading={isBusy}
+                          aria-label="Hapus peringatan"
+                          onClick={() => void handleDeleteBroadcast(alert.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <p className="text-xs leading-relaxed text-[#4E5E55]">
+                      {alert.message}
+                    </p>
+                  </Card>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ==================== SECTION: KATALOG PENYAKIT ==================== */}
       {bundle && section === 'diseases' && (
         <div className="grid gap-4 md:grid-cols-2">
@@ -1060,164 +1473,135 @@ export function AdminPage({ section }: { section: AdminSection }) {
         </div>
       )}
 
-      {/* ==================== SECTION: MODEL AI ==================== */}
-      {bundle && section === 'models' && (
-        <Card className="p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-[#174C38]" />
-            <h2 className="font-display text-base font-bold text-[#18231D]">
-              Registri Versi Model AI (<code>model_versions</code>)
-            </h2>
-          </div>
-          <div className="space-y-3">
-            {bundle.modelVersions.map((model) => (
-              <div
-                key={model.id}
-                className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-4"
+      {/* ==================== SECTION: LAPORAN & EKSPOR DATASET ==================== */}
+      {bundle && section === 'reports' && (
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card className="flex flex-col justify-between p-5 space-y-4">
+            <div className="space-y-2">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
+                <FileJson className="h-5 w-5" />
+              </div>
+              <h2 className="font-display text-base font-bold text-[#18231D]">
+                Dataset Terkurasi AI
+              </h2>
+              <p className="text-xs leading-relaxed text-[#5E6D64]">
+                Ekspor seluruh sampel scan yang sudah berstatus{' '}
+                <strong>Disetujui</strong> atau <strong>Dikoreksi</strong> untuk
+                kebutuhan pelatihan ulang <code>ml/train_mobilenetv3.py</code>.
+              </p>
+              <div className="rounded-xl bg-[#F6F7F4] px-3 py-2 text-xs">
+                Sampel siap ekspor:{' '}
+                <strong className="text-[#174C38]">
+                  {curatedReadyCount} sampel
+                </strong>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                className="flex-1"
+                onClick={() => {
+                  const n = exportCuratedDatasetCsv(bundle.reviews);
+                  setFeedbackBanner({
+                    type: 'success',
+                    message: `Dataset terkurasi (${n} baris) diunduh dalam format CSV.`,
+                  });
+                }}
               >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-display text-sm font-bold text-[#18231D]">
-                        {model.architecture} ({model.version})
-                      </span>
-                      {model.isActive && (
-                        <Badge tone="healthy">Aktif Produksi</Badge>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#5E6D64]">
-                      <span>
-                        Input: <strong>{model.inputSize}×{model.inputSize}</strong>
-                      </span>
-                      {model.testAccuracy !== null && (
-                        <span>
-                          Test Accuracy:{' '}
-                          <strong>
-                            {(model.testAccuracy * 100).toFixed(2)}%
-                          </strong>
-                        </span>
-                      )}
-                      {model.macroF1 !== null && (
-                        <span>
-                          Macro-F1:{' '}
-                          <strong>{(model.macroF1 * 100).toFixed(2)}%</strong>
-                        </span>
-                      )}
-                      {model.modelSizeMb !== null && (
-                        <span>
-                          Ukuran: <strong>{model.modelSizeMb} MB</strong>
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {model.classes.map((cls) => (
-                        <Badge key={cls} tone="neutral">
-                          {cls}
-                        </Badge>
-                      ))}
-                    </div>
-                    {model.notes && (
-                      <p className="pt-1 text-xs text-[#4E5E55]">
-                        {model.notes}
-                      </p>
-                    )}
-                  </div>
+                <Download className="h-3.5 w-3.5" />
+                <span>CSV</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  const n = exportCuratedDatasetJson(bundle.reviews);
+                  setFeedbackBanner({
+                    type: 'success',
+                    message: `Dataset terkurasi (${n} sampel) diunduh dalam format JSON.`,
+                  });
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>JSON</span>
+              </Button>
+            </div>
+          </Card>
 
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setEditingModel(model);
-                      setModelNotesDraft(model.notes ?? '');
-                    }}
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span>Edit Catatan</span>
-                  </Button>
-                </div>
+          <Card className="flex flex-col justify-between p-5 space-y-4">
+            <div className="space-y-2">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
+                <FileSpreadsheet className="h-5 w-5" />
               </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {/* ==================== SECTION: PENGGUNA & PERAN ==================== */}
-      {bundle && section === 'users' && (
-        <Card className="p-5">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-[#174C38]" />
-              <div>
-                <h2 className="font-display text-base font-bold text-[#18231D]">
-                  Daftar Akun Terdaftar ({filteredFarmers.length})
-                </h2>
-                <p className="text-[11px] text-[#5E6D64]">
-                  Hak akses <code>farmer</code> dan <code>admin</code> dipisah
-                  secara ketat di level rute dan RLS
-                </p>
+              <h2 className="font-display text-base font-bold text-[#18231D]">
+                Rekap Kebun &amp; Wilayah
+              </h2>
+              <p className="text-xs leading-relaxed text-[#5E6D64]">
+                Unduh tabel rekap seluruh kebun terdaftar, status risiko
+                penyakit, penyakit dominan, serta pembacaan suhu dan kelembapan
+                terakhir.
+              </p>
+              <div className="rounded-xl bg-[#F6F7F4] px-3 py-2 text-xs">
+                Total kebun terdata:{' '}
+                <strong className="text-[#174C38]">
+                  {bundle.farms.length} kebun
+                </strong>
               </div>
             </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#718078]" />
-              <input
-                type="text"
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Cari nama atau lokasi..."
-                className="w-full rounded-xl border border-[#DCE5DF] bg-white py-2 pl-8 pr-3 text-xs text-[#18231D] focus:border-[#174C38] focus:outline-none"
-              />
+
+            <Button
+              type="button"
+              size="sm"
+              className="w-full"
+              onClick={() => {
+                const n = exportFarmsDirectoryCsv(bundle.farms);
+                setFeedbackBanner({
+                  type: 'success',
+                  message: `Rekap ${n} kebun berhasil diunduh (CSV).`,
+                });
+              }}
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Unduh Rekap Kebun (CSV)</span>
+            </Button>
+          </Card>
+
+          <Card className="flex flex-col justify-between p-5 space-y-4">
+            <div className="space-y-2">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
+                <FileText className="h-5 w-5" />
+              </div>
+              <h2 className="font-display text-base font-bold text-[#18231D]">
+                Laporan Monitoring PDF A4
+              </h2>
+              <p className="text-xs leading-relaxed text-[#5E6D64]">
+                Cetak ringkasan eksekutif kesehatan kebun, distribusi 6 kelas
+                penyakit, dan daftar wilayah prioritas untuk kelompok tani atau
+                Dinas Pertanian.
+              </p>
+              <div className="rounded-xl bg-[#F6F7F4] px-3 py-2 text-xs">
+                Total scan tercakup:{' '}
+                <strong className="text-[#174C38]">
+                  {bundle.overview.totalDiagnoses} pemindaian
+                </strong>
+              </div>
             </div>
-          </div>
 
-          <div className="space-y-2.5">
-            {filteredFarmers.map((farmer) => {
-              const isSelf = farmer.id === user?.id;
-              const isRoleBusy = updatingRoleId === farmer.id;
-              return (
-                <div
-                  key={farmer.id}
-                  className="flex flex-col gap-3 rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-[#18231D]">
-                        {farmer.fullName}
-                      </p>
-                      <Badge
-                        tone={farmer.role === 'admin' ? 'forest' : 'neutral'}
-                      >
-                        {farmer.role === 'admin' ? 'Admin' : 'Petani'}
-                      </Badge>
-                      {isSelf && <Badge tone="info">Akun Anda</Badge>}
-                    </div>
-                    <p className="mt-0.5 text-xs text-[#5E6D64]">
-                      {farmer.defaultLocation} · {farmer.farmCount} kebun ·{' '}
-                      {farmer.diagnosisCount} scan AI
-                    </p>
-                  </div>
-
-                  <div className="shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={isSelf}
-                      isLoading={isRoleBusy}
-                      onClick={() =>
-                        void handleToggleRole(farmer.id, farmer.role)
-                      }
-                    >
-                      {farmer.role === 'admin'
-                        ? 'Ubah ke Petani'
-                        : 'Jadikan Admin'}
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+            <Button
+              type="button"
+              size="sm"
+              className="w-full"
+              onClick={() => printAdminMonitoringReportPdf(bundle)}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Cetak / Simpan PDF A4</span>
+            </Button>
+          </Card>
+        </div>
       )}
 
       {/* ==================== SECTION: PENGATURAN ADMIN ==================== */}
@@ -1269,7 +1653,8 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 Sesi Administrator Aktif
               </h2>
               <p className="mt-0.5 text-xs text-[#5E6D64]">
-                Portal Admin berjalan terisolasi dari Portal Petani.
+                Portal Admin berjalan terisolasi dari Portal Petani dengan
+                pembaruan real-time otomatis.
               </p>
             </div>
             <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 space-y-1 text-xs">
@@ -1284,7 +1669,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 <strong className="text-[#18231D]">
                   {isDemo
                     ? 'Demo Admin Lokal (Sandbox)'
-                    : 'Produksi Supabase RLS'}
+                    : 'Produksi Supabase RLS + Realtime'}
                 </strong>
               </p>
             </div>
@@ -1474,49 +1859,6 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 onClick={() => void handleSaveRec()}
               >
                 Simpan Perubahan
-              </Button>
-            </div>
-          </div>
-        )}
-      </ResponsiveModal>
-
-      {/* ==================== MODAL: EDIT CATATAN MODEL ==================== */}
-      <ResponsiveModal
-        open={Boolean(editingModel)}
-        onClose={() => setEditingModel(null)}
-        title={
-          editingModel
-            ? `Catatan Rilis · ${editingModel.version}`
-            : 'Catatan Model AI'
-        }
-      >
-        {editingModel && (
-          <div className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[#18231D]">
-                Catatan Evaluasi &amp; Rilis Model
-              </label>
-              <textarea
-                rows={4}
-                value={modelNotesDraft}
-                onChange={(e) => setModelNotesDraft(e.target.value)}
-                className="w-full rounded-xl border border-[#DCE5DF] bg-white px-3 py-2 text-xs text-[#18231D] focus:border-[#174C38] focus:outline-none"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditingModel(null)}
-              >
-                Batal
-              </Button>
-              <Button
-                type="button"
-                isLoading={savingModel}
-                onClick={() => void handleSaveModelNotes()}
-              >
-                Simpan Catatan
               </Button>
             </div>
           </div>
