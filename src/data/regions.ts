@@ -227,6 +227,134 @@ function hashStringDeterministic(input: string): number {
   return hash >>> 0;
 }
 
+export interface RegionBoundaryData {
+  /** Closed [lng, lat][] ring of the regional jurisdiction perimeter */
+  ring: Array<[number, number]>;
+  /** Bounding box [[minLng, minLat], [maxLng, maxLat]] for camera fit & maxBounds */
+  bounds: [[number, number], [number, number]];
+  /** Internal petak / sector grid lines clipped cleanly to the boundary */
+  gridLines: Array<Array<[number, number]>>;
+}
+
+/**
+ * Generates a deterministic, realistic administrative jurisdiction boundary polygon
+ * and internal agricultural sector grid ("petak wilayah") around a region center,
+ * guaranteed to enclose all farm points in that working region.
+ */
+export function buildRegionalBoundary(params: {
+  regionScope: string;
+  farms: Array<{ lat: number; lng: number }>;
+}): RegionBoundaryData | null {
+  const { regionScope, farms } = params;
+  if (!extractRegionKeyword(regionScope)) {
+    return null;
+  }
+
+  const center = resolveRegionCenter(regionScope);
+  const key = extractRegionKeyword(regionScope);
+  const seed = hashStringDeterministic(key);
+
+  // Base radius (~5-7 km for compact highland districts like Lembang/Batu, ~9-11 km for regencies)
+  const isCompactDistrict =
+    key.includes('lembang') || key.includes('batu') || key.includes('dieng');
+  let radiusLat = isCompactDistrict ? 0.042 : 0.068;
+  let radiusLng = isCompactDistrict ? 0.056 : 0.088;
+
+  // Ensure every registered farm in the region stays comfortably inside the boundary
+  farms.forEach((f) => {
+    const dLat = Math.abs(f.lat - center.lat) * 1.48 + 0.008;
+    const dLng = Math.abs(f.lng - center.lng) * 1.48 + 0.01;
+    if (dLat > radiusLat) radiusLat = dLat;
+    if (dLng > radiusLng) radiusLng = dLng;
+  });
+
+  // Build an organic 36-vertex polygon that feels like a real administrative territory border
+  const vertices = 36;
+  const phase1 = ((seed % 360) * Math.PI) / 180;
+  const phase2 = (((seed >> 6) % 360) * Math.PI) / 180;
+  const phase3 = (((seed >> 12) % 360) * Math.PI) / 180;
+
+  const ring: Array<[number, number]> = [];
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+
+  for (let i = 0; i < vertices; i += 1) {
+    const theta = (i / vertices) * Math.PI * 2;
+    const modulation =
+      1 +
+      0.085 * Math.sin(theta * 2 + phase1) +
+      0.06 * Math.cos(theta * 3 + phase2) +
+      0.035 * Math.sin(theta * 5 + phase3);
+    const lng = center.lng + Math.cos(theta) * radiusLng * modulation;
+    const lat = center.lat + Math.sin(theta) * radiusLat * modulation;
+    ring.push([lng, lat]);
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  if (ring[0]) {
+    ring.push([ring[0][0], ring[0][1]]);
+  }
+
+  // Compute subtle internal sector gridlines (3 horizontal + 3 vertical clipped to polygon)
+  const gridLines: Array<Array<[number, number]>> = [];
+  const sampleGridLevels = [-0.45, 0, 0.45];
+
+  const isPointInRing = (px: number, py: number): boolean => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const pi = ring[i];
+      const pj = ring[j];
+      if (!pi || !pj) continue;
+      const intersect =
+        pi[1] > py !== pj[1] > py &&
+        px < ((pj[0] - pi[0]) * (py - pi[1])) / (pj[1] - pi[1] + 1e-12) + pi[0];
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  };
+
+  // Horizontal sector lines
+  sampleGridLevels.forEach((lvl) => {
+    const lat = center.lat + lvl * radiusLat;
+    const pts: Array<[number, number]> = [];
+    const steps = 40;
+    for (let s = 0; s <= steps; s += 1) {
+      const lng = minLng + (s / steps) * (maxLng - minLng);
+      if (isPointInRing(lng, lat)) pts.push([lng, lat]);
+    }
+    if (pts.length >= 2) {
+      gridLines.push([pts[0]!, pts[pts.length - 1]!]);
+    }
+  });
+
+  // Vertical sector lines
+  sampleGridLevels.forEach((lvl) => {
+    const lng = center.lng + lvl * radiusLng;
+    const pts: Array<[number, number]> = [];
+    const steps = 40;
+    for (let s = 0; s <= steps; s += 1) {
+      const lat = minLat + (s / steps) * (maxLat - minLat);
+      if (isPointInRing(lng, lat)) pts.push([lng, lat]);
+    }
+    if (pts.length >= 2) {
+      gridLines.push([pts[0]!, pts[pts.length - 1]!]);
+    }
+  });
+
+  return {
+    ring,
+    bounds: [
+      [minLng, minLat],
+      [maxLng, maxLat],
+    ],
+    gridLines,
+  };
+}
+
 /**
  * Deterministically places a farm near its matched regency center when GPS coordinates
  * are not stored directly on the farm row, ensuring markers never stack on top of each other.

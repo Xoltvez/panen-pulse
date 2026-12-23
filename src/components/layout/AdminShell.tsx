@@ -118,6 +118,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   };
 
   const isSettingsActive = isAdminRouteMatch(pathname, '/admin/settings');
+  const isMapActive = isAdminRouteMatch(pathname, '/admin/map');
 
   return (
     <LayoutGroup id="panenpulse-admin-shell-nav">
@@ -332,11 +333,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
         {/* Main Content Canvas */}
         <main
           className={cn(
-            'min-w-0 transition-all duration-200 ease-out pb-28 lg:pb-10',
+            'min-w-0 transition-all duration-200 ease-out',
+            isMapActive ? 'pb-24 lg:pb-0' : 'pb-28 lg:pb-10',
             expanded ? 'lg:pl-[260px]' : 'lg:pl-[76px]'
           )}
         >
-          <div className="mx-auto w-full max-w-[1380px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+          <div
+            className={cn(
+              'mx-auto w-full',
+              isMapActive
+                ? 'max-w-none p-2.5 sm:p-3 lg:p-4'
+                : 'max-w-[1380px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7'
+            )}
+          >
             {children}
           </div>
         </main>

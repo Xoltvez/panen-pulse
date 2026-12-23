@@ -2,6 +2,9 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { StyleSpecification } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 import {
   Building2,
   Compass,
@@ -24,8 +27,10 @@ import { ResponsiveModal } from '@/components/ui/ResponsiveModal';
 import { DISEASE_GUIDES } from '@/data/diseases';
 import {
   ALL_REGIONS_LABEL,
+  buildRegionalBoundary,
   resolveFarmMapPosition,
   resolveRegionCenter,
+  type RegionBoundaryData,
 } from '@/data/regions';
 import { cn, formatIndonesianDate } from '@/lib/utils';
 import type { AdminFarmDirectoryItem } from '@/types/domain';
@@ -136,10 +141,149 @@ function syncOverlaySources(
   map: maplibregl.Map,
   hub: { lat: number; lng: number },
   farms: FarmWithCoords[],
-  selectedId: string | null
+  selectedId: string | null,
+  boundary: RegionBoundaryData | null
 ) {
   if (!map.isStyleLoaded()) return;
 
+  // 1. Regional Jurisdiction Boundary Mask, Fill, Internal Petak Grid & Glowing Border
+  const maskGeoJson: GeoJSON.FeatureCollection = {
+    type: 'FeatureCollection',
+    features: boundary
+      ? [
+          {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [-180, -85],
+                  [180, -85],
+                  [180, 85],
+                  [-180, 85],
+                  [-180, -85],
+                ],
+                boundary.ring,
+              ],
+            },
+          },
+        ]
+      : [],
+  };
+
+  const boundaryGeoJson: GeoJSON.FeatureCollection = {
+    type: 'FeatureCollection',
+    features: boundary
+      ? [
+          {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'Polygon',
+              coordinates: [boundary.ring],
+            },
+          },
+        ]
+      : [],
+  };
+
+  const gridGeoJson: GeoJSON.FeatureCollection = {
+    type: 'FeatureCollection',
+    features: boundary
+      ? boundary.gridLines.map((coords) => ({
+          type: 'Feature' as const,
+          properties: {},
+          geometry: {
+            type: 'LineString' as const,
+            coordinates: coords,
+          },
+        }))
+      : [],
+  };
+
+  const existingMask = map.getSource('pp-region-mask') as
+    | maplibregl.GeoJSONSource
+    | undefined;
+  if (existingMask) {
+    existingMask.setData(maskGeoJson);
+  } else {
+    map.addSource('pp-region-mask', { type: 'geojson', data: maskGeoJson });
+    map.addLayer({
+      id: 'pp-region-mask-layer',
+      type: 'fill',
+      source: 'pp-region-mask',
+      paint: {
+        'fill-color': '#0E291F',
+        'fill-opacity': 0.28,
+      },
+    });
+  }
+
+  const existingBoundary = map.getSource('pp-region-boundary') as
+    | maplibregl.GeoJSONSource
+    | undefined;
+  if (existingBoundary) {
+    existingBoundary.setData(boundaryGeoJson);
+  } else {
+    map.addSource('pp-region-boundary', {
+      type: 'geojson',
+      data: boundaryGeoJson,
+    });
+    map.addLayer({
+      id: 'pp-region-fill-layer',
+      type: 'fill',
+      source: 'pp-region-boundary',
+      paint: {
+        'fill-color': '#1D9A5C',
+        'fill-opacity': 0.06,
+      },
+    });
+    map.addLayer({
+      id: 'pp-region-border-glow',
+      type: 'line',
+      source: 'pp-region-boundary',
+      paint: {
+        'line-color': '#B8E986',
+        'line-width': 8,
+        'line-opacity': 0.42,
+        'line-blur': 2.5,
+      },
+    });
+    map.addLayer({
+      id: 'pp-region-border-line',
+      type: 'line',
+      source: 'pp-region-boundary',
+      paint: {
+        'line-color': '#174C38',
+        'line-width': 3,
+        'line-opacity': 0.92,
+        'line-dasharray': [5, 2.5],
+      },
+    });
+  }
+
+  const existingGrid = map.getSource('pp-region-grid') as
+    | maplibregl.GeoJSONSource
+    | undefined;
+  if (existingGrid) {
+    existingGrid.setData(gridGeoJson);
+  } else {
+    map.addSource('pp-region-grid', { type: 'geojson', data: gridGeoJson });
+    map.addLayer({
+      id: 'pp-region-grid-layer',
+      type: 'line',
+      source: 'pp-region-grid',
+      paint: {
+        'line-color': '#174C38',
+        'line-width': 1,
+        'line-opacity': 0.22,
+        'line-dasharray': [2, 3],
+      },
+    });
+  }
+
+  // 2. Network Lines & Risk Glow Halos for Registered Farms
   const lineFeatures = farms.map((farm) => ({
     type: 'Feature' as const,
     properties: {
@@ -291,6 +435,15 @@ export function RegionalFarmsMap3D({
     return farmsWithCoords.filter((f) => f.riskLevel === riskFilter);
   }, [farmsWithCoords, riskFilter]);
 
+  const regionBoundary = useMemo(
+    () =>
+      buildRegionalBoundary({
+        regionScope,
+        farms: farmsWithCoords.map((f) => ({ lat: f.lat, lng: f.lng })),
+      }),
+    [regionScope, farmsWithCoords]
+  );
+
   const [selectedFarmId, setSelectedFarmId] = useState<string | null>(
     () => farmsWithCoords[0]?.id ?? null
   );
@@ -338,6 +491,18 @@ export function RegionalFarmsMap3D({
       if (!map) return;
       stopOrbit();
 
+      if (regionBoundary) {
+        map.fitBounds(regionBoundary.bounds, {
+          padding: { top: 82, bottom: 168, left: 56, right: 56 },
+          maxZoom: 13.6,
+          pitch: 56,
+          bearing: -16,
+          duration: 950,
+        });
+        setIs3DPitch(true);
+        return;
+      }
+
       if (targetFarms.length === 0) {
         map.flyTo({
           center: [regionCenter.lng, regionCenter.lat],
@@ -380,7 +545,7 @@ export function RegionalFarmsMap3D({
       });
       setIs3DPitch(true);
     },
-    [regionCenter, regionScope, stopOrbit]
+    [regionBoundary, regionCenter, regionScope, stopOrbit]
   );
 
   const focusFarm3D = useCallback(
@@ -474,19 +639,41 @@ export function RegionalFarmsMap3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-frame camera smoothly whenever regionScope changes
+  // Lock map navigation bounds strictly to the Dinas Pertanian's regional jurisdiction
   useEffect(() => {
-    if (!mapReady || !mapRef.current) return;
-    fitAllFarms(visibleFarms);
-  }, [mapReady, regionScope, fitAllFarms]);
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
 
-  // Keep GeoJSON overlay lines, glow halos, and HTML pill markers synced in real time
+    if (regionBoundary) {
+      const [[minLng, minLat], [maxLng, maxLat]] = regionBoundary.bounds;
+      const padLng = Math.max((maxLng - minLng) * 0.45, 0.035);
+      const padLat = Math.max((maxLat - minLat) * 0.45, 0.03);
+      map.setMaxBounds([
+        [minLng - padLng, minLat - padLat],
+        [maxLng + padLng, maxLat + padLat],
+      ]);
+      map.setMinZoom(10.2);
+    } else {
+      map.setMaxBounds(null);
+      map.setMinZoom(4.5);
+    }
+
+    fitAllFarms(visibleFarms);
+  }, [mapReady, regionScope, regionBoundary, fitAllFarms]);
+
+  // Keep GeoJSON overlay lines, boundary mask, glow halos, and HTML pill markers synced in real time
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
     const applyOverlays = () => {
-      syncOverlaySources(map, regionCenter, visibleFarms, selectedFarmId);
+      syncOverlaySources(
+        map,
+        regionCenter,
+        visibleFarms,
+        selectedFarmId,
+        regionBoundary
+      );
     };
 
     if (map.isStyleLoaded()) {
@@ -601,7 +788,15 @@ export function RegionalFarmsMap3D({
 
       markersRef.current.push(marker);
     });
-  }, [mapReady, visibleFarms, selectedFarmId, regionCenter, regionScope, stopOrbit]);
+  }, [
+    mapReady,
+    visibleFarms,
+    selectedFarmId,
+    regionCenter,
+    regionScope,
+    regionBoundary,
+    stopOrbit,
+  ]);
 
   // Continuous 360-degree 3D Orbit loop ("Putar 3D")
   useEffect(() => {
@@ -659,9 +854,9 @@ export function RegionalFarmsMap3D({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Main Interactive 3D Map Frame */}
-      <div className="relative h-[540px] sm:h-[620px] lg:h-[660px] w-full overflow-hidden rounded-[28px] border border-[#DCE5DA] bg-[#E8EFE9] shadow-[0_18px_48px_rgba(23,76,56,0.10)]">
+    <div className="w-full">
+      {/* Main Interactive Full-Viewport 3D Map Frame */}
+      <div className="relative h-[calc(100dvh-10.75rem)] min-h-[500px] lg:h-[calc(100dvh-2rem)] w-full overflow-hidden rounded-[24px] border border-[#DCE5DA] bg-[#E8EFE9] shadow-[0_18px_48px_rgba(23,76,56,0.10)]">
         {/* MapLibre GL WebGL Canvas */}
         <div ref={containerRef} className="h-full w-full" />
 
@@ -675,84 +870,92 @@ export function RegionalFarmsMap3D({
           </div>
         )}
 
-        {/* TOP-LEFT HUD: Clickable Risk Status Legend Pill */}
-        <div className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-2xl border border-[#DCE5DA] bg-white/94 px-2 py-1.5 shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md sm:left-4 sm:top-4">
-          {(
-            [
-              { id: 'kritis', label: 'Kritis', dot: '#C53929' },
-              { id: 'waspada', label: 'Waspada', dot: '#D97706' },
-              { id: 'sehat', label: 'Sehat', dot: '#1D9A5C' },
-              { id: 'belum_dipindai', label: 'Belum Scan', dot: '#5E6D64' },
-            ] as const
-          ).map((item) => {
-            const active = riskFilter === item.id;
-            const count = riskCounts[item.id];
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() =>
-                  setRiskFilter((prev) => (prev === item.id ? 'all' : item.id))
-                }
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
-                  active
-                    ? 'bg-[#174C38] text-white'
-                    : 'text-[#314038] hover:bg-[#EAF4EE]'
-                )}
-              >
-                <span
-                  className="h-2.5 w-2.5 rounded-sm shrink-0"
-                  style={{ backgroundColor: item.dot }}
-                />
-                <span>{item.label}</span>
-                <span
-                  className={cn(
-                    'text-[10px] tabular-nums',
-                    active ? 'text-[#B8E986]' : 'text-[#6E7E74]'
-                  )}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {/* TOP HUD BAR: Jurisdiction + Risk Filter (left) and 3D Controls (right) */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-2xl border border-[#174C38]/25 bg-[#174C38] px-3 py-2 text-[11px] font-bold text-[#ECFDF3] shadow-[0_8px_24px_rgba(23,76,56,0.22)]">
+              <MapPin className="h-3.5 w-3.5 text-[#B8E986] shrink-0" />
+              <span>Batas Wilayah: {regionScope}</span>
+            </div>
 
-        {/* TOP-RIGHT HUD: Putar 3D & Semua N Kebun Pills */}
-        <div className="absolute right-3 top-16 z-20 flex items-center gap-2 sm:right-4 sm:top-4">
-          <button
-            type="button"
-            onClick={() => setIsOrbiting((prev) => !prev)}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
-              isOrbiting
-                ? 'border-[#174C38] bg-[#174C38] text-[#B8E986]'
-                : 'border-[#DCE5DA] bg-white/94 text-[#18231D] hover:bg-[#EAF4EE]'
-            )}
-          >
-            <Rotate3d
-              className={cn('h-3.5 w-3.5', isOrbiting && 'animate-spin')}
-            />
-            <span>{isOrbiting ? 'Hentikan 3D' : 'Putar 3D'}</span>
-          </button>
+            <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#DCE5DA] bg-white/94 px-2 py-1.5 shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md">
+              {(
+                [
+                  { id: 'kritis', label: 'Kritis', dot: '#C53929' },
+                  { id: 'waspada', label: 'Waspada', dot: '#D97706' },
+                  { id: 'sehat', label: 'Sehat', dot: '#1D9A5C' },
+                  { id: 'belum_dipindai', label: 'Belum Scan', dot: '#5E6D64' },
+                ] as const
+              ).map((item) => {
+                const active = riskFilter === item.id;
+                const count = riskCounts[item.id];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() =>
+                      setRiskFilter((prev) => (prev === item.id ? 'all' : item.id))
+                    }
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
+                      active
+                        ? 'bg-[#174C38] text-white'
+                        : 'text-[#314038] hover:bg-[#EAF4EE]'
+                    )}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-sm shrink-0"
+                      style={{ backgroundColor: item.dot }}
+                    />
+                    <span>{item.label}</span>
+                    <span
+                      className={cn(
+                        'text-[10px] tabular-nums',
+                        active ? 'text-[#B8E986]' : 'text-[#6E7E74]'
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              fitAllFarms(visibleFarms);
-              setListDrawerOpen((prev) => !prev);
-            }}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
-              listDrawerOpen
-                ? 'border-[#174C38] bg-[#174C38] text-white'
-                : 'border-[#DCE5DA] bg-white/94 text-[#18231D] hover:bg-[#EAF4EE]'
-            )}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>Semua {visibleFarms.length} Kebun</span>
-          </button>
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsOrbiting((prev) => !prev)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
+                isOrbiting
+                  ? 'border-[#174C38] bg-[#174C38] text-[#B8E986]'
+                  : 'border-[#DCE5DA] bg-white/94 text-[#18231D] hover:bg-[#EAF4EE]'
+              )}
+            >
+              <Rotate3d
+                className={cn('h-3.5 w-3.5', isOrbiting && 'animate-spin')}
+              />
+              <span>{isOrbiting ? 'Hentikan 3D' : 'Putar 3D'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                fitAllFarms(visibleFarms);
+                setListDrawerOpen((prev) => !prev);
+              }}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
+                listDrawerOpen
+                  ? 'border-[#174C38] bg-[#174C38] text-white'
+                  : 'border-[#DCE5DA] bg-white/94 text-[#18231D] hover:bg-[#EAF4EE]'
+              )}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>Semua {visibleFarms.length} Kebun</span>
+            </button>
+          </div>
         </div>
 
         {/* TOP-RIGHT DROPDOWN LIST: Quick Farm Switcher */}

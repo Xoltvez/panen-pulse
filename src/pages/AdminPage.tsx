@@ -700,7 +700,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
   return (
     <div className="space-y-5 min-w-0">
       {/* Cohesive Botanical Sub-Section Header Banner */}
-      {section !== 'overview' && (
+      {section !== 'overview' && section !== 'map' && (
         <section className="relative overflow-hidden rounded-[24px] bg-gradient-to-r from-[#0F3325] via-[#174C38] to-[#1D704C] px-5 py-5 sm:px-6 sm:py-6 text-white shadow-[0_14px_32px_rgba(16,59,45,0.14)]">
           <div
             aria-hidden="true"
