@@ -20,12 +20,16 @@ export const DEMO_USER_ID = 'demo-farmer-panenpulse';
 export const DEMO_USER_EMAIL = 'demo@panenpulse.id';
 export const DEMO_USER_NAME = 'Petani Demo';
 export const DEMO_ADMIN_ID = 'demo-admin-panenpulse';
-export const DEMO_ADMIN_EMAIL = 'admin-demo@panenpulse.id';
-export const DEMO_ADMIN_NAME = 'Admin Demo (PPL)';
+export const DEMO_ADMIN_EMAIL = 'dinas-demo@panenpulse.id';
+export const DEMO_ADMIN_NAME = 'Dinas Pertanian / PPL (Demo)';
+export const DEMO_SUPER_ADMIN_ID = 'demo-superadmin-panenpulse';
+export const DEMO_SUPER_ADMIN_EMAIL = 'superadmin-demo@panenpulse.id';
+export const DEMO_SUPER_ADMIN_NAME = 'Super Admin (Demo)';
 export const DEMO_DEFAULT_FARM_ID = 'demo-farm-lembang-01';
 
 const DEMO_SESSION_KEY = 'panenpulse_demo_session_v1';
 const DEMO_ROLE_KEY = 'panenpulse_demo_role_v1';
+const DEMO_ADMIN_REGION_KEY = 'panenpulse_demo_admin_region_v1';
 const DEMO_FARMS_KEY = 'panenpulse_demo_farms_v1';
 const DEMO_DIAGNOSES_KEY = 'panenpulse_demo_diagnoses_v1';
 const DEMO_WEATHER_KEY = 'panenpulse_demo_weather_v1';
@@ -36,9 +40,10 @@ export const DEMO_AUTH_CHANGE_EVENT = 'panenpulse:demo-auth-changed';
 export function getDemoRole(): UserRole {
   if (typeof window === 'undefined') return 'farmer';
   try {
-    return window.localStorage.getItem(DEMO_ROLE_KEY) === 'admin'
-      ? 'admin'
-      : 'farmer';
+    const raw = window.localStorage.getItem(DEMO_ROLE_KEY);
+    if (raw === 'super_admin') return 'super_admin';
+    if (raw === 'admin') return 'admin';
+    return 'farmer';
   } catch {
     return 'farmer';
   }
@@ -48,15 +53,57 @@ export function isDemoAdminActive(): boolean {
   return isDemoModeActive() && getDemoRole() === 'admin';
 }
 
+export function isDemoSuperAdminActive(): boolean {
+  return isDemoModeActive() && getDemoRole() === 'super_admin';
+}
+
+export function getDemoAdminRegion(): string {
+  if (typeof window === 'undefined') return 'Lembang, Jawa Barat';
+  try {
+    return (
+      window.localStorage.getItem(DEMO_ADMIN_REGION_KEY)?.trim() ||
+      'Lembang, Jawa Barat'
+    );
+  } catch {
+    return 'Lembang, Jawa Barat';
+  }
+}
+
+export function setDemoAdminRegion(region: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      DEMO_ADMIN_REGION_KEY,
+      region.trim() || 'Semua Wilayah'
+    );
+  } catch {
+    // Ignore storage errors
+  }
+  window.dispatchEvent(
+    new CustomEvent(DEMO_AUTH_CHANGE_EVENT, {
+      detail: { active: isDemoModeActive(), role: getDemoRole(), region },
+    })
+  );
+}
+
 export function buildDemoUser(role?: UserRole): User {
   const effectiveRole = role ?? getDemoRole();
+  const isSuper = effectiveRole === 'super_admin';
   const isAdmin = effectiveRole === 'admin';
   const now = new Date().toISOString();
   return {
-    id: isAdmin ? DEMO_ADMIN_ID : DEMO_USER_ID,
+    id: isSuper
+      ? DEMO_SUPER_ADMIN_ID
+      : isAdmin
+        ? DEMO_ADMIN_ID
+        : DEMO_USER_ID,
     aud: 'authenticated',
     role: 'authenticated',
-    email: isAdmin ? DEMO_ADMIN_EMAIL : DEMO_USER_EMAIL,
+    email: isSuper
+      ? DEMO_SUPER_ADMIN_EMAIL
+      : isAdmin
+        ? DEMO_ADMIN_EMAIL
+        : DEMO_USER_EMAIL,
     email_confirmed_at: now,
     phone: '',
     confirmed_at: now,
@@ -67,7 +114,11 @@ export function buildDemoUser(role?: UserRole): User {
       role: effectiveRole,
     },
     user_metadata: {
-      full_name: isAdmin ? DEMO_ADMIN_NAME : DEMO_USER_NAME,
+      full_name: isSuper
+        ? DEMO_SUPER_ADMIN_NAME
+        : isAdmin
+          ? DEMO_ADMIN_NAME
+          : DEMO_USER_NAME,
       is_demo: true,
       role: effectiveRole,
     },
@@ -224,8 +275,19 @@ export function enableDemoSession(role: UserRole = 'farmer'): void {
   );
 }
 
-export function enableDemoAdminSession(): void {
+export function enableDemoAdminSession(region?: string): void {
+  if (region && typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(DEMO_ADMIN_REGION_KEY, region.trim());
+    } catch {
+      // Ignore storage errors
+    }
+  }
   enableDemoSession('admin');
+}
+
+export function enableDemoSuperAdminSession(): void {
+  enableDemoSession('super_admin');
 }
 
 export function disableDemoSession(): void {

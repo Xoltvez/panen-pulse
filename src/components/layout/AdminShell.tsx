@@ -7,12 +7,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Cpu,
+  FileSpreadsheet,
   LogOut,
+  Megaphone,
   MoreHorizontal,
   Settings,
-  ShieldCheck,
-  Users,
+  Sprout,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { Button } from '@/components/ui/Button';
@@ -43,6 +43,11 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
         exact: true,
       },
       {
+        to: '/admin/farms',
+        label: 'Data Kebun & Wilayah',
+        icon: Sprout,
+      },
+      {
         to: '/admin/curation',
         label: 'Kurasi Scan AI',
         icon: ClipboardCheck,
@@ -50,22 +55,22 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     ],
   },
   {
-    title: 'Manajemen Sistem',
+    title: 'Operasional & Data',
     items: [
+      {
+        to: '/admin/alerts',
+        label: 'Peringatan Dini',
+        icon: Megaphone,
+      },
       {
         to: '/admin/diseases',
         label: 'Katalog Penyakit',
         icon: BookOpen,
       },
       {
-        to: '/admin/models',
-        label: 'Model AI',
-        icon: Cpu,
-      },
-      {
-        to: '/admin/users',
-        label: 'Pengguna & Peran',
-        icon: Users,
+        to: '/admin/reports',
+        label: 'Laporan & Dataset',
+        icon: FileSpreadsheet,
       },
     ],
   },
@@ -87,7 +92,7 @@ function isAdminRouteMatch(
 }
 
 export function AdminShell({ children }: { children: ReactNode }) {
-  const { user, isDemo, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [expanded, setExpanded] = useState(true);
@@ -108,14 +113,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const isSettingsActive = isAdminRouteMatch(pathname, '/admin/settings');
   const isMoreActive =
     mobileMenuOpen ||
-    ['/admin/models', '/admin/users', '/admin/settings'].some((route) =>
-      isAdminRouteMatch(pathname, route)
+    ['/admin/alerts', '/admin/diseases', '/admin/reports', '/admin/settings'].some(
+      (route) => isAdminRouteMatch(pathname, route)
     );
 
   return (
     <LayoutGroup id="panenpulse-admin-shell-nav">
       <div className="min-h-screen w-full overflow-x-clip bg-[#F3F4F1] text-[#18231D]">
-        {/* Desktop Admin Sidebar (100% terpisah dari Sidebar Petani) */}
+        {/* Desktop Admin Sidebar */}
         <aside
           className={cn(
             'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col border-r border-[#E6E8E3] bg-[#F8F9F7] transition-all duration-200 ease-out',
@@ -139,41 +144,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           </motion.button>
 
-          {/* Brand + Admin Console Badge */}
+          {/* Brand Header — identical 62px clean layout as Farmer Sidebar */}
           <div
             className={cn(
               'flex h-[62px] items-center border-b border-[#E6E8E3]/70 px-4',
-              expanded ? 'justify-between gap-2' : 'justify-center'
+              expanded ? 'justify-start' : 'justify-center'
             )}
           >
             <BrandLogo to="/admin" compact={!expanded} className="min-w-0" />
-            {expanded && (
-              <span className="shrink-0 rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#174C38]">
-                Admin
-              </span>
-            )}
           </div>
-
-          {/* Admin Identity Strip */}
-          {expanded && (
-            <div className="mx-3 mt-3 rounded-2xl border border-[#DCE5DF] bg-white px-3 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#174C38] text-[#B8E986]">
-                  <ShieldCheck className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[#18231D]">
-                    {typeof user?.user_metadata?.full_name === 'string'
-                      ? user.user_metadata.full_name
-                      : 'Administrator'}
-                  </p>
-                  <p className="truncate text-[10px] text-[#5E6D64]">
-                    {isDemo ? 'Sesi Demo Admin' : user?.email ?? 'Portal Admin'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* Admin Navigation Links */}
           <nav
@@ -282,9 +261,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   className="absolute inset-0 rounded-[13px] bg-gradient-to-r from-[#174C38] to-[#1D7A52] shadow-[0_6px_16px_rgba(23,76,56,0.28)]"
                 />
               )}
-              <span
+              <motion.span
+                animate={{
+                  scale: isSettingsActive ? 1.05 : 1,
+                  rotate: isSettingsActive ? 45 : 0,
+                }}
+                whileTap={{ scale: 0.92 }}
+                transition={SPRING_SLIDE}
                 className={cn(
-                  'relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                  'relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-200',
                   isSettingsActive
                     ? 'bg-[#B8E986]/22 text-[#B8E986]'
                     : 'bg-transparent'
@@ -292,27 +277,28 @@ export function AdminShell({ children }: { children: ReactNode }) {
               >
                 <Settings
                   className={cn(
-                    'h-[18px] w-[18px]',
+                    'h-[18px] w-[18px] transition-colors duration-200',
                     isSettingsActive
                       ? 'text-[#B8E986]'
                       : 'text-[#7C867F] group-hover:text-[#3C4640]'
                   )}
                 />
-              </span>
+              </motion.span>
               {expanded && (
                 <span className="relative z-10 truncate">Pengaturan</span>
               )}
             </Link>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.92 }}
               onClick={() => setLogoutConfirmOpen(true)}
-              title="Keluar Admin"
-              aria-label="Keluar Admin"
+              title="Keluar"
+              aria-label="Keluar dari akun"
               className={cn(
-                'group flex w-full items-center rounded-[13px] text-[#7C867F] hover:bg-[#FDECEC] hover:text-[#B91C1C] transition-colors duration-200 cursor-pointer',
+                'group flex items-center rounded-[13px] text-[#7C867F] hover:bg-[#EAECE7] hover:text-[#3C4640] transition-colors duration-200 cursor-pointer',
                 expanded
-                  ? 'gap-3 px-3 py-2 text-sm font-medium'
+                  ? 'w-full gap-3 px-3 py-2 text-sm font-medium'
                   : 'h-10.5 w-10.5 mx-auto justify-center'
               )}
             >
@@ -320,7 +306,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <LogOut className="h-[18px] w-[18px]" />
               </span>
               {expanded && <span className="truncate">Keluar</span>}
-            </button>
+            </motion.button>
           </div>
         </aside>
 
@@ -328,8 +314,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#E6E8E3] bg-[#F8F9F7]/95 px-4 backdrop-blur lg:hidden">
           <div className="flex items-center gap-2 min-w-0">
             <BrandLogo to="/admin" compact={false} className="min-w-0" />
-            <span className="rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#174C38]">
-              Admin
+            <span className="rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#174C38]">
+              Dinas / PPL
             </span>
           </div>
           <button
@@ -354,15 +340,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </main>
 
-        {/* Mobile Bottom Bar (Admin-only) */}
+        {/* Mobile Bottom Bar */}
         <nav
           aria-label="Navigasi Mobile Admin"
           className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-[26px] border border-[#E6E8E3] bg-white/95 px-2 py-2 shadow-[0_12px_32px_rgba(24,35,29,0.12)] backdrop-blur lg:hidden"
         >
           {[
             { to: '/admin', label: 'Overview', icon: BarChart3, exact: true },
+            { to: '/admin/farms', label: 'Kebun', icon: Sprout },
             { to: '/admin/curation', label: 'Kurasi', icon: ClipboardCheck },
-            { to: '/admin/diseases', label: 'Katalog', icon: BookOpen },
           ].map((item) => {
             const Icon = item.icon;
             const active = isAdminRouteMatch(pathname, item.to, item.exact);
@@ -372,9 +358,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 to={item.to}
                 className={cn(
                   'flex flex-col items-center gap-1 rounded-2xl px-3.5 py-1.5 text-[11px] font-semibold transition-colors',
-                  active
-                    ? 'bg-[#EAF4EE] text-[#174C38]'
-                    : 'text-[#6B7B72]'
+                  active ? 'bg-[#EAF4EE] text-[#174C38]' : 'text-[#6B7B72]'
                 )}
               >
                 <Icon className="h-4.5 w-4.5" />
@@ -392,7 +376,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           >
             <MoreHorizontal className="h-4.5 w-4.5" />
-            <span>Sistem</span>
+            <span>Lainnya</span>
           </button>
         </nav>
 
@@ -400,13 +384,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <ResponsiveModal
           open={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
-          title="Menu Sistem Admin"
-          subtitle="Kelola model AI, pengguna, dan pengaturan portal admin."
+          title="Menu Operasional Admin"
+          subtitle="Peringatan dini, katalog penyakit, ekspor dataset, dan pengaturan."
         >
           <div className="grid grid-cols-1 gap-2">
             {[
-              { to: '/admin/models', label: 'Model AI', icon: Cpu },
-              { to: '/admin/users', label: 'Pengguna & Peran', icon: Users },
+              { to: '/admin/alerts', label: 'Peringatan Dini', icon: Megaphone },
+              { to: '/admin/diseases', label: 'Katalog Penyakit', icon: BookOpen },
+              {
+                to: '/admin/reports',
+                label: 'Laporan & Dataset',
+                icon: FileSpreadsheet,
+              },
               { to: '/admin/settings', label: 'Pengaturan Admin', icon: Settings },
             ].map((item) => {
               const Icon = item.icon;
@@ -444,11 +433,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <ResponsiveModal
           open={logoutConfirmOpen}
           onClose={() => setLogoutConfirmOpen(false)}
-          title="Keluar dari Portal Admin?"
+          title="Keluar dari Portal Dinas / PPL?"
           subtitle={
             user?.email
-              ? `Sesi administrator (${user.email}) akan diakhiri.`
-              : 'Sesi administrator akan diakhiri dari perangkat ini.'
+              ? `Sesi Dinas Pertanian / PPL (${user.email}) akan diakhiri.`
+              : 'Sesi Dinas Pertanian / PPL akan diakhiri dari perangkat ini.'
           }
         >
           <div className="mt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">

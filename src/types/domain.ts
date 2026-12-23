@@ -47,13 +47,14 @@ export interface InferenceResult {
   timestamp: string;
 }
 
-export type UserRole = 'farmer' | 'admin';
+export type UserRole = 'farmer' | 'admin' | 'super_admin';
 
 export interface UserProfile {
   id: string;
   fullName: string;
   defaultLocation: string;
   role?: UserRole;
+  assignedRegion?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -168,6 +169,36 @@ export interface ModelVersionRecord {
 
 export type AdminReviewStatus = 'pending' | 'approved' | 'corrected' | 'rejected';
 
+export type AdminBroadcastSeverity = 'info' | 'warning' | 'danger';
+
+export interface AdminBroadcastAlert {
+  id: string;
+  title: string;
+  message: string;
+  severity: AdminBroadcastSeverity;
+  targetRegion: string;
+  isActive: boolean;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminFarmDirectoryItem {
+  id: string;
+  name: string;
+  location: string;
+  ownerName: string;
+  notes: string | null;
+  totalScans: number;
+  healthyScans: number;
+  diseasedScans: number;
+  dominantDisease: Exclude<TomatoDiseaseClass, 'Healthy'> | null;
+  latestTemperatureC: number | null;
+  latestHumidity: number | null;
+  latestWeatherAt: string | null;
+  riskLevel: 'sehat' | 'waspada' | 'kritis' | 'belum_dipindai';
+}
+
 export interface AdminDiagnosisReviewItem {
   diagnosisId: string;
   userId: string;
@@ -191,10 +222,40 @@ export interface AdminFarmerItem {
   fullName: string;
   defaultLocation: string;
   role: UserRole;
+  assignedRegion?: string | null;
   farmCount: number;
   diagnosisCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AgriculturalAgencyItem {
+  id: string;
+  agencyName: string;
+  officialEmail: string;
+  region: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AdminAuditCategory =
+  | 'role'
+  | 'model'
+  | 'curation'
+  | 'disease'
+  | 'broadcast';
+
+export interface AdminAuditLogItem {
+  id: string;
+  actorId: string | null;
+  actorName: string;
+  actorRole: UserRole;
+  category: AdminAuditCategory;
+  action: string;
+  targetLabel: string;
+  details: string | null;
+  createdAt: string;
 }
 
 export interface AdminOverviewStats {
