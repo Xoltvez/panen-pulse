@@ -1,3 +1,4 @@
+import './appChrome.css';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutGroup, motion } from 'framer-motion';
@@ -9,6 +10,7 @@ import {
   LogOut,
   ScrollText,
   Settings,
+  User,
   Users,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -79,6 +81,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [expanded, setExpanded] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   useEffect(() => {
@@ -87,7 +90,8 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
 
   const handleConfirmSignOut = () => {
     setLogoutConfirmOpen(false);
-    navigate('/login', { replace: true });
+    setMobileMenuOpen(false);
+    navigate('/super-admin/login', { replace: true });
     void signOut();
   };
 
@@ -281,28 +285,27 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#E6E8E3] bg-[#F8F9F7]/95 px-4 backdrop-blur lg:hidden">
-          <div className="flex items-center gap-2 min-w-0">
-            <BrandLogo to="/super-admin" compact={false} className="min-w-0" />
-            <span className="rounded-full bg-[#174C38] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#B8E986]">
-              Super
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setLogoutConfirmOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE5DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#5E6D64] active:bg-[#FDECEC] active:text-[#B91C1C] cursor-pointer"
+        {/* Mobile Top Bar — unified with Farmer Portal */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/80 bg-white/84 px-4 shadow-[0_4px_20px_rgba(16,36,26,0.06)] backdrop-blur-xl lg:hidden">
+          <BrandLogo to="/super-admin" />
+          <Link
+            to="/super-admin/settings"
+            className={cn(
+              'flex h-9 w-9 items-center justify-center rounded-full border transition-colors',
+              isSettingsActive
+                ? 'border-[#14B8A6]/40 bg-[#E7F6F5] text-[#0D9488]'
+                : 'border-[#D5DDD2] bg-[#F5F7F3] text-[#18231D]'
+            )}
+            aria-label="Pengaturan & Profil Super Admin"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Keluar</span>
-          </button>
+            <User className="h-4 w-4" />
+          </Link>
         </header>
 
         {/* Main Content Canvas */}
         <main
           className={cn(
-            'min-w-0 transition-all duration-200 ease-out pb-24 lg:pb-10',
+            'min-w-0 transition-all duration-200 ease-out pb-28 lg:pb-10',
             expanded ? 'lg:pl-[260px]' : 'lg:pl-[76px]'
           )}
         >
@@ -311,11 +314,8 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
           </div>
         </main>
 
-        {/* Mobile Bottom Bar */}
-        <nav
-          aria-label="Navigasi Mobile Super Admin"
-          className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-[26px] border border-[#E6E8E3] bg-white/95 px-1.5 py-2 shadow-[0_12px_32px_rgba(24,35,29,0.12)] backdrop-blur lg:hidden"
-        >
+        {/* Mobile Bottom Dock — identical sage-dock style as Farmer Portal (flush items) */}
+        <nav aria-label="Navigasi Mobile Super Admin" className="sage-dock">
           {[
             {
               to: '/super-admin',
@@ -326,11 +326,6 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
             { to: '/super-admin/users', label: 'Pengguna', icon: Users },
             { to: '/super-admin/models', label: 'Model AI', icon: Cpu },
             { to: '/super-admin/audit', label: 'Audit', icon: ScrollText },
-            {
-              to: '/super-admin/settings',
-              label: 'Setelan',
-              icon: Settings,
-            },
           ].map((item) => {
             const Icon = item.icon;
             const active = isRouteMatch(pathname, item.to, item.exact);
@@ -338,17 +333,75 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.to}
                 to={item.to}
-                className={cn(
-                  'flex flex-col items-center gap-1 rounded-2xl px-2.5 py-1.5 text-[10.5px] font-semibold transition-colors',
-                  active ? 'bg-[#EAF4EE] text-[#174C38]' : 'text-[#6B7B72]'
-                )}
+                aria-current={active ? 'page' : undefined}
               >
-                <Icon className="h-4 w-4" />
+                <span className="dock-icon">
+                  <Icon size={21} aria-hidden="true" />
+                </span>
                 <span>{item.label}</span>
               </Link>
             );
           })}
+
+          <button
+            type="button"
+            aria-label="Buka menu profil dan pengaturan"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen(true)}
+          >
+            <span className="dock-icon">
+              <User size={21} aria-hidden="true" />
+            </span>
+            <span>Lainnya</span>
+          </button>
         </nav>
+
+        {/* Mobile Super Admin Drawer */}
+        <ResponsiveModal
+          open={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+          title="Menu Super Admin"
+          subtitle="Akses profil, pengaturan portal, dan kontrol sesi."
+        >
+          <div className="grid grid-cols-1 gap-2.5">
+            <Link
+              to="/super-admin/settings"
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                'flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm font-medium transition-all active:scale-95',
+                isSettingsActive
+                  ? 'bg-[#E7F6F5] border-[#0D9488]/30 text-[#115E59]'
+                  : 'border-transparent bg-[#F6F7F4] text-[#5E6862] hover:bg-[#EAECE7]'
+              )}
+            >
+              <span
+                className={cn(
+                  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors',
+                  isSettingsActive
+                    ? 'bg-[#0D9488] text-white'
+                    : 'bg-[#EAECE7] text-[#7C867F]'
+                )}
+              >
+                <Settings className="h-4 w-4" />
+              </span>
+              <span>Profil &amp; Pengaturan</span>
+            </Link>
+          </div>
+
+          <div className="mt-4 border-t border-[#E6E8E3] pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setLogoutConfirmOpen(true);
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-[#E6E8E3] bg-[#F6F7F4] py-2.5 text-xs font-semibold text-[#5E6862] active:bg-[#FDECEC] active:text-[#DC2626] transition-colors cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Keluar dari Akun</span>
+            </button>
+          </div>
+        </ResponsiveModal>
 
         {/* Logout Confirmation */}
         <ResponsiveModal

@@ -648,3 +648,31 @@ html[data-admin-theme="dark"] .recharts-default-tooltip {
 html[data-admin-theme="dark"] .recharts-tooltip-label {
   color: #edf3ee !important;
 }
+
+/* 10. Mobile Bottom Dock (.sage-dock) Dark Theme Parity */
+html[data-admin-theme="dark"] .sage-dock {
+  background: rgba(21, 32, 26, 0.92);
+  border-color: #25362d;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html[data-admin-theme="dark"] .sage-dock > a,
+html[data-admin-theme="dark"] .sage-dock > button {
+  color: #93a79c;
+}
+
+html[data-admin-theme="dark"] .sage-dock [aria-current="page"],
+html[data-admin-theme="dark"] .sage-dock .dock-diagnosis {
+  color: #b8e986;
+}
+
+html[data-admin-theme="dark"] .sage-dock .dock-scan-glass {
+  border-color: rgba(184, 233, 134, 0.35);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -3px 7px rgba(11, 51, 45, 0.55),
+    0 0 0 5px #0c120f;
+}

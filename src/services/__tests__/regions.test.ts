@@ -3,6 +3,8 @@ import {
   ALL_REGIONS_LABEL,
   extractRegionKeyword,
   matchesRegionScope,
+  resolveFarmMapPosition,
+  resolveRegionCenter,
 } from '@/data/regions';
 
 describe('regional Dinas Pertanian scope matching', () => {
@@ -29,5 +31,34 @@ describe('regional Dinas Pertanian scope matching', () => {
       true
     );
     expect(matchesRegionScope('Lembang, Jawa Barat', null)).toBe(true);
+  });
+
+  it('resolves geographic coordinates for regional 3D map centers and deterministic farm pins', () => {
+    const lembang = resolveRegionCenter('Lembang, Jawa Barat');
+    expect(lembang.lat).toBeCloseTo(-6.8115, 2);
+    expect(lembang.lng).toBeCloseTo(107.6177, 2);
+
+    const banyumas = resolveRegionCenter('Banyumas, Jawa Tengah');
+    expect(banyumas.lat).toBeCloseTo(-7.4243, 2);
+    expect(banyumas.lng).toBeCloseTo(109.2391, 2);
+
+    const pinA = resolveFarmMapPosition({
+      farmId: 'farm-a',
+      farmLocation: 'Banyumas, Jawa Tengah',
+      regionScope: 'Banyumas, Jawa Tengah',
+      index: 0,
+      total: 2,
+    });
+    const pinB = resolveFarmMapPosition({
+      farmId: 'farm-b',
+      farmLocation: 'Banyumas, Jawa Tengah',
+      regionScope: 'Banyumas, Jawa Tengah',
+      index: 1,
+      total: 2,
+    });
+
+    expect(Math.abs(pinA.lat - banyumas.lat)).toBeLessThan(0.05);
+    expect(Math.abs(pinA.lng - banyumas.lng)).toBeLessThan(0.05);
+    expect(pinA.lat !== pinB.lat || pinA.lng !== pinB.lng).toBe(true);
   });
 });

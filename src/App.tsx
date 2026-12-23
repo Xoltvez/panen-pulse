@@ -274,11 +274,15 @@ class RouteErrorBoundary extends Component<
 function AppRoutes() {
   const location = useLocation();
   const { isAdmin, isSuperAdmin, isLoading: authLoading } = useAuth();
+  const isSuperAdminLoginRoute = location.pathname === "/super-admin/login";
+  const isAdminLoginRoute = location.pathname === "/admin/login";
   const isSuperAdminRoute =
-    location.pathname === "/super-admin" ||
-    location.pathname.startsWith("/super-admin/");
+    !isSuperAdminLoginRoute &&
+    (location.pathname === "/super-admin" ||
+      location.pathname.startsWith("/super-admin/"));
   const isAdminRoute =
-    location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+    !isAdminLoginRoute &&
+    (location.pathname === "/admin" || location.pathname.startsWith("/admin/"));
   const isFarmerChromeRoute = FARMER_CHROME_PREFIXES.some(
     (prefix) =>
       location.pathname === prefix ||
@@ -395,6 +399,7 @@ function AppRoutes() {
             >
               <Routes location={location}>
                 <Route path="/admin" element={<AdminPage section="overview" />} />
+                <Route path="/admin/map" element={<AdminPage section="map" />} />
                 <Route
                   path="/admin/farms"
                   element={<AdminPage section="farms" />}
@@ -440,8 +445,22 @@ function AppRoutes() {
           >
             <Routes location={location}>
               <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<AuthPage mode="login" />} />
-              <Route path="/register" element={<AuthPage mode="register" />} />
+              <Route
+                path="/login"
+                element={<AuthPage mode="login" portal="farmer" />}
+              />
+              <Route
+                path="/admin/login"
+                element={<AuthPage mode="login" portal="admin" />}
+              />
+              <Route
+                path="/super-admin/login"
+                element={<AuthPage mode="login" portal="super_admin" />}
+              />
+              <Route
+                path="/register"
+                element={<AuthPage mode="register" portal="farmer" />}
+              />
               <Route
                 path="/forgot-password"
                 element={<AuthPage mode="forgot" />}

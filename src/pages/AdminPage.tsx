@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -14,6 +22,7 @@ import {
   FileText,
   Leaf,
   LogOut,
+  Map as MapIcon,
   MapPin,
   Megaphone,
   Moon,
@@ -24,6 +33,7 @@ import {
   Sun,
   Thermometer,
   Trash2,
+  User,
   XCircle,
 } from 'lucide-react';
 import {
@@ -84,8 +94,15 @@ import {
   formatIndonesianDate,
 } from '@/lib/utils';
 
+const RegionalFarmsMap3D = lazy(() =>
+  import('@/components/admin/RegionalFarmsMap3D').then((m) => ({
+    default: m.RegionalFarmsMap3D,
+  }))
+);
+
 export type AdminSection =
   | 'overview'
+  | 'map'
   | 'farms'
   | 'curation'
   | 'alerts'
@@ -101,6 +118,11 @@ const SECTION_META: Record<
     title: 'Overview Global',
     subtitle:
       'Ringkasan ekosistem kebun, distribusi penyakit daun, tren pemindaian, dan status kurasi AI secara real-time.',
+  },
+  map: {
+    title: 'Peta 3D Wilayah Kebun',
+    subtitle:
+      'Visualisasi spasial 3D sebaran kebun tomat dalam wilayah kerja Dinas Pertanian beserta status risiko penyakit secara real-time.',
   },
   farms: {
     title: 'Data Kebun & Wilayah',
@@ -128,9 +150,9 @@ const SECTION_META: Record<
       'Unduh dataset hasil kurasi AI (CSV/JSON) untuk retraining model dan rekap monitoring ekosistem (CSV/PDF A4).',
   },
   settings: {
-    title: 'Pengaturan Dinas / PPL',
+    title: 'Profil & Pengaturan Dinas / PPL',
     subtitle:
-      'Atur tema tampilan Portal Dinas Pertanian & PPL, informasi sesi aktif, dan kontrol keluar.',
+      'Informasi profil petugas Dinas Pertanian & PPL, wilayah kerja aktif, tema tampilan portal, dan kontrol sesi.',
   },
 };
 
@@ -213,7 +235,7 @@ export function AdminAccessGate() {
               <Button
                 type="button"
                 className="w-full"
-                onClick={() => navigate('/login?redirect=/admin')}
+                onClick={() => navigate('/admin/login')}
               >
                 Masuk Akun Dinas / PPL
               </Button>
@@ -261,7 +283,7 @@ export function AdminAccessGate() {
                   className="w-full"
                   onClick={async () => {
                     await signOut();
-                    navigate('/login?redirect=/admin', { replace: true });
+                    navigate('/admin/login', { replace: true });
                   }}
                 >
                   Keluar &amp; Login Akun Dinas / PPL
@@ -699,7 +721,14 @@ export function AdminPage({ section }: { section: AdminSection }) {
             </div>
 
             {section === 'farms' && bundle && (
-              <div className="shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Link
+                  to="/admin/map"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-xs font-semibold text-white backdrop-blur-xs transition-colors hover:bg-white/20"
+                >
+                  <MapIcon className="h-3.5 w-3.5 text-[#B8E986]" />
+                  <span>Lihat Peta 3D</span>
+                </Link>
                 <button
                   type="button"
                   onClick={() => {
@@ -748,6 +777,19 @@ export function AdminPage({ section }: { section: AdminSection }) {
           </div>
           <Skeleton className="h-72 rounded-3xl" />
         </div>
+      )}
+
+      {/* ==================== SECTION: PETA 3D WILAYAH ==================== */}
+      {bundle && section === 'map' && (
+        <Suspense
+          fallback={<Skeleton className="h-[580px] w-full rounded-[28px]" />}
+        >
+          <RegionalFarmsMap3D
+            farms={bundle.farms}
+            regionScope={effectiveRegion}
+            onOpenAlerts={() => navigate('/admin/alerts')}
+          />
+        </Suspense>
       )}
 
       {/* ==================== SECTION: OVERVIEW GLOBAL ==================== */}
@@ -2126,13 +2168,94 @@ export function AdminPage({ section }: { section: AdminSection }) {
         </div>
       )}
 
-      {/* ==================== SECTION: PENGATURAN ADMIN ==================== */}
+      {/* ==================== SECTION: PENGATURAN & PROFIL ADMIN ==================== */}
       {section === 'settings' && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-5 space-y-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
+                <User className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-bold text-[#18231D] truncate">
+                  {typeof user?.user_metadata?.full_name === 'string' &&
+                  user.user_metadata.full_name.trim()
+                    ? user.user_metadata.full_name.trim()
+                    : 'Petugas Dinas Pertanian / PPL'}
+                </h2>
+                <p className="text-xs text-[#5E6D64] truncate">
+                  {user?.email ?? 'dinas@panenpulse.id'}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 space-y-1.5 text-xs">
+              <p className="text-[#5E6D64]">
+                Peran:{' '}
+                <strong className="text-[#174C38]">
+                  Dinas / Badan Pertanian (PPL)
+                </strong>
+              </p>
+              <p className="text-[#5E6D64]">
+                Wilayah Kerja:{' '}
+                <strong className="text-[#174C38]">{effectiveRegion}</strong>
+              </p>
+              <p className="text-[#5E6D64]">
+                Mode:{' '}
+                <strong className="text-[#18231D]">
+                  {isDemo
+                    ? 'Demo Dinas Lokal (Sandbox)'
+                    : 'Produksi Supabase RLS + Realtime'}
+                </strong>
+              </p>
+            </div>
+
+            {isDemo && demoAgencies.length > 0 && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#18231D]">
+                  Ganti Wilayah Unit Dinas Demo (untuk Uji Coba)
+                </label>
+                <select
+                  value={effectiveRegion}
+                  onChange={(e) => {
+                    setDemoAdminRegion(e.target.value);
+                    setFeedbackBanner({
+                      type: 'success',
+                      message: `Wilayah kerja Demo Dinas diubah ke ${e.target.value}.`,
+                    });
+                  }}
+                  className="w-full rounded-xl border border-[#DCE5DF] bg-white px-3 py-2 text-xs font-semibold text-[#174C38] focus:border-[#174C38] focus:outline-none"
+                >
+                  <option value={ALL_REGIONS_LABEL}>
+                    {ALL_REGIONS_LABEL} (Nasional)
+                  </option>
+                  {demoAgencies.map((agency) => (
+                    <option key={agency.id} value={agency.region}>
+                      {agency.agencyName} ({agency.region})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              leftIcon={<LogOut className="h-4 w-4" />}
+              onClick={async () => {
+                await signOut();
+                navigate('/admin/login', { replace: true });
+              }}
+            >
+              Keluar dari Portal Admin
+            </Button>
+          </Card>
+
+          <Card className="p-5 space-y-4">
             <div>
               <h2 className="font-display text-base font-bold text-[#18231D]">
-                Tema Tampilan Portal Admin
+                Tema Tampilan Portal Dinas / PPL
               </h2>
               <p className="mt-0.5 text-xs text-[#5E6D64]">
                 Pilih tema terang atau gelap (Forest Obsidian) sesuai kenyamanan
@@ -2167,80 +2290,6 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 <span>Tema Gelap</span>
               </button>
             </div>
-          </Card>
-
-          <Card className="p-5 space-y-4">
-            <div>
-              <h2 className="font-display text-base font-bold text-[#18231D]">
-                Sesi Administrator Aktif
-              </h2>
-              <p className="mt-0.5 text-xs text-[#5E6D64]">
-                Portal Admin berjalan terisolasi dari Portal Petani dengan
-                pembaruan real-time otomatis.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 space-y-1 text-xs">
-              <p className="text-[#5E6D64]">
-                Email: <strong className="text-[#18231D]">{user?.email}</strong>
-              </p>
-              <p className="text-[#5E6D64]">
-                Peran:{' '}
-                <strong className="text-[#174C38]">
-                  Dinas / Badan Pertanian (PPL)
-                </strong>
-              </p>
-              <p className="text-[#5E6D64]">
-                Wilayah Kerja:{' '}
-                <strong className="text-[#174C38]">{effectiveRegion}</strong>
-              </p>
-              <p className="text-[#5E6D64]">
-                Mode:{' '}
-                <strong className="text-[#18231D]">
-                  {isDemo
-                    ? 'Demo Dinas Lokal (Sandbox)'
-                    : 'Produksi Supabase RLS + Realtime'}
-                </strong>
-              </p>
-            </div>
-            {isDemo && demoAgencies.length > 0 && (
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#18231D]">
-                  Ganti Wilayah Unit Dinas Demo (untuk Uji Coba)
-                </label>
-                <select
-                  value={effectiveRegion}
-                  onChange={(e) => {
-                    setDemoAdminRegion(e.target.value);
-                    setFeedbackBanner({
-                      type: 'success',
-                      message: `Wilayah kerja Demo Dinas diubah ke ${e.target.value}.`,
-                    });
-                  }}
-                  className="w-full rounded-xl border border-[#DCE5DF] bg-white px-3 py-2 text-xs font-semibold text-[#174C38] focus:border-[#174C38] focus:outline-none"
-                >
-                  <option value={ALL_REGIONS_LABEL}>
-                    {ALL_REGIONS_LABEL} (Nasional)
-                  </option>
-                  {demoAgencies.map((agency) => (
-                    <option key={agency.id} value={agency.region}>
-                      {agency.agencyName} ({agency.region})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <Button
-              type="button"
-              variant="danger"
-              size="sm"
-              leftIcon={<LogOut className="h-4 w-4" />}
-              onClick={async () => {
-                await signOut();
-                navigate('/login', { replace: true });
-              }}
-            >
-              Keluar dari Portal Admin
-            </Button>
           </Card>
         </div>
       )}

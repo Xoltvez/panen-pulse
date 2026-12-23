@@ -17,6 +17,7 @@ import {
   Sprout,
   Sun,
   Trash2,
+  User,
   Users,
 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
@@ -88,9 +89,9 @@ const SECTION_META: Record<
       'Kronologi transparan perubahan peran, pembaruan model AI, kurasi scan, katalog penyakit, dan peringatan dini.',
   },
   settings: {
-    title: 'Pengaturan Super Admin',
+    title: 'Profil & Pengaturan Super Admin',
     subtitle:
-      'Sesuaikan tema tampilan Portal Super Admin dan kelola sesi autentikasi aktif.',
+      'Informasi profil akun Super Admin, tema tampilan portal, dan kontrol sesi autentikasi aktif.',
   },
 };
 
@@ -156,7 +157,7 @@ export function SuperAdminAccessGate() {
               <Button
                 type="button"
                 className="w-full"
-                onClick={() => navigate('/login?redirect=/super-admin')}
+                onClick={() => navigate('/super-admin/login')}
               >
                 Masuk Akun Super Admin
               </Button>
@@ -204,7 +205,7 @@ export function SuperAdminAccessGate() {
                   className="w-full"
                   onClick={async () => {
                     await signOut();
-                    navigate('/login?redirect=/super-admin', { replace: true });
+                    navigate('/super-admin/login', { replace: true });
                   }}
                 >
                   Keluar &amp; Login Super Admin
@@ -1279,9 +1280,61 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
         </div>
       )}
 
-      {/* ==================== PENGATURAN SUPER ADMIN ==================== */}
+      {/* ==================== PROFIL & PENGATURAN SUPER ADMIN ==================== */}
       {section === 'settings' && (
         <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="p-5 space-y-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#174C38] text-[#B8E986]">
+                <User className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-bold text-[#18231D] truncate">
+                  {typeof user?.user_metadata?.full_name === 'string' &&
+                  user.user_metadata.full_name.trim()
+                    ? user.user_metadata.full_name.trim()
+                    : 'Super Admin PANENPULSE'}
+                </h2>
+                <p className="text-xs text-[#5E6D64] truncate">
+                  {user?.email ?? 'superadmin@panenpulse.id'}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 space-y-1.5 text-xs">
+              <p className="text-[#5E6D64]">
+                Peran: <strong className="text-[#174C38]">Super Admin</strong>
+              </p>
+              <p className="text-[#5E6D64]">
+                Hak Akses:{' '}
+                <strong className="text-[#18231D]">
+                  Tata Kelola Penuh (Nasional)
+                </strong>
+              </p>
+              <p className="text-[#5E6D64]">
+                Mode:{' '}
+                <strong className="text-[#18231D]">
+                  {isDemo
+                    ? 'Demo Super Admin Lokal (Sandbox)'
+                    : 'Produksi Supabase RLS + Realtime'}
+                </strong>
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              leftIcon={<LogOut className="h-4 w-4" />}
+              onClick={async () => {
+                await signOut();
+                navigate('/super-admin/login', { replace: true });
+              }}
+            >
+              Keluar dari Portal Super Admin
+            </Button>
+          </Card>
+
           <Card className="p-5 space-y-4">
             <div>
               <h2 className="font-display text-base font-bold text-[#18231D]">
@@ -1320,46 +1373,6 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                 <span>Tema Gelap</span>
               </button>
             </div>
-          </Card>
-
-          <Card className="p-5 space-y-4">
-            <div>
-              <h2 className="font-display text-base font-bold text-[#18231D]">
-                Sesi Super Admin Aktif
-              </h2>
-              <p className="mt-0.5 text-xs text-[#5E6D64]">
-                Portal Super Admin terisolasi penuh dari Portal Petani dan
-                Portal Dinas/PPL.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5 space-y-1 text-xs">
-              <p className="text-[#5E6D64]">
-                Email: <strong className="text-[#18231D]">{user?.email}</strong>
-              </p>
-              <p className="text-[#5E6D64]">
-                Peran: <strong className="text-[#174C38]">Super Admin</strong>
-              </p>
-              <p className="text-[#5E6D64]">
-                Mode:{' '}
-                <strong className="text-[#18231D]">
-                  {isDemo
-                    ? 'Demo Super Admin Lokal (Sandbox)'
-                    : 'Produksi Supabase RLS + Realtime'}
-                </strong>
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="danger"
-              size="sm"
-              leftIcon={<LogOut className="h-4 w-4" />}
-              onClick={async () => {
-                await signOut();
-                navigate('/login', { replace: true });
-              }}
-            >
-              Keluar dari Portal Super Admin
-            </Button>
           </Card>
         </div>
       )}

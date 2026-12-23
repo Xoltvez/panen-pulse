@@ -1,3 +1,4 @@
+import './appChrome.css';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutGroup, motion } from 'framer-motion';
@@ -9,10 +10,11 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   LogOut,
+  Map,
   Megaphone,
-  MoreHorizontal,
   Settings,
   Sprout,
+  User,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { Button } from '@/components/ui/Button';
@@ -41,6 +43,11 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
         label: 'Overview Global',
         icon: BarChart3,
         exact: true,
+      },
+      {
+        to: '/admin/map',
+        label: 'Peta 3D Wilayah',
+        icon: Map,
       },
       {
         to: '/admin/farms',
@@ -106,16 +113,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const handleConfirmSignOut = () => {
     setLogoutConfirmOpen(false);
     setMobileMenuOpen(false);
-    navigate('/login', { replace: true });
+    navigate('/admin/login', { replace: true });
     void signOut();
   };
 
   const isSettingsActive = isAdminRouteMatch(pathname, '/admin/settings');
-  const isMoreActive =
-    mobileMenuOpen ||
-    ['/admin/alerts', '/admin/diseases', '/admin/reports', '/admin/settings'].some(
-      (route) => isAdminRouteMatch(pathname, route)
-    );
 
   return (
     <LayoutGroup id="panenpulse-admin-shell-nav">
@@ -310,28 +312,27 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#E6E8E3] bg-[#F8F9F7]/95 px-4 backdrop-blur lg:hidden">
-          <div className="flex items-center gap-2 min-w-0">
-            <BrandLogo to="/admin" compact={false} className="min-w-0" />
-            <span className="rounded-full bg-[#174C38]/12 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#174C38]">
-              Dinas / PPL
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setLogoutConfirmOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE5DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#5E6D64] active:bg-[#FDECEC] active:text-[#B91C1C] cursor-pointer"
+        {/* Mobile Top Bar — unified with Farmer Portal */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/80 bg-white/84 px-4 shadow-[0_4px_20px_rgba(16,36,26,0.06)] backdrop-blur-xl lg:hidden">
+          <BrandLogo to="/admin" />
+          <Link
+            to="/admin/settings"
+            className={cn(
+              'flex h-9 w-9 items-center justify-center rounded-full border transition-colors',
+              isSettingsActive
+                ? 'border-[#14B8A6]/40 bg-[#E7F6F5] text-[#0D9488]'
+                : 'border-[#D5DDD2] bg-[#F5F7F3] text-[#18231D]'
+            )}
+            aria-label="Pengaturan & Profil Akun"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Keluar</span>
-          </button>
+            <User className="h-4 w-4" />
+          </Link>
         </header>
 
         {/* Main Content Canvas */}
         <main
           className={cn(
-            'min-w-0 transition-all duration-200 ease-out pb-24 lg:pb-10',
+            'min-w-0 transition-all duration-200 ease-out pb-28 lg:pb-10',
             expanded ? 'lg:pl-[260px]' : 'lg:pl-[76px]'
           )}
         >
@@ -340,13 +341,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </main>
 
-        {/* Mobile Bottom Bar */}
-        <nav
-          aria-label="Navigasi Mobile Admin"
-          className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-[26px] border border-[#E6E8E3] bg-white/95 px-2 py-2 shadow-[0_12px_32px_rgba(24,35,29,0.12)] backdrop-blur lg:hidden"
-        >
+        {/* Mobile Bottom Dock — identical sage-dock style as Farmer Portal (flush items) */}
+        <nav aria-label="Navigasi Mobile Admin" className="sage-dock">
           {[
             { to: '/admin', label: 'Overview', icon: BarChart3, exact: true },
+            { to: '/admin/map', label: 'Peta 3D', icon: Map },
             { to: '/admin/farms', label: 'Kebun', icon: Sprout },
             { to: '/admin/curation', label: 'Kurasi', icon: ClipboardCheck },
           ].map((item) => {
@@ -356,12 +355,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.to}
                 to={item.to}
-                className={cn(
-                  'flex flex-col items-center gap-1 rounded-2xl px-3.5 py-1.5 text-[11px] font-semibold transition-colors',
-                  active ? 'bg-[#EAF4EE] text-[#174C38]' : 'text-[#6B7B72]'
-                )}
+                aria-current={active ? 'page' : undefined}
               >
-                <Icon className="h-4.5 w-4.5" />
+                <span className="dock-icon">
+                  <Icon size={21} aria-hidden="true" />
+                </span>
                 <span>{item.label}</span>
               </Link>
             );
@@ -369,13 +367,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
           <button
             type="button"
+            aria-label="Buka menu profil dan fitur lainnya"
+            aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(true)}
-            className={cn(
-              'flex flex-col items-center gap-1 rounded-2xl px-3.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer',
-              isMoreActive ? 'bg-[#EAF4EE] text-[#174C38]' : 'text-[#6B7B72]'
-            )}
           >
-            <MoreHorizontal className="h-4.5 w-4.5" />
+            <span className="dock-icon">
+              <User size={21} aria-hidden="true" />
+            </span>
             <span>Lainnya</span>
           </button>
         </nav>
@@ -384,19 +382,39 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <ResponsiveModal
           open={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
-          title="Menu Operasional Admin"
-          subtitle="Peringatan dini, katalog penyakit, ekspor dataset, dan pengaturan."
+          title="Menu Dinas / PPL"
+          subtitle="Akses peringatan dini, katalog penyakit, ekspor dataset, dan profil."
         >
-          <div className="grid grid-cols-1 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {[
-              { to: '/admin/alerts', label: 'Peringatan Dini', icon: Megaphone },
-              { to: '/admin/diseases', label: 'Katalog Penyakit', icon: BookOpen },
+              {
+                to: '/admin/alerts',
+                label: 'Peringatan Dini',
+                icon: Megaphone,
+                activeBg: 'bg-[#E6F7EE] border-[#1D9A5C]/30 text-[#174C38]',
+                activeTile: 'bg-[#1D9A5C] text-white',
+              },
+              {
+                to: '/admin/diseases',
+                label: 'Katalog Penyakit',
+                icon: BookOpen,
+                activeBg: 'bg-[#FDECEC] border-[#DC2626]/30 text-[#991B1B]',
+                activeTile: 'bg-[#DC2626] text-white',
+              },
               {
                 to: '/admin/reports',
                 label: 'Laporan & Dataset',
                 icon: FileSpreadsheet,
+                activeBg: 'bg-[#FEF5E6] border-[#D97706]/30 text-[#92400E]',
+                activeTile: 'bg-[#D97706] text-white',
               },
-              { to: '/admin/settings', label: 'Pengaturan Admin', icon: Settings },
+              {
+                to: '/admin/settings',
+                label: 'Profil & Pengaturan',
+                icon: Settings,
+                activeBg: 'bg-[#E7F6F5] border-[#0D9488]/30 text-[#115E59]',
+                activeTile: 'bg-[#0D9488] text-white',
+              },
             ].map((item) => {
               const Icon = item.icon;
               const active = isAdminRouteMatch(pathname, item.to);
@@ -406,26 +424,40 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   to={item.to}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    'flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm font-medium transition-all',
+                    'flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm font-medium transition-all active:scale-95',
                     active
-                      ? 'border-[#174C38]/30 bg-[#E6F7EE] text-[#174C38]'
-                      : 'border-transparent bg-[#F6F7F4] text-[#5E6862]'
+                      ? item.activeBg
+                      : 'border-transparent bg-[#F6F7F4] text-[#5E6862] hover:bg-[#EAECE7]'
                   )}
                 >
                   <span
                     className={cn(
-                      'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl',
+                      'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors',
                       active
-                        ? 'bg-[#174C38] text-[#B8E986]'
+                        ? item.activeTile
                         : 'bg-[#EAECE7] text-[#7C867F]'
                     )}
                   >
                     <Icon className="h-4 w-4" />
                   </span>
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </Link>
               );
             })}
+          </div>
+
+          <div className="mt-4 border-t border-[#E6E8E3] pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setLogoutConfirmOpen(true);
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-[#E6E8E3] bg-[#F6F7F4] py-2.5 text-xs font-semibold text-[#5E6862] active:bg-[#FDECEC] active:text-[#DC2626] transition-colors cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Keluar dari Akun</span>
+            </button>
           </div>
         </ResponsiveModal>
 

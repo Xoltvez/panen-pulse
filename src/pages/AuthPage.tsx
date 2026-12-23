@@ -1,6 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
+import {
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  Circle,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+} from 'lucide-react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -17,6 +25,73 @@ import {
 } from '@/services/rememberedLoginStorage';
 
 export type AuthMode = 'login' | 'register' | 'forgot';
+export type AuthPortal = 'farmer' | 'admin' | 'super_admin';
+
+const PORTAL_META: Record<
+  AuthPortal,
+  {
+    badgeLabel: string;
+    loginTitle: string;
+    loginSubtitle: string;
+    emailPlaceholder: string;
+    submitLabel: string;
+    defaultRedirect: string;
+    loginPath: string;
+    demoHeading: string;
+    demoDescription: string;
+    demoButtonLabel: string;
+  }
+> = {
+  farmer: {
+    badgeLabel: 'Portal Petani',
+    loginTitle: 'Masuk ke PANENPULSE',
+    loginSubtitle:
+      'Masuk untuk menyimpan riwayat diagnosis dan mengelola kebun.',
+    emailPlaceholder: 'nama@contoh.com',
+    submitLabel: 'Masuk',
+    defaultRedirect: '/dashboard',
+    loginPath: '/login',
+    demoHeading: 'Coba Langsung dengan Akun Demo',
+    demoDescription:
+      'Jelajahi Dashboard Petani, AI Diagnosis, dan Kebun 3D tanpa registrasi.',
+    demoButtonLabel: 'Masuk Demo Petani',
+  },
+  admin: {
+    badgeLabel: 'Portal Dinas / Badan Pertanian & PPL',
+    loginTitle: 'Masuk Dinas Pertanian',
+    loginSubtitle:
+      'Masuk dengan akun resmi Dinas Pertanian atau PPL untuk memantau kebun wilayah, kurasi scan AI, dan peringatan dini.',
+    emailPlaceholder: 'dinas@pertanian.go.id',
+    submitLabel: 'Masuk Portal Dinas / PPL',
+    defaultRedirect: '/admin',
+    loginPath: '/admin/login',
+    demoHeading: 'Akses Uji Coba Dinas / PPL',
+    demoDescription:
+      'Masuk langsung ke sandbox Portal Dinas Pertanian & PPL tanpa registrasi.',
+    demoButtonLabel: 'Masuk Demo Dinas / PPL',
+  },
+  super_admin: {
+    badgeLabel: 'Portal Super Admin',
+    loginTitle: 'Masuk Super Admin',
+    loginSubtitle:
+      'Akses terbatas untuk pengelolaan peran pengguna, pendaftaran unit Dinas Pertanian, registri model AI, dan audit keamanan.',
+    emailPlaceholder: 'superadmin@panenpulse.id',
+    submitLabel: 'Masuk Portal Super Admin',
+    defaultRedirect: '/super-admin',
+    loginPath: '/super-admin/login',
+    demoHeading: 'Akses Uji Coba Super Admin',
+    demoDescription:
+      'Masuk langsung ke sandbox Portal Super Admin untuk tata kelola sistem.',
+    demoButtonLabel: 'Masuk Demo Super Admin',
+  },
+};
+
+function resolvePortalParam(raw: string | null, fallback: AuthPortal): AuthPortal {
+  if (raw === 'admin' || raw === 'super_admin' || raw === 'farmer') {
+    return raw;
+  }
+  return fallback;
+}
 
 interface PasswordCredentialLike extends Credential {
   password?: string;
@@ -38,20 +113,37 @@ function getPasswordCredentialCtor(): PasswordCredentialConstructor | null {
     : null;
 }
 
-function resolveSafeRedirectPath(raw: string | null): string {
-  if (!raw) return '/dashboard';
+function resolveSafeRedirectPath(
+  raw: string | null,
+  fallback = '/dashboard'
+): string {
+  if (!raw) return fallback;
   const trimmed = raw.trim();
   if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
-    return '/dashboard';
+    return fallback;
   }
   return trimmed;
 }
 
-export function AuthPage({ mode }: { mode: AuthMode }) {
+export function AuthPage({
+  mode,
+  portal = 'farmer',
+}: {
+  mode: AuthMode;
+  portal?: AuthPortal;
+}) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const effectivePortal =
+    mode === 'forgot'
+      ? resolvePortalParam(searchParams.get('portal'), portal)
+      : portal;
+  const portalMeta = PORTAL_META[effectivePortal];
   const explicitRedirect = searchParams.get('redirect');
-  const redirectTarget = resolveSafeRedirectPath(explicitRedirect);
+  const redirectTarget = resolveSafeRedirectPath(
+    explicitRedirect,
+    portalMeta.defaultRedirect
+  );
   const {
     user,
     isAdmin,
@@ -177,7 +269,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
   const title =
     mode === 'login'
-      ? 'Masuk ke PANENPULSE'
+      ? portalMeta.loginTitle
       : mode === 'register'
         ? 'Daftar Akun Petani'
         : 'Reset Kata Sandi';
@@ -295,7 +387,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         const { error } = await supabase.auth.resetPasswordForEmail(
           email.trim(),
           {
-            redirectTo: `${window.location.origin}/login`,
+            redirectTo: `${window.location.origin}${portalMeta.loginPath}`,
           }
         );
         if (error) throw error;
@@ -327,12 +419,23 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         </div>
 
         <Card>
+          {mode === 'login' && effectivePortal !== 'farmer' && (
+            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#CBEAD6] bg-[#EAF4EE] px-3 py-1 text-[11px] font-semibold text-[#174C38]">
+              {effectivePortal === 'super_admin' ? (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              ) : (
+                <Building2 className="h-3.5 w-3.5" />
+              )}
+              <span>{portalMeta.badgeLabel}</span>
+            </div>
+          )}
+
           <h1 className="font-display text-2xl font-semibold text-[#18231D]">
             {title}
           </h1>
           <p className="mt-1.5 text-sm text-[#718078]">
             {mode === 'login'
-              ? 'Masuk untuk menyimpan riwayat diagnosis dan mengelola kebun.'
+              ? portalMeta.loginSubtitle
               : mode === 'register'
                 ? 'Buat akun gratis untuk mencatat kondisi tanaman tomat Anda.'
                 : 'Masukkan email terdaftar untuk menerima tautan reset sandi.'}
@@ -451,7 +554,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               type="email"
               required
               autoComplete={mode === 'login' ? 'username' : 'email'}
-              placeholder="nama@contoh.com"
+              placeholder={portalMeta.emailPlaceholder}
               value={email}
               error={fieldErrors.email}
               onChange={(e) => {
@@ -534,7 +637,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                       <span>Ingat saya</span>
                     </label>
                     <Link
-                      to="/forgot-password"
+                      to={
+                        effectivePortal === 'farmer'
+                          ? '/forgot-password'
+                          : `/forgot-password?portal=${effectivePortal}`
+                      }
                       className="text-xs font-medium text-[#174C38] hover:underline"
                     >
                       Lupa kata sandi?
@@ -575,7 +682,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               size="lg"
             >
               {mode === 'login'
-                ? 'Masuk'
+                ? portalMeta.submitLabel
                 : mode === 'register'
                   ? 'Daftar Sekarang'
                   : 'Kirim Tautan Reset'}
@@ -592,68 +699,158 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               </div>
 
               <div className="rounded-2xl border border-[#CBEAD6] bg-[#F4FAF6] p-3.5 space-y-2.5">
-                <div>
-                  <p className="text-xs font-semibold text-[#18231D]">
-                    Coba Langsung dengan Akun Demo (3 Portal)
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
-                    Pilih peran untuk mencoba Portal Petani, Portal Dinas
-                    Pertanian / PPL, atau Portal Super Admin tanpa registrasi.
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
-                    onClick={() => {
-                      signInAsDemo();
-                      navigate('/dashboard', { replace: true });
-                    }}
-                  >
-                    Demo Petani
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
-                    onClick={() => {
-                      signInAsDemoAdmin();
-                      navigate('/admin', { replace: true });
-                    }}
-                  >
-                    Demo Dinas / PPL
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full rounded-xl border-[#174C38]/30 bg-[#174C38] font-semibold text-white hover:bg-[#123D2D]"
-                    onClick={() => {
-                      signInAsDemoSuperAdmin();
-                      navigate('/super-admin', { replace: true });
-                    }}
-                  >
-                    Super Admin
-                  </Button>
-                </div>
+                {mode === 'login' && effectivePortal === 'farmer' ? (
+                  <>
+                    <div>
+                      <p className="text-xs font-semibold text-[#18231D]">
+                        Coba Langsung dengan Akun Demo (3 Portal)
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+                        Pilih peran untuk mencoba Portal Petani, Portal Dinas
+                        Pertanian / PPL, atau Portal Super Admin tanpa
+                        registrasi.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
+                        onClick={() => {
+                          signInAsDemo();
+                          navigate('/dashboard', { replace: true });
+                        }}
+                      >
+                        Demo Petani
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
+                        onClick={() => {
+                          signInAsDemoAdmin();
+                          navigate('/admin', { replace: true });
+                        }}
+                      >
+                        Demo Dinas / PPL
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full rounded-xl border-[#174C38]/30 bg-[#174C38] font-semibold text-white hover:bg-[#123D2D]"
+                        onClick={() => {
+                          signInAsDemoSuperAdmin();
+                          navigate('/super-admin', { replace: true });
+                        }}
+                      >
+                        Super Admin
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <p className="text-xs font-semibold text-[#18231D]">
+                        {portalMeta.demoHeading}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+                        {portalMeta.demoDescription}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={
+                        effectivePortal === 'super_admin'
+                          ? 'w-full rounded-xl border-[#174C38]/30 bg-[#174C38] font-semibold text-white hover:bg-[#123D2D]'
+                          : 'w-full rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]'
+                      }
+                      onClick={() => {
+                        if (effectivePortal === 'super_admin') {
+                          signInAsDemoSuperAdmin();
+                          navigate('/super-admin', { replace: true });
+                        } else if (effectivePortal === 'admin') {
+                          signInAsDemoAdmin();
+                          navigate('/admin', { replace: true });
+                        } else {
+                          signInAsDemo();
+                          navigate('/dashboard', { replace: true });
+                        }
+                      }}
+                    >
+                      {portalMeta.demoButtonLabel}
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           )}
 
           <div className="mt-6 flex flex-col gap-2 border-t border-[#E3E7DF] pt-4 text-center text-xs text-[#718078]">
-            {mode === 'login' && (
-              <p>
-                Belum punya akun?{' '}
-                <Link
-                  to="/register"
-                  className="font-semibold text-[#174C38] hover:underline"
-                >
-                  Daftar di sini
-                </Link>
-              </p>
+            {mode === 'login' && effectivePortal === 'farmer' && (
+              <>
+                <p>
+                  Belum punya akun?{' '}
+                  <Link
+                    to="/register"
+                    className="font-semibold text-[#174C38] hover:underline"
+                  >
+                    Daftar di sini
+                  </Link>
+                </p>
+                <p className="text-[11px] text-[#808F86]">
+                  Login portal lain:{' '}
+                  <Link
+                    to="/admin/login"
+                    className="font-medium text-[#174C38] hover:underline"
+                  >
+                    Dinas / PPL
+                  </Link>{' '}
+                  ·{' '}
+                  <Link
+                    to="/super-admin/login"
+                    className="font-medium text-[#174C38] hover:underline"
+                  >
+                    Super Admin
+                  </Link>
+                </p>
+              </>
+            )}
+            {mode === 'login' && effectivePortal === 'admin' && (
+              <>
+                <p className="leading-relaxed">
+                  Akun resmi Dinas Pertanian &amp; PPL didaftarkan oleh Super
+                  Admin melalui menu Pengguna &amp; Peran.
+                </p>
+                <p>
+                  Bukan petugas dinas?{' '}
+                  <Link
+                    to="/login"
+                    className="font-semibold text-[#174C38] hover:underline"
+                  >
+                    Masuk sebagai Petani
+                  </Link>
+                </p>
+              </>
+            )}
+            {mode === 'login' && effectivePortal === 'super_admin' && (
+              <>
+                <p className="leading-relaxed">
+                  Halaman khusus administrator sistem PANENPULSE.
+                </p>
+                <p>
+                  <Link
+                    to="/login"
+                    className="font-semibold text-[#174C38] hover:underline"
+                  >
+                    Kembali ke Login Petani
+                  </Link>
+                </p>
+              </>
             )}
             {mode === 'register' && (
               <p>
@@ -668,7 +865,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             )}
             {mode === 'forgot' && (
               <Link
-                to="/login"
+                to={portalMeta.loginPath}
                 className="font-semibold text-[#174C38] hover:underline"
               >
                 Kembali ke halaman masuk
