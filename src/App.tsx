@@ -178,6 +178,42 @@ const SuperAdminAccessGate = lazy(() =>
   )
 );
 
+const SolusiPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicInfoPages').then((m) => ({ default: m.SolusiPage })),
+    'public-solusi'
+  )
+);
+const CaraKerjaPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicInfoPages').then((m) => ({ default: m.CaraKerjaPage })),
+    'public-cara-kerja'
+  )
+);
+const InfoPenyakitPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicInfoPages').then((m) => ({ default: m.InfoPenyakitPage })),
+    'public-info-penyakit'
+  )
+);
+const EdukasiPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicInfoPages').then((m) => ({ default: m.EdukasiPage })),
+    'public-edukasi'
+  )
+);
+const CuacaPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicInfoPages').then((m) => ({ default: m.CuacaPage })),
+    'public-cuaca'
+  )
+);
+
 const FARMER_CHROME_PREFIXES = [
   "/dashboard",
   "/diagnosis",
@@ -445,6 +481,11 @@ function AppRoutes() {
           >
             <Routes location={location}>
               <Route path="/" element={<LandingPage />} />
+              <Route path="/solusi" element={<SolusiPage />} />
+              <Route path="/cara-kerja" element={<CaraKerjaPage />} />
+              <Route path="/info-penyakit" element={<InfoPenyakitPage />} />
+              <Route path="/edukasi" element={<EdukasiPage />} />
+              <Route path="/cuaca" element={<CuacaPage />} />
               <Route
                 path="/login"
                 element={<AuthPage mode="login" portal="farmer" />}

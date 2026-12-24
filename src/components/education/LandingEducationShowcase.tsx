@@ -51,7 +51,8 @@ const LESSONS: Array<{
 /**
  * Interactive 3D botanical visual education showcase embedded directly on LandingPage.
  */
-export function LandingEducationShowcase() {
+export function LandingEducationShowcase({ asPage = false }: { asPage?: boolean } = {}) {
+  const Heading = asPage ? 'h1' : 'h2';
   const [activeId, setActiveId] = useState<LessonId>('photo');
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -116,7 +117,7 @@ export function LandingEducationShowcase() {
   return (
     <section
       ref={sectionRef}
-      className="border-t border-[#E4E7E0] bg-white py-16 sm:py-20 lg:py-24"
+      className={`${asPage ? 'relative' : 'border-t border-[#E4E7E0] bg-white'} py-16 sm:py-20 lg:py-24`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div
@@ -124,9 +125,14 @@ export function LandingEducationShowcase() {
           className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
         >
           <div className="max-w-2xl">
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#18231D]">
+            {asPage && (
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1D9A5C]">
+                Edukasi
+              </p>
+            )}
+            <Heading className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#18231D]">
               Pahami Perawatan Kebun Lewat Simulasi Visual
-            </h2>
+            </Heading>
             <p className="mt-2.5 text-sm sm:text-base text-[#5E6D64]">
               Arahkan kursor atau ketuk salah satu topik untuk melihat simulasi 3D interaktifnya.
             </p>

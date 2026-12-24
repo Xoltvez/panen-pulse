@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -26,6 +26,15 @@ const mobileNavItemVariants: Variants = {
   },
 };
 
+export const PUBLIC_NAV_LINKS = [
+  { to: '/', label: 'Beranda' },
+  { to: '/solusi', label: 'Solusi' },
+  { to: '/cara-kerja', label: 'Cara Kerja' },
+  { to: '/info-penyakit', label: 'Info Penyakit' },
+  { to: '/edukasi', label: 'Edukasi' },
+  { to: '/cuaca', label: 'Cuaca' },
+] as const;
+
 const barTransition = {
   duration: 0.28,
   ease: [0.22, 1, 0.36, 1] as const,
@@ -45,45 +54,40 @@ export function PublicNavbar({ className }: { className?: string }) {
   }, [mobileOpen]);
 
   return (
-    <header className={cn('sticky top-0 z-40 pt-3', className)}>
+    <header
+      className={cn(
+        'sticky top-0 z-40 w-full border-b border-[#E4E7E0]/80 bg-white/90 shadow-[0_8px_24px_-16px_rgba(16,36,26,0.18)] backdrop-blur-md',
+        className
+      )}
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-14 sm:h-15 items-center justify-between gap-2 rounded-2xl border border-white/75 bg-white/88 px-3.5 sm:px-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_30px_-8px_rgba(16,36,26,0.12)] backdrop-blur-md">
+        <div className="flex h-16 items-center justify-between gap-2">
           <BrandLogo to="/" className="shrink-0" />
 
-          <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-[#5E6D64]">
-            <a
-              href="#solusi"
-              className="hover:text-[#18231D] transition-colors"
-            >
-              Solusi
-            </a>
-            <a
-              href="#cara-kerja"
-              className="hover:text-[#18231D] transition-colors"
-            >
-              Cara Kerja
-            </a>
-            <a
-              href="#info-penyakit"
-              className="hover:text-[#18231D] transition-colors"
-            >
-              Info Penyakit
-            </a>
-            <a
-              href="#edukasi"
-              className="hover:text-[#18231D] transition-colors"
-            >
-              Edukasi
-            </a>
-            <a
-              href="#cuaca"
-              className="hover:text-[#18231D] transition-colors"
-            >
-              Cuaca
-            </a>
+          <nav
+            aria-label="Navigasi utama"
+            className="hidden lg:flex items-center gap-1 text-[13px] font-medium"
+          >
+            {PUBLIC_NAV_LINKS.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                end={link.to === '/'}
+                className={({ isActive }) =>
+                  cn(
+                    'rounded-full px-3.5 py-1.5 transition-colors',
+                    isActive
+                      ? 'bg-[#EAF3EC] text-[#174C38] font-semibold'
+                      : 'text-[#5E6D64] hover:bg-[#F3F5F0] hover:text-[#18231D]'
+                  )
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
           </nav>
 
-          <div className="hidden md:flex items-center gap-2">
+          <div className="hidden lg:flex items-center gap-2">
             {user ? (
               <Link to="/dashboard">
                 <Button
@@ -128,7 +132,7 @@ export function PublicNavbar({ className }: { className?: string }) {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={mobileOpen}
-            className="md:hidden flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#E2E8DF] bg-[#F7F9F6] text-[#18231D] hover:bg-[#EFF2EC] transition-colors cursor-pointer"
+            className="lg:hidden flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#E2E8DF] bg-[#F7F9F6] text-[#18231D] hover:bg-[#EFF2EC] transition-colors cursor-pointer"
           >
             <span className="relative flex h-4 w-4 flex-col items-center justify-center">
               <motion.span
@@ -170,7 +174,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.22, ease: 'easeOut' }}
                 onClick={() => setMobileOpen(false)}
-                className="fixed inset-0 z-[-1] md:hidden bg-[#174C38]/12 backdrop-blur-[2px]"
+                className="fixed inset-0 z-[-1] lg:hidden bg-[#174C38]/12 backdrop-blur-[2px]"
               />
               <motion.div
                 key="mobile-nav-dropdown"
@@ -184,7 +188,7 @@ export function PublicNavbar({ className }: { className?: string }) {
                   damping: 30,
                   mass: 0.85,
                 }}
-                className="md:hidden mt-2 overflow-hidden rounded-3xl border border-white/80 bg-white/92 p-3 shadow-[0_18px_40px_-10px_rgba(16,36,26,0.18)] backdrop-blur-xl"
+                className="lg:hidden mb-3 overflow-hidden rounded-3xl border border-[#E4E7E0] bg-white p-3 shadow-[0_18px_40px_-10px_rgba(16,36,26,0.18)]"
               >
                 <motion.nav
                   variants={mobileNavListVariants}
@@ -192,46 +196,25 @@ export function PublicNavbar({ className }: { className?: string }) {
                   animate="visible"
                   className="flex flex-col gap-0.5"
                 >
-                  <motion.a
-                    variants={mobileNavItemVariants}
-                    href="#solusi"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-2xl px-4 py-2.5 text-sm font-medium text-[#18231D] hover:bg-[#F3F5F0] transition-colors"
-                  >
-                    Solusi
-                  </motion.a>
-                  <motion.a
-                    variants={mobileNavItemVariants}
-                    href="#cara-kerja"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-2xl px-4 py-2.5 text-sm font-medium text-[#18231D] hover:bg-[#F3F5F0] transition-colors"
-                  >
-                    Cara Kerja
-                  </motion.a>
-                  <motion.a
-                    variants={mobileNavItemVariants}
-                    href="#info-penyakit"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-2xl px-4 py-2.5 text-sm font-medium text-[#18231D] hover:bg-[#F3F5F0] transition-colors"
-                  >
-                    Info Penyakit
-                  </motion.a>
-                  <motion.a
-                    variants={mobileNavItemVariants}
-                    href="#edukasi"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-2xl px-4 py-2.5 text-sm font-medium text-[#18231D] hover:bg-[#F3F5F0] transition-colors"
-                  >
-                    Edukasi
-                  </motion.a>
-                  <motion.a
-                    variants={mobileNavItemVariants}
-                    href="#cuaca"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-2xl px-4 py-2.5 text-sm font-medium text-[#18231D] hover:bg-[#F3F5F0] transition-colors"
-                  >
-                    Cuaca
-                  </motion.a>
+                  {PUBLIC_NAV_LINKS.map((link) => (
+                    <motion.div key={link.to} variants={mobileNavItemVariants}>
+                      <NavLink
+                        to={link.to}
+                        end={link.to === '/'}
+                        onClick={() => setMobileOpen(false)}
+                        className={({ isActive }) =>
+                          cn(
+                            'block rounded-2xl px-4 py-2.5 text-sm transition-colors',
+                            isActive
+                              ? 'bg-[#EAF3EC] font-semibold text-[#174C38]'
+                              : 'font-medium text-[#18231D] hover:bg-[#F3F5F0]'
+                          )
+                        }
+                      >
+                        {link.label}
+                      </NavLink>
+                    </motion.div>
+                  ))}
                 </motion.nav>
 
                 <motion.div
