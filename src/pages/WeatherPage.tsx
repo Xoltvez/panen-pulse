@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { WeatherIllustration } from '@/components/ui/WeatherIllustration';
+import { WeatherCardBackdrop } from '@/components/ui/WeatherCardBackdrop';
 import { MetricIllustration } from '@/components/ui/MetricIllustration';
 import { useAuth } from '@/hooks/useAuth';
 import { listFarms } from '@/services/farmService';
@@ -34,24 +35,17 @@ import {
 } from '@/services/profileService';
 import {
   assessEnvironmentalDiseaseRisk,
+  BMKG_PRESET_REGIONS,
   DEFAULT_BMKG_ADM4,
   fetchBmkgWeather,
-  fetchOpenMeteoWeather,
-  fetchWeatherForCurrentDeviceLocation,
-  fetchWeatherForLocationName,
-  reverseGeocodeCoordinates,
+  findNearestBmkgRegion,
+  resolveBmkgAdm4FromQuery,
 } from '@/services/weatherService';
 import type { Farm, WeatherRecord, WeatherSnapshot } from '@/types/domain';
 import { formatIndonesianDate } from '@/lib/utils';
-import { loadUserPreferences } from '@/services/userPreferences';
-
-type WeatherProviderMode = 'open-meteo' | 'bmkg';
 
 export function WeatherPage() {
   const { user, isConfigured } = useAuth();
-  const [provider, setProvider] = useState<WeatherProviderMode>(
-    () => loadUserPreferences().weatherProvider
-  );
   const [adm4Input, setAdm4Input] = useState(DEFAULT_BMKG_ADM4);
   const [locationQuery, setLocationQuery] = useState('');
   const [farms, setFarms] = useState<Farm[]>([]);
@@ -90,69 +84,29 @@ export function WeatherPage() {
     loadWeatherLogs();
   }, [loadWeatherLogs]);
 
-  const loadOpenMeteo = (lat?: number, lon?: number, name?: string) => {
+  const loadBmkg = useCallback(async (code: string, forceRefresh = false) => {
     setIsLoading(true);
     setError(null);
-    fetchOpenMeteoWeather(lat, lon, name)
-      .then((res) => setWeather(res))
-      .catch((err) =>
-        setError(
-          err instanceof Error ? err.message : 'Gagal mengambil data Open-Meteo.'
-        )
-      )
-      .finally(() => setIsLoading(false));
-  };
-
-  const loadBmkg = async (code: string) => {
-    setIsLoading(true);
-    setError(null);
+    setAdm4Input(code);
     try {
-      const res = await fetchBmkgWeather(code);
+      const res = await fetchBmkgWeather(code, { forceRefresh });
       setWeather(res);
     } catch (err) {
       setError(
         err instanceof Error
-          ? `${err.message} Beralih sementara ke Open-Meteo agar data tetap akurat.`
-          : 'Gagal memuat BMKG Open Data.'
+          ? err.message
+          : 'Gagal memuat data resmi BMKG Open Data.'
       );
-      try {
-        const fallback = await fetchOpenMeteoWeather();
-        setWeather(fallback);
-      } catch {
-        // Leave existing error
-      }
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    let active = true;
-    setIsLoading(true);
-    setError(null);
-    fetchWeatherForCurrentDeviceLocation()
-      .then((res) => {
-        if (active) setWeather(res);
-      })
-      .catch((err) => {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Gagal mengambil data cuaca lokasi saat ini.'
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
   }, []);
 
+  useEffect(() => {
+    void loadBmkg(DEFAULT_BMKG_ADM4);
+  }, [loadBmkg]);
+
   const handleUseGps = () => {
-    setProvider('open-meteo');
     if (!navigator.geolocation) {
       setError('Perangkat tidak mendukung geolokasi browser.');
       return;
@@ -160,15 +114,16 @@ export function WeatherPage() {
     setIsLoading(true);
     setError(null);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(4));
-        const lon = Number(pos.coords.longitude.toFixed(4));
-        const label = await reverseGeocodeCoordinates(lat, lon);
-        loadOpenMeteo(lat, lon, label);
+      (pos) => {
+        const nearest = findNearestBmkgRegion(
+          pos.coords.latitude,
+          pos.coords.longitude
+        );
+        void loadBmkg(nearest.adm4, true);
       },
       () => {
         setIsLoading(false);
-        setError('Izin lokasi ditolak. Menampilkan lokasi default.');
+        setError('Izin lokasi ditolak. Menampilkan wilayah default BMKG.');
       }
     );
   };
@@ -177,40 +132,34 @@ export function WeatherPage() {
     setSelectedFarmId(farmId);
     setLogMessage(null);
     if (!farmId) {
-      setProvider('open-meteo');
-      loadOpenMeteo();
+      void loadBmkg(DEFAULT_BMKG_ADM4);
       return;
     }
     const targetFarm = farms.find((f) => f.id === farmId);
     if (!targetFarm) return;
-    setProvider('open-meteo');
-    setIsLoading(true);
-    setError(null);
-    fetchWeatherForLocationName(targetFarm.location)
-      .then((res) => setWeather(res))
-      .catch((err) =>
-        setError(
-          err instanceof Error ? err.message : 'Gagal memuat cuaca kebun.'
-        )
-      )
-      .finally(() => setIsLoading(false));
+    const matchedCode = resolveBmkgAdm4FromQuery(targetFarm.location);
+    if (matchedCode) {
+      void loadBmkg(matchedCode);
+    } else {
+      setError(
+        `Wilayah "${targetFarm.location}" belum dipetakan otomatis. Pilih kota terdekat atau masukkan kode ADM4 BMKG.`
+      );
+      void loadBmkg(DEFAULT_BMKG_ADM4);
+    }
   };
 
   const handleSearchLocation = () => {
     const q = locationQuery.trim();
     if (!q) return;
-    setProvider('open-meteo');
-    setIsLoading(true);
-    setError(null);
     setLogMessage(null);
-    fetchWeatherForLocationName(q)
-      .then((res) => setWeather(res))
-      .catch((err) =>
-        setError(
-          err instanceof Error ? err.message : 'Gagal mencari lokasi cuaca.'
-        )
-      )
-      .finally(() => setIsLoading(false));
+    const matchedCode = resolveBmkgAdm4FromQuery(q);
+    if (!matchedCode) {
+      setError(
+        `Wilayah "${q}" belum ditemukan di daftar cepat. Pilih salah satu wilayah di bawah atau masukkan kode ADM4 BMKG (contoh: 32.17.01.2001).`
+      );
+      return;
+    }
+    void loadBmkg(matchedCode);
   };
 
   const handleSaveSnapshot = async () => {
@@ -269,44 +218,18 @@ export function WeatherPage() {
   return (
     <AppShell
       title="Pemantauan Cuaca & Lingkungan"
-      subtitle="Data pengamatan saat ini dan prakiraan 12 jam dari Open-Meteo atau BMKG Open Data."
+      subtitle="Data resmi BMKG Open Data per wilayah Indonesia (prakiraan tiap 3 jam)."
       headerRight={
-        <>
-          <div className="inline-flex rounded-full border border-[#E6E8E3] bg-white p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setProvider('open-meteo');
-                loadOpenMeteo();
-              }}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                provider === 'open-meteo'
-                  ? 'bg-[#18231D] text-white'
-                  : 'text-[#718078] hover:text-[#18231D]'
-              }`}
-            >
-              Open-Meteo
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setProvider('bmkg');
-                loadBmkg(adm4Input);
-              }}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                provider === 'bmkg'
-                  ? 'bg-[#18231D] text-white'
-                  : 'text-[#718078] hover:text-[#18231D]'
-              }`}
-            >
-              BMKG
-            </button>
+        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
+          <div className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#CBEAD6] bg-[#ECFDF5] px-3.5 text-xs font-semibold text-[#174C38]">
+            <span className="h-2 w-2 rounded-full bg-[#1D9A5C]" />
+            <span>BMKG Open Data</span>
           </div>
 
           <Button
             variant="outline"
             size="sm"
-            className="h-9 rounded-full bg-white px-4"
+            className="h-9 shrink-0 rounded-full bg-white px-3 sm:px-4"
             onClick={handleUseGps}
             leftIcon={<MapPin className="h-3.5 w-3.5 text-[#1D9A5C]" />}
           >
@@ -316,109 +239,103 @@ export function WeatherPage() {
           <Button
             variant="secondary"
             size="sm"
-            className="h-9 rounded-full bg-white border border-[#E6E8E3] px-4"
-            onClick={() =>
-              provider === 'bmkg' ? loadBmkg(adm4Input) : loadOpenMeteo()
-            }
+            aria-label="Segarkan data cuaca BMKG"
+            className="h-9 shrink-0 rounded-full bg-white border border-[#E6E8E3] px-2.5 sm:px-4"
+            onClick={() => void loadBmkg(adm4Input, true)}
             leftIcon={<RefreshCw className="h-3.5 w-3.5 text-[#2563EB]" />}
           >
-            Segarkan
+            <span className="hidden sm:inline">Segarkan</span>
           </Button>
-        </>
+        </div>
       }
     >
-      {provider === 'open-meteo' && (
-        <Card className="mb-4 p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2 flex-1">
-              <div className="relative flex-1 min-w-[200px] max-w-sm">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9AA49D]" />
-                <input
-                  type="search"
-                  value={locationQuery}
-                  onChange={(e) => setLocationQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSearchLocation();
-                  }}
-                  placeholder="Cari kota/kecamatan (cth: Batu, Garut, Brastagi)..."
-                  className="h-9 w-full rounded-full border border-[#E6E8E3] bg-[#F6F7F4] pl-9 pr-3.5 text-xs text-[#18231D] placeholder:text-[#9AA49D] focus:border-[#174C38] focus:bg-white focus:outline-none"
-                />
-              </div>
-              <Button
-                size="sm"
-                className="h-9 rounded-full px-4"
-                onClick={handleSearchLocation}
-              >
-                Cari Cuaca
-              </Button>
+      <Card className="mb-3.5 p-3 sm:mb-4 sm:p-4">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+          <div className="flex items-center gap-2 flex-1">
+            <div className="relative flex-1 min-w-0 max-w-sm">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9AA49D]" />
+              <input
+                type="search"
+                value={locationQuery}
+                onChange={(e) => setLocationQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSearchLocation();
+                }}
+                placeholder="Nama kota atau kode ADM4 BMKG..."
+                className="h-9 w-full rounded-full border border-[#E6E8E3] bg-[#F6F7F4] pl-9 pr-3 text-xs text-[#18231D] placeholder:text-[#9AA49D] focus:border-[#174C38] focus:bg-white focus:outline-none"
+              />
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {farms.length > 0 && (
-                <SelectDropdown
-                  ariaLabel="Cuaca Kebun Saya"
-                  value={selectedFarmId}
-                  onChange={handleSelectFarm}
-                  options={[
-                    { value: '', label: 'Lokasi Default / Pencarian' },
-                    ...farms.map((f) => ({
-                      value: f.id,
-                      label: `Kebun: ${f.name} (${f.location})`,
-                    })),
-                  ]}
-                  triggerClassName="h-9 rounded-full border border-[#E6E8E3] bg-[#F6F7F4] px-3.5 text-xs text-[#18231D]"
-                />
-              )}
-
-              {user && isConfigured && weather && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 rounded-full bg-white px-4"
-                  isLoading={isSavingLog}
-                  onClick={handleSaveSnapshot}
-                  leftIcon={<Save className="h-3.5 w-3.5 text-[#1D9A5C]" />}
-                >
-                  Simpan Log Cuaca
-                </Button>
-              )}
-            </div>
-          </div>
-          {logMessage && (
-            <Alert tone="healthy" className="mt-3">
-              {logMessage}
-            </Alert>
-          )}
-        </Card>
-      )}
-
-      {provider === 'bmkg' && (
-        <Card className="mb-4 p-4">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <label
-              htmlFor="adm4-code"
-              className="text-xs font-semibold text-[#18231D] shrink-0"
-            >
-              Kode Wilayah ADM4 BMKG:
-            </label>
-            <input
-              id="adm4-code"
-              type="text"
-              value={adm4Input}
-              onChange={(e) => setAdm4Input(e.target.value)}
-              placeholder="Contoh: 32.17.01.2001"
-              className="h-9 w-full sm:w-52 rounded-full border border-[#E6E8E3] bg-[#F6F7F4] px-3.5 text-xs text-[#18231D] focus:border-[#174C38] focus:bg-white focus:outline-none"
-            />
             <Button
               size="sm"
-              className="rounded-full px-4"
-              onClick={() => loadBmkg(adm4Input)}
+              className="h-9 shrink-0 rounded-full px-3.5 sm:px-4"
+              onClick={handleSearchLocation}
             >
-              Muat Wilayah BMKG
+              Cari
             </Button>
           </div>
-        </Card>
-      )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {farms.length > 0 && (
+              <SelectDropdown
+                ariaLabel="Cuaca Kebun Saya"
+                value={selectedFarmId}
+                onChange={handleSelectFarm}
+                options={[
+                  { value: '', label: 'Wilayah Default (Lembang)' },
+                  ...farms.map((f) => ({
+                    value: f.id,
+                    label: `Kebun: ${f.name} (${f.location})`,
+                  })),
+                ]}
+                triggerClassName="h-9 rounded-full border border-[#E6E8E3] bg-[#F6F7F4] px-3.5 text-xs text-[#18231D]"
+              />
+            )}
+
+            {user && isConfigured && weather && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-full bg-white px-4"
+                isLoading={isSavingLog}
+                onClick={handleSaveSnapshot}
+                leftIcon={<Save className="h-3.5 w-3.5 text-[#1D9A5C]" />}
+              >
+                Simpan Log Cuaca
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Verified Local Indonesian Regions (BMKG ADM4) */}
+        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {BMKG_PRESET_REGIONS.map((region) => {
+            const active = adm4Input === region.adm4;
+            return (
+              <button
+                key={region.adm4}
+                type="button"
+                onClick={() => {
+                  setLocationQuery('');
+                  void loadBmkg(region.adm4);
+                }}
+                className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'border-[#174C38] bg-[#174C38] text-white'
+                    : 'border-[#DCE4DA] bg-[#F7FAF6] text-[#4C6055] hover:border-[#B6C8B4] hover:text-[#18231D]'
+                }`}
+              >
+                {region.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+
+        {logMessage && (
+          <Alert tone="healthy" className="mt-3">
+            {logMessage}
+          </Alert>
+        )}
+      </Card>
 
       {error && (
         <Alert tone="warning" className="mb-5">
@@ -448,67 +365,79 @@ export function WeatherPage() {
               </span>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Card tone="green" interactive>
-                <div className="flex items-center justify-between text-white/95">
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+              <Card
+                tone="green"
+                interactive
+                className="col-span-3 sm:col-span-2 lg:col-span-1 relative overflow-hidden border-[#2F9E68]/60 p-5 shadow-[0_14px_34px_-10px_rgba(20,83,56,0.42),inset_0_1px_0_rgba(255,255,255,0.3)]"
+              >
+                <WeatherCardBackdrop
+                  conditionLabel={weather.current.conditionLabel}
+                  observedAt={weather.current.observedAt}
+                />
+                <div className="relative z-10 flex items-center justify-between text-white">
                   <div>
-                    <span className="text-xs font-medium text-white/85">Suhu Udara</span>
-                    <p className="mt-2 font-display text-3xl font-semibold tabular-nums">
+                    <span className="text-xs font-medium text-white/90">Suhu Udara</span>
+                    <p className="mt-1.5 font-display text-4xl sm:text-3xl font-semibold tabular-nums drop-shadow-[0_2px_8px_rgba(12,38,24,0.28)]">
                       {weather.current.temperatureC}°C
                     </p>
                   </div>
                   <WeatherIllustration
                     conditionLabel={weather.current.conditionLabel}
-                    size="md"
+                    size="lg"
+                    className="sm:h-14 sm:w-14 drop-shadow-[0_8px_16px_rgba(0,0,0,0.25)]"
                   />
                 </div>
-                <p className="mt-2 text-xs font-medium text-white/90">
+                <p className="relative z-10 mt-2 text-xs font-medium text-white/92">
                   {weather.current.conditionLabel}
                 </p>
               </Card>
 
-              <Card interactive>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-medium text-[#5E6D64]">
-                      Kelembapan Relatif
+              <Card interactive className="p-3 text-center sm:p-5 sm:text-left">
+                <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                  <div className="order-2 sm:order-1 min-w-0">
+                    <span className="text-[11px] sm:text-xs font-medium text-[#5E6D64]">
+                      <span className="sm:hidden">Lembap</span>
+                      <span className="hidden sm:inline">Kelembapan Relatif</span>
                     </span>
-                    <p className="mt-2 font-display text-3xl font-semibold text-[#18231D] tabular-nums">
+                    <p className="mt-0.5 sm:mt-2 font-display text-lg sm:text-3xl font-semibold text-[#18231D] tabular-nums">
                       {weather.current.relativeHumidity}%
                     </p>
-                    <p className="mt-1.5 text-xs text-[#66766D]">Pengamatan saat ini</p>
+                    <p className="mt-1.5 hidden text-xs text-[#66766D] sm:block">Pengamatan saat ini</p>
                   </div>
-                  <MetricIllustration kind="humidity" size="md" />
+                  <MetricIllustration kind="humidity" size="sm" className="order-1 sm:order-2 sm:h-12 sm:w-12" />
                 </div>
               </Card>
 
-              <Card interactive>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-medium text-[#5E6D64]">
-                      Curah Hujan
+              <Card interactive className="p-3 text-center sm:p-5 sm:text-left">
+                <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                  <div className="order-2 sm:order-1 min-w-0">
+                    <span className="text-[11px] sm:text-xs font-medium text-[#5E6D64]">
+                      <span className="sm:hidden">Hujan</span>
+                      <span className="hidden sm:inline">Curah Hujan</span>
                     </span>
-                    <p className="mt-2 font-display text-3xl font-semibold text-[#18231D] tabular-nums">
-                      {weather.current.precipitationMm} mm
+                    <p className="mt-0.5 sm:mt-2 font-display text-lg sm:text-3xl font-semibold text-[#18231D] tabular-nums whitespace-nowrap">
+                      {weather.current.precipitationMm} <span className="text-xs sm:text-xl font-medium">mm</span>
                     </p>
-                    <p className="mt-1.5 text-xs text-[#66766D]">Presipitasi aktual</p>
+                    <p className="mt-1.5 hidden text-xs text-[#66766D] sm:block">Presipitasi aktual</p>
                   </div>
-                  <MetricIllustration kind="rain" size="md" />
+                  <MetricIllustration kind="rain" size="sm" className="order-1 sm:order-2 sm:h-12 sm:w-12" />
                 </div>
               </Card>
 
-              <Card interactive>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-medium text-[#5E6D64]">
-                      Kecepatan Angin
+              <Card interactive className="p-3 text-center sm:p-5 sm:text-left">
+                <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                  <div className="order-2 sm:order-1 min-w-0">
+                    <span className="text-[11px] sm:text-xs font-medium text-[#5E6D64]">
+                      <span className="sm:hidden">Angin</span>
+                      <span className="hidden sm:inline">Kecepatan Angin</span>
                     </span>
-                    <p className="mt-2 font-display text-3xl font-semibold text-[#18231D] tabular-nums">
-                      {weather.current.windSpeedKmh} km/j
+                    <p className="mt-0.5 sm:mt-2 font-display text-lg sm:text-3xl font-semibold text-[#18231D] tabular-nums whitespace-nowrap">
+                      {weather.current.windSpeedKmh} <span className="text-xs sm:text-xl font-medium">km/j</span>
                     </p>
-                    <p className="mt-1.5 text-xs text-[#66766D]">Ketinggian 10 m</p>
+                    <p className="mt-1.5 hidden text-xs text-[#66766D] sm:block">Ketinggian 10 m</p>
                   </div>
-                  <MetricIllustration kind="wind" size="md" />
+                  <MetricIllustration kind="wind" size="sm" className="order-1 sm:order-2 sm:h-12 sm:w-12" />
                 </div>
               </Card>
             </div>
@@ -516,8 +445,8 @@ export function WeatherPage() {
             <div className="mt-4 grid gap-4 lg:grid-cols-12">
               <Card className="min-w-0 lg:col-span-8">
                 <CardHeader
-                  title="Prakiraan Suhu & Kelembapan (12 Jam)"
-                  description="Data prakiraan (forecast) · bukan pembacaan sensor fisik di lahan."
+                  title="Prakiraan Suhu & Kelembapan BMKG"
+                  description="Data prakiraan tiap 3 jam dari BMKG Open Data · bukan sensor fisik di lahan."
                 />
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">

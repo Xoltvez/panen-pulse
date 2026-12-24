@@ -440,7 +440,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
           {!user ? (
             <Link
               to="/login"
-              className="rounded-full border border-[#D5DDD2] bg-[#F5F7F3] px-4 py-1.5 text-xs font-semibold text-[#18231D] shadow-xs active:bg-[#174C38] active:text-white transition-colors"
+              className="rounded-full border border-[#CFDAD0] bg-gradient-to-b from-white to-[#F2F6F1] px-4 py-1.5 text-xs font-semibold text-[#18231D] shadow-[0_2px_8px_rgba(20,38,28,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 active:bg-[#174C38] active:text-white transition-all"
             >
               Masuk
             </Link>
@@ -448,10 +448,10 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             <Link
               to="/settings"
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full border transition-colors",
+                "flex h-9 w-9 items-center justify-center rounded-full border transition-all active:scale-95",
                 isSettingsActive
-                  ? "border-[#14B8A6]/40 bg-[#E7F6F5] text-[#0D9488]"
-                  : "border-[#D5DDD2] bg-[#F5F7F3] text-[#18231D]",
+                  ? "border-[#14B8A6]/50 bg-[#E7F6F5] text-[#0D9488] shadow-[0_3px_10px_rgba(13,148,136,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]"
+                  : "border-[#CFDAD0] bg-gradient-to-b from-white to-[#F2F6F1] text-[#18231D] shadow-[0_2px_8px_rgba(20,38,28,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]",
               )}
               aria-label="Pengaturan Akun"
             >
@@ -501,11 +501,14 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             </Link>
           ))}
           <button
+            type="button"
             aria-label="Buka menu profil dan fitur lainnya"
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(true)}
           >
-            <User size={21} />
+            <span className="dock-icon">
+              <User size={21} aria-hidden="true" />
+            </span>
             <span>Lainnya</span>
           </button>
         </nav>
@@ -574,8 +577,8 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                   className={cn(
                     "flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm font-medium transition-all active:scale-95",
                     active
-                      ? item.activeBg
-                      : "border-transparent bg-[#F6F7F4] text-[#5E6862] hover:bg-[#EAECE7]",
+                      ? `${item.activeBg} shadow-[0_4px_12px_rgba(20,38,28,0.1),inset_0_1px_0_rgba(255,255,255,0.9)]`
+                      : "border-[#DCE4DA] bg-gradient-to-b from-white to-[#F4F7F3] text-[#4C5C53] shadow-[0_2px_7px_rgba(20,38,28,0.06),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-[#BFCFBE] hover:text-[#18231D]",
                   )}
                 >
                   <span

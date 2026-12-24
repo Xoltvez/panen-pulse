@@ -13,7 +13,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { DiseaseLeafIllustration } from "@/components/ui/DiseaseLeafIllustration";
-import { DISEASE_GUIDES } from "@/data/diseases";
+import { DISEASE_GUIDES, TREATMENT_CATEGORY_VISUALS } from "@/data/diseases";
 import { listSupabaseRecommendations } from "@/services/referenceService";
 import {
   TOMATO_DISEASE_CLASSES,
@@ -247,34 +247,81 @@ export function DiseasesPage() {
                                 Pastikan produk terdaftar untuk tomat dan ikuti
                                 label penggunaannya.
                               </p>
-                              {g.recommendedTreatments.map((item) => (
-                                <details
-                                  key={item.activeIngredient}
-                                  className="treatment-option"
-                                >
-                                  <summary>
-                                    <span>
-                                      <b>{item.activeIngredient}</b>
-                                      <small>
-                                        {item.category}
-                                        {item.fracCode
-                                          ? " · " + item.fracCode
-                                          : ""}
-                                      </small>
-                                    </span>
-                                    <ChevronDown size={16} />
-                                  </summary>
-                                  <div>
-                                    <p>{item.usageRole}</p>
-                                    <p>
-                                      <b>Contoh produk</b>
-                                      <br />
-                                      {item.exampleProducts}
-                                    </p>
-                                    <small>{item.source}</small>
-                                  </div>
-                                </details>
-                              ))}
+                              {g.recommendedTreatments.map((item, idx) => {
+                                const visual =
+                                  TREATMENT_CATEGORY_VISUALS[item.category];
+                                const imgSrc = item.imageUrl ?? visual.imageUrl;
+                                const packLabel =
+                                  item.packagingType ?? visual.packagingType;
+                                const productList = item.exampleProducts
+                                  .split(",")
+                                  .map((p) => p.trim())
+                                  .filter(Boolean);
+
+                                return (
+                                  <details
+                                    key={item.activeIngredient}
+                                    open={idx === 0}
+                                    className="treatment-option"
+                                  >
+                                    <summary>
+                                      <div className="treatment-summary-main">
+                                        <img
+                                          src={imgSrc}
+                                          alt={`Ilustrasi kemasan ${item.category}`}
+                                          loading="lazy"
+                                          className="treatment-thumb"
+                                        />
+                                        <span>
+                                          <b>{item.activeIngredient}</b>
+                                          <small>
+                                            {item.category}
+                                            {item.fracCode
+                                              ? " · " + item.fracCode
+                                              : ""}
+                                          </small>
+                                        </span>
+                                      </div>
+                                      <ChevronDown size={16} />
+                                    </summary>
+                                    <div>
+                                      <div className="treatment-visual-card">
+                                        <img
+                                          src={imgSrc}
+                                          alt={`Referensi bentuk kemasan ${item.activeIngredient}`}
+                                          loading="lazy"
+                                          className="treatment-photo"
+                                        />
+                                        <div className="treatment-visual-meta">
+                                          <span className="treatment-pack-badge">
+                                            {packLabel}
+                                          </span>
+                                          <p className="treatment-products-label">
+                                            Contoh produk di toko tani:
+                                          </p>
+                                          <div className="treatment-product-chips">
+                                            {productList.map((prod) => (
+                                              <span
+                                                key={prod}
+                                                className="treatment-product-chip"
+                                              >
+                                                {prod}
+                                              </span>
+                                            ))}
+                                          </div>
+                                          <small className="treatment-caption">
+                                            Ilustrasi bentuk kemasan umum · pastikan
+                                            bahan aktif &amp; izin Kementan pada
+                                            label.
+                                          </small>
+                                        </div>
+                                      </div>
+                                      <p>{item.usageRole}</p>
+                                      <small>{item.source}</small>
+                                    </div>
+                                  </details>
+                                );
+                              })}
                               {g.treatmentCaution && (
                                 <p className="treatment-note">
                                   {g.treatmentCaution}

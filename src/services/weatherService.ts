@@ -182,6 +182,117 @@ export async function fetchOpenMeteoWeather(
   );
 }
 
+export interface BmkgPresetRegion {
+  adm4: string;
+  label: string;
+  shortLabel: string;
+  keywords: string[];
+  lat: number;
+  lon: number;
+}
+
+export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
+  {
+    adm4: '32.17.01.2001',
+    label: 'Pagerwangi, Lembang, Bandung Barat',
+    shortLabel: 'Lembang',
+    keywords: ['lembang', 'pagerwangi', 'bandung barat'],
+    lat: -6.8379,
+    lon: 107.6249,
+  },
+  {
+    adm4: '35.79.01.1001',
+    label: 'Temas, Batu, Kota Batu',
+    shortLabel: 'Batu',
+    keywords: ['batu', 'temas', 'kota batu'],
+    lat: -7.8712,
+    lon: 112.5276,
+  },
+  {
+    adm4: '32.05.01.1001',
+    label: 'Kota Kulon, Garut Kota, Garut',
+    shortLabel: 'Garut',
+    keywords: ['garut', 'kota kulon', 'garut kota'],
+    lat: -7.2161,
+    lon: 107.9087,
+  },
+  {
+    adm4: '12.06.02.2001',
+    label: 'Daulu, Berastagi, Karo',
+    shortLabel: 'Berastagi',
+    keywords: ['berastagi', 'brastagi', 'daulu', 'karo'],
+    lat: 3.1904,
+    lon: 98.5089,
+  },
+  {
+    adm4: '32.73.01.1001',
+    label: 'Sukarasa, Sukasari, Kota Bandung',
+    shortLabel: 'Bandung',
+    keywords: ['bandung', 'sukasari', 'sukarasa'],
+    lat: -6.8673,
+    lon: 107.5877,
+  },
+  {
+    adm4: '32.71.01.1001',
+    label: 'Batu Tulis, Bogor Selatan, Kota Bogor',
+    shortLabel: 'Bogor',
+    keywords: ['bogor', 'batu tulis'],
+    lat: -6.6251,
+    lon: 106.8091,
+  },
+  {
+    adm4: '35.73.01.1001',
+    label: 'Balearjosari, Blimbing, Kota Malang',
+    shortLabel: 'Malang',
+    keywords: ['malang', 'blimbing'],
+    lat: -7.9308,
+    lon: 112.6584,
+  },
+  {
+    adm4: '34.71.01.1001',
+    label: 'Kricak, Tegalrejo, Kota Yogyakarta',
+    shortLabel: 'Yogyakarta',
+    keywords: ['yogyakarta', 'jogja', 'yogya', 'tegalrejo'],
+    lat: -7.7775,
+    lon: 110.3596,
+  },
+  {
+    adm4: '31.71.01.1001',
+    label: 'Gambir, Jakarta Pusat, DKI Jakarta',
+    shortLabel: 'Jakarta',
+    keywords: ['jakarta', 'gambir', 'jakarta pusat'],
+    lat: -6.1751,
+    lon: 106.8272,
+  },
+];
+
+export function resolveBmkgAdm4FromQuery(query: string): string | null {
+  const trimmed = query.trim();
+  if (/^\d{2}\.\d{2}\.\d{2}\.\d{4}$/.test(trimmed)) return trimmed;
+  const lower = trimmed.toLowerCase();
+  const match = BMKG_PRESET_REGIONS.find(
+    (r) =>
+      r.shortLabel.toLowerCase() === lower ||
+      r.keywords.some((kw) => lower.includes(kw))
+  );
+  return match?.adm4 ?? null;
+}
+
+export function findNearestBmkgRegion(lat: number, lon: number): BmkgPresetRegion {
+  let best = BMKG_PRESET_REGIONS[0]!;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const region of BMKG_PRESET_REGIONS) {
+    const dLat = region.lat - lat;
+    const dLon = region.lon - lon;
+    const dist = dLat * dLat + dLon * dLon;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = region;
+    }
+  }
+  return best;
+}
+
 export async function fetchBmkgWeather(
   adm4Code = DEFAULT_BMKG_ADM4,
   options?: { forceRefresh?: boolean }
@@ -189,7 +300,7 @@ export async function fetchBmkgWeather(
   const cleanCode = adm4Code.trim();
   if (!/^\d{2}\.\d{2}\.\d{2}\.\d{4}$/.test(cleanCode)) {
     throw new Error(
-      'Format kode wilayah ADM4 BMKG harus seperti 32.17.01.2001.'
+      'Format kode wilayah ADM4 BMKG harus seperti 32.17.01.2001 atau pilih wilayah lokal yang tersedia.'
     );
   }
 
@@ -197,7 +308,7 @@ export async function fetchBmkgWeather(
     `weather:bmkg:${cleanCode}`,
     async () => {
       const response = await fetch(
-        `https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${encodeURIComponent(cleanCode)}`
+        `https://www.bmkg.go.id/publik/cuaca/${encodeURIComponent(cleanCode)}`
       );
       if (!response.ok) {
         throw new Error(`BMKG Open Data gagal (${response.status}).`);
@@ -206,11 +317,35 @@ export async function fetchBmkgWeather(
       const json = (await response.json()) as BmkgResponse;
       const firstData = json.data?.[0];
       const entries = (firstData?.cuaca ?? []).flat();
-      const firstEntry = entries[0];
 
-      if (!firstEntry || typeof firstEntry.t !== 'number') {
+      if (entries.length === 0) {
         throw new Error(
           'Respons BMKG tidak memiliki data prakiraan yang valid.'
+        );
+      }
+
+      const normalizeEntryTime = (e: BmkgCuacaEntry): string => {
+        if (e.utc_datetime) return normalizeIsoTimestamp(e.utc_datetime, 'Z');
+        if (e.local_datetime) return normalizeIsoTimestamp(e.local_datetime, '+07:00');
+        return new Date().toISOString();
+      };
+
+      const nowMs = Date.now();
+      let closestIdx = 0;
+      let minDiff = Number.POSITIVE_INFINITY;
+      entries.forEach((entry, idx) => {
+        const ts = new Date(normalizeEntryTime(entry)).getTime();
+        const diff = Math.abs(ts - nowMs);
+        if (diff < minDiff) {
+          minDiff = diff;
+          closestIdx = idx;
+        }
+      });
+
+      const currentEntry = entries[closestIdx] ?? entries[0];
+      if (!currentEntry || typeof currentEntry.t !== 'number') {
+        throw new Error(
+          'Respons BMKG tidak memiliki suhu udara yang valid.'
         );
       }
 
@@ -223,35 +358,26 @@ export async function fetchBmkgWeather(
           ? locationParts.join(', ')
           : `ADM4 ${cleanCode}`;
 
-      const hourlyForecast: WeatherForecastPoint[] = entries
-        .slice(0, 24)
-        .map((e) => ({
-          time: e.utc_datetime
-            ? normalizeIsoTimestamp(e.utc_datetime, 'Z')
-            : e.local_datetime
-              ? normalizeIsoTimestamp(e.local_datetime, '+07:00')
-              : new Date().toISOString(),
-          temperatureC: e.t ?? 0,
-          relativeHumidity: e.hu ?? 0,
-          precipitationMm: e.tp ?? 0,
-          dataType: 'forecast',
-        }));
+      const upcomingEntries = entries.slice(closestIdx, closestIdx + 12);
+      const hourlyForecast: WeatherForecastPoint[] = upcomingEntries.map((e) => ({
+        time: normalizeEntryTime(e),
+        temperatureC: e.t ?? 0,
+        relativeHumidity: e.hu ?? 0,
+        precipitationMm: e.tp ?? 0,
+        dataType: 'forecast',
+      }));
 
       return {
         locationName,
         latitude: loc?.lat ?? DEFAULT_LAT,
         longitude: loc?.lon ?? DEFAULT_LON,
         current: {
-          temperatureC: firstEntry.t,
-          relativeHumidity: firstEntry.hu ?? 0,
-          precipitationMm: firstEntry.tp ?? 0,
-          windSpeedKmh: firstEntry.ws ?? 0,
-          conditionLabel: firstEntry.weather_desc ?? 'Prakiraan BMKG',
-          observedAt: firstEntry.utc_datetime
-            ? normalizeIsoTimestamp(firstEntry.utc_datetime, 'Z')
-            : firstEntry.local_datetime
-              ? normalizeIsoTimestamp(firstEntry.local_datetime, '+07:00')
-              : new Date().toISOString(),
+          temperatureC: currentEntry.t,
+          relativeHumidity: currentEntry.hu ?? 0,
+          precipitationMm: currentEntry.tp ?? 0,
+          windSpeedKmh: currentEntry.ws ?? 0,
+          conditionLabel: currentEntry.weather_desc ?? 'Prakiraan BMKG',
+          observedAt: normalizeEntryTime(currentEntry),
           source: 'BMKG Open Data',
           dataType: 'current_observation',
         },
@@ -519,4 +645,62 @@ export async function fetchWeatherForCurrentDeviceLocation(options?: {
   return fetchOpenMeteoWeather(coords.lat, coords.lon, label, {
     forceRefresh: options?.forceRefresh,
   });
+}
+
+/**
+ * Fetches official BMKG Open Data weather matching a location name or ADM4 code.
+ */
+export async function fetchBmkgWeatherForLocationName(
+  locationName?: string,
+  options?: { forceRefresh?: boolean }
+): Promise<WeatherSnapshot> {
+  const cleaned = locationName?.trim() ?? '';
+  const adm4 = cleaned ? resolveBmkgAdm4FromQuery(cleaned) : null;
+  return fetchBmkgWeather(adm4 ?? DEFAULT_BMKG_ADM4, options);
+}
+
+/**
+ * Fetches official BMKG Open Data weather using device GPS (mapped to nearest BMKG region)
+ * or falls back cleanly to DEFAULT_BMKG_ADM4 when GPS is unavailable or denied.
+ */
+export async function fetchBmkgWeatherForCurrentDeviceLocation(options?: {
+  forceRefresh?: boolean;
+}): Promise<WeatherSnapshot> {
+  if (cachedDeviceCoords && !options?.forceRefresh) {
+    const nearest = findNearestBmkgRegion(
+      cachedDeviceCoords.lat,
+      cachedDeviceCoords.lon
+    );
+    return fetchBmkgWeather(nearest.adm4);
+  }
+
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return fetchBmkgWeather(DEFAULT_BMKG_ADM4, options);
+  }
+
+  const coords = await new Promise<{ lat: number; lon: number } | null>(
+    (resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) =>
+          resolve({
+            lat: Number(pos.coords.latitude.toFixed(4)),
+            lon: Number(pos.coords.longitude.toFixed(4)),
+          }),
+        () => resolve(null),
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300_000 }
+      );
+    }
+  );
+
+  if (!coords) {
+    return fetchBmkgWeather(DEFAULT_BMKG_ADM4, options);
+  }
+
+  const nearest = findNearestBmkgRegion(coords.lat, coords.lon);
+  cachedDeviceCoords = {
+    lat: coords.lat,
+    lon: coords.lon,
+    label: nearest.label,
+  };
+  return fetchBmkgWeather(nearest.adm4, options);
 }

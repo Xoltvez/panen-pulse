@@ -5,11 +5,12 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   helperText?: string;
+  leftElement?: ReactNode;
   rightElement?: ReactNode;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helperText, rightElement, className, id, ...props }, ref) => {
+  ({ label, error, helperText, leftElement, rightElement, className, id, ...props }, ref) => {
     const inputId = id ?? props.name;
     return (
       <div className="w-full">
@@ -22,11 +23,17 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           </label>
         )}
         <div className="relative">
+          {leftElement && (
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#718078]">
+              {leftElement}
+            </div>
+          )}
           <input
             ref={ref}
             id={inputId}
             className={cn(
               'h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-[#18231D] placeholder:text-[#9AA49D] transition-colors duration-150 focus:outline-none focus:ring-2',
+              leftElement && 'pl-10',
               rightElement && 'pr-11',
               error
                 ? 'border-[#D65B58] focus:border-[#D65B58] focus:ring-[#D65B58]/20'

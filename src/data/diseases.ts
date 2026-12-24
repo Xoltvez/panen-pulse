@@ -1,18 +1,48 @@
 import type { TomatoDiseaseClass } from '@/types/domain';
 
+export type TreatmentCategory =
+  | 'Fungisida Kontak'
+  | 'Fungisida Sistemik'
+  | 'Fungisida Kombinasi'
+  | 'Bakterisida'
+  | 'Hayati / Organik';
+
 export interface TreatmentOption {
   activeIngredient: string;
-  category:
-    | 'Fungisida Kontak'
-    | 'Fungisida Sistemik'
-    | 'Fungisida Kombinasi'
-    | 'Bakterisida'
-    | 'Hayati / Organik';
+  category: TreatmentCategory;
   fracCode?: string;
   exampleProducts: string;
   usageRole: string;
   source: string;
+  imageUrl?: string;
+  packagingType?: string;
 }
+
+export const TREATMENT_CATEGORY_VISUALS: Record<
+  TreatmentCategory,
+  { imageUrl: string; packagingType: string }
+> = {
+  'Fungisida Kontak': {
+    imageUrl: '/images/treatments/fungisida-kontak.jpg',
+    packagingType: 'Kemasan Pouch Tepung (WP)',
+  },
+  'Fungisida Sistemik': {
+    imageUrl: '/images/treatments/fungisida-sistemik.jpg',
+    packagingType: 'Botol Cairan Pekat (EC / SC)',
+  },
+  'Fungisida Kombinasi': {
+    imageUrl: '/images/treatments/fungisida-kombinasi.jpg',
+    packagingType: 'Botol & Dus Kemasan Ganda',
+  },
+  Bakterisida: {
+    imageUrl: '/images/treatments/bakterisida.jpg',
+    packagingType: 'Kemasan Tepung Bakterisida',
+  },
+  'Hayati / Organik': {
+    imageUrl: '/images/treatments/hayati-organik.jpg',
+    packagingType: 'Botol Biofungisida Hayati',
+  },
+};
 
 export interface DiseaseGuide {
   id: TomatoDiseaseClass;

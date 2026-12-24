@@ -57,8 +57,8 @@ import {
 } from '@/services/farmPlotStorage';
 import {
   assessEnvironmentalDiseaseRisk,
-  fetchWeatherForCurrentDeviceLocation,
-  fetchWeatherForLocationName,
+  fetchBmkgWeatherForCurrentDeviceLocation,
+  fetchBmkgWeatherForLocationName,
 } from '@/services/weatherService';
 import type { Farm, InferenceResult, WeatherSnapshot } from '@/types/domain';
 import { DISEASE_GUIDES } from '@/data/diseases';
@@ -195,8 +195,8 @@ export function DiagnosisPage() {
     let active = true;
     const activeFarm = farms.find((f) => f.id === selectedFarmId);
     const request = activeFarm?.location
-      ? fetchWeatherForLocationName(activeFarm.location)
-      : fetchWeatherForCurrentDeviceLocation();
+      ? fetchBmkgWeatherForLocationName(activeFarm.location)
+      : fetchBmkgWeatherForCurrentDeviceLocation();
 
     request
       .then((snap) => {
@@ -470,81 +470,81 @@ export function DiagnosisPage() {
         title="AI Diagnosis Daun Tomat"
         subtitle="Deteksi penyakit daun tomat secara cepat langsung dari perangkat Anda."
       >
-        <Card className="mx-auto max-w-2xl p-6 sm:p-8 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#DCE5DA] bg-[#F4FAF6] text-[#174C38]">
-            <Lock className="h-7 w-7" />
+        <Card className="mx-auto max-w-2xl p-5 sm:p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl border border-[#DCE5DA] bg-[#F4FAF6] text-[#174C38]">
+            <Lock className="h-5 w-5 sm:h-6 sm:w-6" />
           </div>
 
-          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[#CBEAD6] bg-[#ECFDF5] px-3 py-1 text-[11px] font-semibold text-[#174C38]">
-            <span>Khusus Pengguna Terdaftar</span>
-          </div>
-
-          <h2 className="mt-3 font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#18231D]">
-            Masuk Terlebih Dahulu untuk Scan Daun AI
+          <h2 className="mt-3.5 font-display text-lg sm:text-2xl font-semibold tracking-tight text-[#18231D]">
+            Masuk untuk Mulai Scan Daun
           </h2>
 
-          <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm leading-relaxed text-[#5E6D64]">
-            Silakan masuk ke akun PANENPULSE Anda sebelum memindai daun tomat agar
-            hasil diagnosis, rekomendasi penanganan, riwayat pemindaian, dan
-            penandaan petak Kebun 3D tersimpan rapi ke akun Anda.
+          <p className="mx-auto mt-1.5 max-w-md text-xs sm:text-sm leading-relaxed text-[#5E6D64]">
+            Simpan hasil diagnosis, panduan penanganan, riwayat kebun, dan
+            penandaan petak Kebun 3D langsung ke akun Anda.
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <Link to={loginRedirectUrl}>
+          <div className="mt-5 flex flex-col gap-2.5 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
+            <Link to={loginRedirectUrl} className="w-full sm:w-auto">
               <Button
                 size="md"
-                className="rounded-full px-6"
+                className="w-full rounded-full px-6 sm:w-auto"
                 leftIcon={<LogIn className="h-4 w-4" />}
               >
                 Masuk ke Akun
               </Button>
             </Link>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              className="rounded-full border-[#174C38]/35 bg-[#F4FAF6] px-6 font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
-              onClick={signInAsDemo}
-            >
-              Coba Akun Demo
-            </Button>
-            <Link to="/register">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-2.5">
               <Button
+                type="button"
                 variant="outline"
                 size="md"
-                className="rounded-full bg-white px-5"
-                leftIcon={<UserPlus className="h-4 w-4" />}
+                className="w-full whitespace-nowrap rounded-full border-[#174C38]/35 bg-[#F4FAF6] px-4 font-semibold text-[#174C38] hover:bg-[#E8F5EE] sm:w-auto sm:px-5"
+                onClick={signInAsDemo}
               >
-                Daftar Akun Baru
+                Coba Demo
               </Button>
-            </Link>
+              <Link to="/register" className="w-full sm:w-auto">
+                <Button
+                  variant="outline"
+                  size="md"
+                  className="w-full whitespace-nowrap rounded-full bg-white px-4 sm:w-auto sm:px-5"
+                  leftIcon={<UserPlus className="h-4 w-4" />}
+                >
+                  Daftar
+                </Button>
+              </Link>
+            </div>
           </div>
 
-          <div className="mt-7 grid gap-2.5 border-t border-[#E6E8E3] pt-5 text-left sm:grid-cols-3">
-            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5">
+          <div className="mt-5 grid grid-cols-3 gap-2 border-t border-[#E6E8E3] pt-4 sm:mt-7 sm:gap-2.5 sm:pt-5 sm:text-left">
+            <div className="flex flex-col items-center rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-2.5 sm:items-start sm:p-3.5">
               <Cpu className="h-4 w-4 text-[#174C38]" />
-              <p className="mt-2 text-xs font-semibold text-[#18231D]">
-                Deteksi 6 Kondisi Daun
+              <p className="mt-1.5 text-[11px] sm:mt-2 sm:text-xs font-semibold text-[#18231D]">
+                <span className="sm:hidden">6 Kondisi</span>
+                <span className="hidden sm:inline">Deteksi 6 Kondisi Daun</span>
               </p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+              <p className="mt-0.5 hidden text-[11px] leading-relaxed text-[#5E6D64] sm:block">
                 Skrining otomatis langsung dari kamera atau galeri ponsel Anda.
               </p>
             </div>
-            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5">
+            <div className="flex flex-col items-center rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-2.5 sm:items-start sm:p-3.5">
               <Sprout className="h-4 w-4 text-[#1D9A5C]" />
-              <p className="mt-2 text-xs font-semibold text-[#18231D]">
-                Sinkron ke Kebun 3D
+              <p className="mt-1.5 text-[11px] sm:mt-2 sm:text-xs font-semibold text-[#18231D]">
+                <span className="sm:hidden">Kebun 3D</span>
+                <span className="hidden sm:inline">Sinkron ke Kebun 3D</span>
               </p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+              <p className="mt-0.5 hidden text-[11px] leading-relaxed text-[#5E6D64] sm:block">
                 Tandai petak tanaman sakit langsung di denah 3D kebun Anda.
               </p>
             </div>
-            <div className="rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-3.5">
+            <div className="flex flex-col items-center rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] p-2.5 sm:items-start sm:p-3.5">
               <History className="h-4 w-4 text-[#4F46E5]" />
-              <p className="mt-2 text-xs font-semibold text-[#18231D]">
-                Riwayat &amp; Laporan PDF
+              <p className="mt-1.5 text-[11px] sm:mt-2 sm:text-xs font-semibold text-[#18231D]">
+                <span className="sm:hidden">Riwayat PDF</span>
+                <span className="hidden sm:inline">Riwayat &amp; Laporan PDF</span>
               </p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-[#5E6D64]">
+              <p className="mt-0.5 hidden text-[11px] leading-relaxed text-[#5E6D64] sm:block">
                 Simpan riwayat scan dan unduh laporan A4 kapan saja.
               </p>
             </div>
