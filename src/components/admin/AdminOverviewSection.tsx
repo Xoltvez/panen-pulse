@@ -259,8 +259,8 @@ export function AdminOverviewSection({
         </Card>
       </div>
 
-      {/* 2. 6 Executive KPI Cards */}
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      {/* 2. 6 Executive KPI Cards — spacious 3x2 grid on desktop (zero truncation) */}
+      <div className="grid gap-3.5 grid-cols-2 md:grid-cols-3">
         <ExecutiveKpiCard
           label="Kebun Terdaftar"
           value={bundle.overview.totalFarms}
@@ -489,7 +489,7 @@ export function AdminOverviewSection({
         </IntelligencePanel>
       </div>
 
-      {/* 4. Geospatial Map Preview + Risk Priority + Activity Timeline */}
+      {/* 4. Geospatial Map Preview + Priority Inspection Radar */}
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Regional Intelligence Map Preview */}
         <IntelligencePanel
@@ -497,7 +497,7 @@ export function AdminOverviewSection({
           description={`Sebaran ${bundle.farms.length} kebun dalam batas wilayah ${effectiveRegion}.`}
           icon={MapIcon}
           iconTone="forest"
-          className="lg:col-span-5 flex flex-col justify-between"
+          className="lg:col-span-6 flex flex-col justify-between"
           action={
             <Link
               to="/admin/map"
@@ -612,16 +612,16 @@ export function AdminOverviewSection({
         {/* Priority Inspection Radar */}
         <IntelligencePanel
           title="Prioritas Inspeksi Kebun"
-          description="Kebun diurutkan berdasarkan tingkat risiko tertinggi."
+          description="Kebun diurutkan berdasarkan tingkat risiko tertinggi untuk jadwal kunjungan PPL."
           icon={Sprout}
           iconTone="emerald"
-          className="lg:col-span-3"
+          className="lg:col-span-6"
           action={
             <Link
               to="/admin/farms"
               className="text-xs font-semibold text-[#174C38] hover:underline"
             >
-              Semua
+              Semua Kebun
             </Link>
           }
         >
@@ -640,14 +640,15 @@ export function AdminOverviewSection({
                   <Link
                     key={farm.id}
                     to="/admin/farms"
-                    className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E5ECE6] bg-[#F8FAF8] px-3.5 py-2.5 transition-colors hover:border-[#174C38]/35 hover:bg-white"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5ECE6] bg-[#F8FAF8] px-4 py-3 transition-colors hover:border-[#174C38]/35 hover:bg-white"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#18231E]">
+                      <p className="truncate text-xs sm:text-[13px] font-bold text-[#18231E]">
                         {farm.name}
                       </p>
-                      <p className="truncate text-[11px] text-[#66766D]">
-                        {farm.location} · {farm.totalScans} scan
+                      <p className="mt-0.5 truncate text-[11px] text-[#66766D]">
+                        {farm.location} · Pemilik: {farm.ownerName} ·{' '}
+                        {farm.totalScans} scan
                       </p>
                     </div>
                     <Badge tone={risk.tone} className="shrink-0">
@@ -659,23 +660,22 @@ export function AdminOverviewSection({
             </div>
           )}
         </IntelligencePanel>
-
-        {/* Recent Operational Activity Timeline */}
-        <IntelligencePanel
-          title="Aktivitas Operasional"
-          description="Pemindaian, kurasi PPL, dan peringatan dini terbaru."
-          icon={Activity}
-          iconTone="forest"
-          className="lg:col-span-4"
-        >
-          <ActivityTimeline
-            entries={activityEntries}
-            emptyIcon={Activity}
-            emptyTitle="Belum Ada Aktivitas Terbaru"
-            emptyDescription="Riwayat pemindaian, verifikasi kurator, dan peringatan dini akan tercatat otomatis di sini."
-          />
-        </IntelligencePanel>
       </div>
+
+      {/* 5. Recent Operational Activity Timeline */}
+      <IntelligencePanel
+        title="Aktivitas Operasional Terbaru"
+        description="Jejak pemindaian daun, verifikasi kurator PPL, dan peringatan dini wilayah."
+        icon={Activity}
+        iconTone="forest"
+      >
+        <ActivityTimeline
+          entries={activityEntries}
+          emptyIcon={Activity}
+          emptyTitle="Belum Ada Aktivitas Terbaru"
+          emptyDescription="Riwayat pemindaian, verifikasi kurator, dan peringatan dini akan tercatat otomatis di sini."
+        />
+      </IntelligencePanel>
     </div>
   );
 }
