@@ -45,9 +45,15 @@ const barTransition = {
 
 /** Mounted once in App, above the page transition, so it stays put while pages change. */
 export function PublicNavbar() {
-  const { user } = useAuth();
+  const { user, isAdmin, isSuperAdmin } = useAuth();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const portalTarget = isSuperAdmin
+    ? { to: '/super-admin', label: 'Portal Super Admin' }
+    : isAdmin
+      ? { to: '/admin', label: 'Portal Dinas / PPL' }
+      : { to: '/dashboard', label: 'Dashboard Petani' };
 
   // The navbar outlives each page, so close the mobile menu on any navigation (logo, back button)
   const [menuPath, setMenuPath] = useState(pathname);
@@ -99,15 +105,15 @@ export function PublicNavbar() {
 
           <div className="hidden lg:flex items-center gap-2">
             {user ? (
-              <Link to="/dashboard">
+              <Link to={portalTarget.to}>
                 <Button
                   size="sm"
-                  className="rounded-2xl px-4 bg-[#174C38] hover:bg-[#174C38]"
+                  className="rounded-2xl px-4 bg-[#174C38] hover:bg-[#103B2D]"
                   rightIcon={
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#B8E986]" />
                   }
                 >
-                  Dashboard
+                  {portalTarget.label}
                 </Button>
               </Link>
             ) : (
@@ -234,18 +240,18 @@ export function PublicNavbar() {
                 >
                   {user ? (
                     <Link
-                      to="/dashboard"
+                      to={portalTarget.to}
                       onClick={() => setMobileOpen(false)}
                       className="w-full"
                     >
                       <Button
                         size="md"
-                        className="w-full rounded-2xl bg-[#174C38] hover:bg-[#174C38]"
+                        className="w-full rounded-2xl bg-[#174C38] hover:bg-[#103B2D]"
                         rightIcon={
                           <ArrowUpRight className="h-4 w-4 text-[#B8E986]" />
                         }
                       >
-                        Dashboard
+                        {portalTarget.label}
                       </Button>
                     </Link>
                   ) : (

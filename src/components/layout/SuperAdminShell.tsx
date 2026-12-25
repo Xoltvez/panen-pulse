@@ -129,7 +129,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
             )}
           >
             <BrandLogo
-              to="/super-admin"
+              to="/"
               compact={!expanded}
               className="min-w-0"
             />
@@ -287,7 +287,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
 
         {/* Mobile Top Bar — unified with Farmer Portal */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/80 bg-white/84 px-4 shadow-[0_4px_20px_rgba(16,36,26,0.06)] backdrop-blur-xl lg:hidden">
-          <BrandLogo to="/super-admin" />
+          <BrandLogo to="/" />
           <Link
             to="/super-admin/settings"
             className={cn(

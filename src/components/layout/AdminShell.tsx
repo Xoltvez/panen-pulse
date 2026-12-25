@@ -239,7 +239,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               expanded ? 'items-start' : 'items-center'
             )}
           >
-            <BrandLogo to="/admin" compact={!expanded} className="min-w-0" />
+            <BrandLogo to="/" compact={!expanded} className="min-w-0" />
             {expanded && (
               <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#EAF4EE] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#174C38]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#229B69]" />
@@ -407,7 +407,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         {/* Mobile Top Bar — unified with Farmer Portal */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/80 bg-white/88 px-4 shadow-[0_4px_20px_rgba(16,36,26,0.06)] backdrop-blur-xl lg:hidden">
           <div className="flex items-center gap-2 min-w-0">
-            <BrandLogo to="/admin" />
+            <BrandLogo to="/" />
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link
