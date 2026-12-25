@@ -1,22 +1,26 @@
 import type { TunnelWeatherMode } from './buildLeafTunnel';
 
 /**
- * Zero-asset procedural Web Audio API soundscape for the 3D Leaf Inspection Tunnel.
- * Generates organic highland wind, tropical songbirds, evening crickets, greenhouse
- * rainfall on polycarbonate roof, and synchronized deep rolling thunder.
+ * Studio-grade procedural Web Audio API soundscape for the 3D Leaf Inspection Tunnel.
+ * Zero external audio files — synthesizes stereo greenhouse reverb, organic rustling
+ * highland wind, 3 Indonesian highland bird species (thrush, sunbird trill, distant dove),
+ * subtle irrigation water droplets, evening cricket chirp bursts, 3-layer greenhouse roof
+ * rainfall with individual droplet patters, and multi-stage rolling valley thunder.
  */
 export interface TunnelAmbientAudioController {
   setEnabled: (enabled: boolean) => void;
+  setActive: (active: boolean) => void;
   isEnabled: () => boolean;
   setWeather: (mode: TunnelWeatherMode) => void;
+  unlockFromGesture: () => void;
   triggerThunder: () => void;
   dispose: () => void;
 }
 
 function createNoiseBuffer(
   ctx: AudioContext,
-  kind: 'pink' | 'brown',
-  seconds = 4
+  kind: 'pink' | 'brown' | 'white',
+  seconds = 5
 ): AudioBuffer {
   const length = Math.floor(ctx.sampleRate * seconds);
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
@@ -34,18 +38,20 @@ function createNoiseBuffer(
 
     for (let i = 0; i < length; i++) {
       const white = Math.random() * 2 - 1;
-      if (kind === 'pink') {
+      if (kind === 'white') {
+        out[i] = white * 0.25;
+      } else if (kind === 'pink') {
         b0 = 0.99886 * b0 + white * 0.0555179;
         b1 = 0.99332 * b1 + white * 0.0750759;
         b2 = 0.96900 * b2 + white * 0.1538520;
         b3 = 0.86650 * b3 + white * 0.3104856;
         b4 = 0.55000 * b4 + white * 0.5329522;
         b5 = -0.7616 * b5 - white * 0.0168980;
-        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.048;
         b6 = white * 0.115926;
       } else {
         lastBrown = (lastBrown + 0.02 * white) / 1.02;
-        out[i] = lastBrown * 2.4;
+        out[i] = lastBrown * 2.5;
       }
     }
   }
@@ -53,105 +59,346 @@ function createNoiseBuffer(
   return buffer;
 }
 
+/** Short stereo outdoor-greenhouse acoustic impulse response for natural depth. */
+function createGreenhouseReverbBuffer(ctx: AudioContext): AudioBuffer {
+  const seconds = 1.15;
+  const length = Math.floor(ctx.sampleRate * seconds);
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buffer.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const decay = Math.pow(1 - t, 2.8);
+      const raw = (Math.random() * 2 - 1) * decay;
+      // Gentle damping so reflections sound like open foliage & arched film, not metallic tin
+      lp = lp * 0.62 + raw * 0.38;
+      out[i] = lp * 0.55;
+    }
+  }
+  return buffer;
+}
+
 export function createTunnelAmbientAudio(): TunnelAmbientAudioController {
   let ctx: AudioContext | null = null;
   let masterGain: GainNode | null = null;
-  let windGain: GainNode | null = null;
-  let windFilter: BiquadFilterNode | null = null;
-  let rainGain: GainNode | null = null;
-  let rainHighGain: GainNode | null = null;
-  let cricketGain: GainNode | null = null;
+  let reverbSend: GainNode | null = null;
+  let windLowGain: GainNode | null = null;
+  let windRustleGain: GainNode | null = null;
+  let windRustleFilter: BiquadFilterNode | null = null;
+  let rainWashGain: GainNode | null = null;
+  let rainRoofGain: GainNode | null = null;
+  let rainSparkleGain: GainNode | null = null;
+
   let birdTimerId: number | null = null;
-  let enabled = false;
+  let dropletTimerId: number | null = null;
+  let cricketTimerId: number | null = null;
+  let raindropTimerId: number | null = null;
+
+  let enabled = true; // Auto-on by default
+  let active = false;
   let disposed = false;
   let weather: TunnelWeatherMode = 'cerah';
 
+  const shouldSound = () => enabled && active && !disposed;
+
+  const connectPanned = (node: AudioNode, pan: number, reverbAmount = 0.28) => {
+    if (!ctx || !masterGain) return;
+    const clampedPan = Math.max(-0.9, Math.min(0.9, pan));
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = clampedPan;
+      node.connect(panner);
+      panner.connect(masterGain);
+      if (reverbSend && reverbAmount > 0) {
+        const send = ctx.createGain();
+        send.gain.value = reverbAmount;
+        panner.connect(send);
+        send.connect(reverbSend);
+      }
+    } else {
+      node.connect(masterGain);
+      if (reverbSend && reverbAmount > 0) {
+        const send = ctx.createGain();
+        send.gain.value = reverbAmount;
+        node.connect(send);
+        send.connect(reverbSend);
+      }
+    }
+  };
+
+  const applyMasterVolume = () => {
+    if (!ctx || !masterGain) return;
+    const now = ctx.currentTime;
+    if (shouldSound()) {
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setTargetAtTime(0.88, now, 0.28);
+    } else {
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setTargetAtTime(0.0001, now, 0.18);
+    }
+  };
+
   const applyWeatherMix = () => {
-    if (!ctx || !windGain || !windFilter || !rainGain || !rainHighGain || !cricketGain) {
+    if (
+      !ctx ||
+      !windLowGain ||
+      !windRustleGain ||
+      !windRustleFilter ||
+      !rainWashGain ||
+      !rainRoofGain ||
+      !rainSparkleGain
+    ) {
       return;
     }
     const now = ctx.currentTime;
-    const ramp = 0.85;
+    const tau = 0.42;
 
     if (weather === 'cerah') {
-      windGain.gain.setTargetAtTime(0.16, now, ramp * 0.4);
-      windFilter.frequency.setTargetAtTime(420, now, ramp * 0.4);
-      rainGain.gain.setTargetAtTime(0.0001, now, ramp * 0.3);
-      rainHighGain.gain.setTargetAtTime(0.0001, now, ramp * 0.3);
-      cricketGain.gain.setTargetAtTime(0.0001, now, ramp * 0.3);
+      windLowGain.gain.setTargetAtTime(0.11, now, tau);
+      windRustleGain.gain.setTargetAtTime(0.14, now, tau);
+      windRustleFilter.frequency.setTargetAtTime(680, now, tau);
+      rainWashGain.gain.setTargetAtTime(0.0001, now, 0.25);
+      rainRoofGain.gain.setTargetAtTime(0.0001, now, 0.25);
+      rainSparkleGain.gain.setTargetAtTime(0.0001, now, 0.25);
     } else if (weather === 'senja') {
-      windGain.gain.setTargetAtTime(0.13, now, ramp * 0.4);
-      windFilter.frequency.setTargetAtTime(340, now, ramp * 0.4);
-      rainGain.gain.setTargetAtTime(0.0001, now, ramp * 0.3);
-      rainHighGain.gain.setTargetAtTime(0.0001, now, ramp * 0.3);
-      cricketGain.gain.setTargetAtTime(0.032, now, ramp * 0.5);
+      windLowGain.gain.setTargetAtTime(0.09, now, tau);
+      windRustleGain.gain.setTargetAtTime(0.11, now, tau);
+      windRustleFilter.frequency.setTargetAtTime(520, now, tau);
+      rainWashGain.gain.setTargetAtTime(0.0001, now, 0.25);
+      rainRoofGain.gain.setTargetAtTime(0.0001, now, 0.25);
+      rainSparkleGain.gain.setTargetAtTime(0.0001, now, 0.25);
     } else if (weather === 'hujan') {
-      windGain.gain.setTargetAtTime(0.24, now, ramp * 0.4);
-      windFilter.frequency.setTargetAtTime(520, now, ramp * 0.4);
-      rainGain.gain.setTargetAtTime(0.32, now, ramp * 0.4);
-      rainHighGain.gain.setTargetAtTime(0.14, now, ramp * 0.4);
-      cricketGain.gain.setTargetAtTime(0.0001, now, ramp * 0.3);
+      windLowGain.gain.setTargetAtTime(0.22, now, tau);
+      windRustleGain.gain.setTargetAtTime(0.24, now, tau);
+      windRustleFilter.frequency.setTargetAtTime(860, now, tau);
+      rainWashGain.gain.setTargetAtTime(0.32, now, tau);
+      rainRoofGain.gain.setTargetAtTime(0.26, now, tau);
+      rainSparkleGain.gain.setTargetAtTime(0.13, now, tau);
     } else {
       // petir
-      windGain.gain.setTargetAtTime(0.36, now, ramp * 0.4);
-      windFilter.frequency.setTargetAtTime(640, now, ramp * 0.4);
-      rainGain.gain.setTargetAtTime(0.46, now, ramp * 0.4);
-      rainHighGain.gain.setTargetAtTime(0.22, now, ramp * 0.4);
-      cricketGain.gain.setTargetAtTime(0.0001, now, ramp * 0.3);
+      windLowGain.gain.setTargetAtTime(0.34, now, tau);
+      windRustleGain.gain.setTargetAtTime(0.36, now, tau);
+      windRustleFilter.frequency.setTargetAtTime(1040, now, tau);
+      rainWashGain.gain.setTargetAtTime(0.46, now, tau);
+      rainRoofGain.gain.setTargetAtTime(0.38, now, tau);
+      rainSparkleGain.gain.setTargetAtTime(0.2, now, tau);
     }
   };
 
-  /** Synthesizes a natural melodic 2-3 note tropical highland bird chirp with stereo pan. */
-  const playSongbirdChirp = () => {
-    if (!ctx || !masterGain || !enabled || disposed) return;
+  /** Synthesizes 3 realistic Indonesian highland bird species with FM syrinx vibrato & stereo depth. */
+  const playRealisticBird = () => {
+    if (!ctx || !shouldSound() || ctx.state !== 'running') return;
     if (weather === 'hujan' || weather === 'petir') return;
 
     const now = ctx.currentTime;
-    const notes = weather === 'senja' ? 2 : 2 + Math.floor(Math.random() * 2);
-    const baseFreq = weather === 'senja' ? 2350 + Math.random() * 550 : 2850 + Math.random() * 1150;
-    const panVal = (Math.random() - 0.5) * 1.4;
+    const roll = Math.random();
+    const pan = (Math.random() - 0.5) * 1.6;
+    const distance = 0.55 + Math.random() * 0.45; // 1 = closer, 0.55 = farther in valley
 
-    const panner =
-      typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
-    if (panner) {
-      panner.pan.value = Math.max(-0.85, Math.min(0.85, panVal));
-      panner.connect(masterGain);
-    }
-    const dest: AudioNode = panner ?? masterGain;
+    const voiceOut = ctx.createBiquadFilter();
+    voiceOut.type = 'lowpass';
+    voiceOut.frequency.value = 2400 + distance * 4200;
+    connectPanned(voiceOut, pan, 0.35 + (1 - distance) * 0.35);
 
-    for (let n = 0; n < notes; n++) {
-      const start = now + n * (0.14 + Math.random() * 0.08);
-      const dur = 0.09 + Math.random() * 0.08;
-      const osc = ctx.createOscillator();
-      const env = ctx.createGain();
-      osc.type = 'sine';
+    if (roll < 0.48) {
+      // Species A: Highland Thrush / Kutilang melodic 3-note liquid phrase
+      const phrase = 3 + (Math.random() > 0.55 ? 1 : 0);
+      const root = 2500 + Math.random() * 900;
+      for (let i = 0; i < phrase; i++) {
+        const t0 = now + i * (0.14 + Math.random() * 0.06);
+        const dur = 0.1 + Math.random() * 0.08;
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const vib = ctx.createOscillator();
+        const vibGain = ctx.createGain();
+        const env = ctx.createGain();
+        const otGain = ctx.createGain();
 
-      const f0 = baseFreq * (0.94 + Math.random() * 0.18);
-      const f1 = f0 * (n % 2 === 0 ? 1.24 : 0.84);
-      osc.frequency.setValueAtTime(f0, start);
-      osc.frequency.exponentialRampToValueAtTime(f1, start + dur * 0.72);
-      osc.frequency.exponentialRampToValueAtTime(f0 * 1.06, start + dur);
+        osc.type = 'sine';
+        overtone.type = 'sine';
+        const fStart = root * (0.88 + Math.random() * 0.28);
+        const fPeak = fStart * (i % 2 === 0 ? 1.28 : 0.78);
+        osc.frequency.setValueAtTime(fStart, t0);
+        osc.frequency.exponentialRampToValueAtTime(fPeak, t0 + dur * 0.65);
+        osc.frequency.exponentialRampToValueAtTime(fStart * 1.04, t0 + dur);
 
-      const peak = weather === 'senja' ? 0.026 : 0.038;
-      env.gain.setValueAtTime(0.0001, start);
-      env.gain.linearRampToValueAtTime(peak, start + 0.018);
-      env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        overtone.frequency.setValueAtTime(fStart * 2, t0);
+        overtone.frequency.exponentialRampToValueAtTime(fPeak * 2, t0 + dur * 0.65);
+        otGain.gain.value = 0.14;
 
-      osc.connect(env);
-      env.connect(dest);
-      osc.start(start);
-      osc.stop(start + dur + 0.02);
+        vib.frequency.value = 24 + Math.random() * 10;
+        vibGain.gain.value = 45;
+        vib.connect(vibGain);
+        vibGain.connect(osc.frequency);
+
+        const amp = (weather === 'senja' ? 0.022 : 0.036) * distance;
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(amp, t0 + 0.016);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        osc.connect(env);
+        overtone.connect(otGain);
+        otGain.connect(env);
+        env.connect(voiceOut);
+
+        osc.start(t0);
+        overtone.start(t0);
+        vib.start(t0);
+        osc.stop(t0 + dur + 0.02);
+        overtone.stop(t0 + dur + 0.02);
+        vib.stop(t0 + dur + 0.02);
+      }
+    } else if (roll < 0.78) {
+      // Species B: Sunbird sparkling high trill
+      const chirps = 4 + Math.floor(Math.random() * 3);
+      const base = 3600 + Math.random() * 900;
+      for (let i = 0; i < chirps; i++) {
+        const t0 = now + i * 0.068;
+        const dur = 0.052;
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(base * 1.12, t0);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.86, t0 + dur);
+        const amp = (weather === 'senja' ? 0.016 : 0.026) * distance;
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(amp, t0 + 0.008);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(env);
+        env.connect(voiceOut);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.015);
+      }
+    } else {
+      // Species C: Distant highland dove (Tekukur) soft warm 3-beat coo
+      const beats = [
+        { off: 0, dur: 0.24, f0: 510, f1: 585 },
+        { off: 0.32, dur: 0.14, f0: 575, f1: 545 },
+        { off: 0.52, dur: 0.34, f0: 550, f1: 485 },
+      ];
+      beats.forEach((b) => {
+        const t0 = now + b.off;
+        const osc = ctx!.createOscillator();
+        const env = ctx!.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(b.f0, t0);
+        osc.frequency.exponentialRampToValueAtTime(b.f1, t0 + b.dur);
+        const amp = 0.024 * distance;
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(amp, t0 + 0.045);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + b.dur);
+        osc.connect(env);
+        env.connect(voiceOut);
+        osc.start(t0);
+        osc.stop(t0 + b.dur + 0.03);
+      });
     }
   };
 
-  const scheduleNextBird = () => {
-    if (disposed) return;
-    if (birdTimerId !== null) window.clearTimeout(birdTimerId);
-    const delayMs = 2400 + Math.random() * 3800;
-    birdTimerId = window.setTimeout(() => {
-      playSongbirdChirp();
-      scheduleNextBird();
-    }, delayMs);
+  /** Authentic greenhouse water-droplet / drip-line "plip" acoustics. */
+  const playWaterDroplet = () => {
+    if (!ctx || !shouldSound() || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = 'sine';
+    const f0 = 780 + Math.random() * 520;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 2.35, now + 0.028);
+    const amp = weather === 'hujan' || weather === 'petir' ? 0.018 : 0.012;
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(amp, now + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
+    osc.connect(env);
+    connectPanned(env, (Math.random() - 0.5) * 1.3, 0.45);
+    osc.start(now);
+    osc.stop(now + 0.05);
+  };
+
+  /** Authentic rhythmic evening highland cricket stridulation burst (Senja mode). */
+  const playCricketBurst = () => {
+    if (!ctx || !shouldSound() || ctx.state !== 'running') return;
+    if (weather !== 'senja') return;
+
+    const now = ctx.currentTime;
+    const pulses = 3 + Math.floor(Math.random() * 3);
+    const freq = 4050 + Math.random() * 480;
+    const pan = (Math.random() - 0.5) * 1.5;
+
+    for (let i = 0; i < pulses; i++) {
+      const t0 = now + i * 0.052;
+      const dur = 0.032;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(0.014, t0 + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(env);
+      connectPanned(env, pan, 0.25);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.01);
+    }
+  };
+
+  /** Individual crisp raindrop taps on taut greenhouse roof plastic during Hujan / Petir. */
+  const playRoofRaindropTap = () => {
+    if (!ctx || !shouldSound() || ctx.state !== 'running') return;
+    if (weather !== 'hujan' && weather !== 'petir') return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = 'triangle';
+    const base = 1100 + Math.random() * 1800;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.48, now + 0.016);
+    const amp = weather === 'petir' ? 0.022 : 0.015;
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(amp, now + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+    osc.connect(env);
+    connectPanned(env, (Math.random() - 0.5) * 1.8, 0.22);
+    osc.start(now);
+    osc.stop(now + 0.028);
+  };
+
+  const scheduleLoops = () => {
+    const loopBirds = () => {
+      if (disposed) return;
+      birdTimerId = window.setTimeout(() => {
+        playRealisticBird();
+        loopBirds();
+      }, 1700 + Math.random() * 2900);
+    };
+    const loopDroplets = () => {
+      if (disposed) return;
+      dropletTimerId = window.setTimeout(() => {
+        playWaterDroplet();
+        loopDroplets();
+      }, 1400 + Math.random() * 2600);
+    };
+    const loopCrickets = () => {
+      if (disposed) return;
+      cricketTimerId = window.setTimeout(() => {
+        playCricketBurst();
+        loopCrickets();
+      }, 900 + Math.random() * 1400);
+    };
+    const loopRainTaps = () => {
+      if (disposed) return;
+      raindropTimerId = window.setTimeout(() => {
+        playRoofRaindropTap();
+        loopRainTaps();
+      }, weather === 'petir' ? 95 + Math.random() * 130 : 150 + Math.random() * 220);
+    };
+    loopBirds();
+    loopDroplets();
+    loopCrickets();
+    loopRainTaps();
   };
 
   const ensureGraph = () => {
@@ -167,103 +414,151 @@ export function createTunnelAmbientAudio(): TunnelAmbientAudioController {
     masterGain.gain.value = 0.0001;
     masterGain.connect(ctx.destination);
 
-    const pinkBuf = createNoiseBuffer(ctx, 'pink', 4);
-    const brownBuf = createNoiseBuffer(ctx, 'brown', 4);
+    // Stereo greenhouse reverb bus
+    const convolver = ctx.createConvolver();
+    convolver.buffer = createGreenhouseReverbBuffer(ctx);
+    reverbSend = ctx.createGain();
+    reverbSend.gain.value = 0.55;
+    reverbSend.connect(convolver);
+    convolver.connect(masterGain);
 
-    // 1. Highland breeze rustling greenhouse foliage (LFO-swept bandpass pink noise)
-    const windSrc = ctx.createBufferSource();
-    windSrc.buffer = pinkBuf;
-    windSrc.loop = true;
-    windFilter = ctx.createBiquadFilter();
-    windFilter.type = 'bandpass';
-    windFilter.frequency.value = 420;
-    windFilter.Q.value = 1.4;
+    const pinkBuf = createNoiseBuffer(ctx, 'pink', 5);
+    const brownBuf = createNoiseBuffer(ctx, 'brown', 5);
+    const whiteBuf = createNoiseBuffer(ctx, 'white', 4);
 
-    const windLfo = ctx.createOscillator();
-    const windLfoGain = ctx.createGain();
-    windLfo.frequency.value = 0.16;
-    windLfoGain.gain.value = 135;
-    windLfo.connect(windLfoGain);
-    windLfoGain.connect(windFilter.frequency);
-    windLfo.start();
+    // 1A. Warm valley wind floor
+    const windLowSrc = ctx.createBufferSource();
+    windLowSrc.buffer = brownBuf;
+    windLowSrc.loop = true;
+    const windLowFilter = ctx.createBiquadFilter();
+    windLowFilter.type = 'lowpass';
+    windLowFilter.frequency.value = 260;
+    const windLowLfo = ctx.createOscillator();
+    const windLowLfoGain = ctx.createGain();
+    windLowLfo.frequency.value = 0.11;
+    windLowLfoGain.gain.value = 85;
+    windLowLfo.connect(windLowLfoGain);
+    windLowLfoGain.connect(windLowFilter.frequency);
+    windLowLfo.start();
+    windLowGain = ctx.createGain();
+    windLowGain.gain.value = 0.11;
+    windLowSrc.connect(windLowFilter);
+    windLowFilter.connect(windLowGain);
+    windLowGain.connect(masterGain);
+    windLowSrc.start();
 
-    windGain = ctx.createGain();
-    windGain.gain.value = 0.16;
-    windSrc.connect(windFilter);
-    windFilter.connect(windGain);
-    windGain.connect(masterGain);
-    windSrc.start();
+    // 1B. Crisp rustling tree & tomato foliage gusts
+    const windRustleSrc = ctx.createBufferSource();
+    windRustleSrc.buffer = pinkBuf;
+    windRustleSrc.loop = true;
+    windRustleFilter = ctx.createBiquadFilter();
+    windRustleFilter.type = 'bandpass';
+    windRustleFilter.frequency.value = 680;
+    windRustleFilter.Q.value = 0.95;
+    const rustleLfo = ctx.createOscillator();
+    const rustleLfoGain = ctx.createGain();
+    rustleLfo.frequency.value = 0.21;
+    rustleLfoGain.gain.value = 220;
+    rustleLfo.connect(rustleLfoGain);
+    rustleLfoGain.connect(windRustleFilter.frequency);
+    rustleLfo.start();
+    windRustleGain = ctx.createGain();
+    windRustleGain.gain.value = 0.14;
+    windRustleSrc.connect(windRustleFilter);
+    windRustleFilter.connect(windRustleGain);
+    windRustleGain.connect(masterGain);
+    windRustleSrc.start();
 
-    // 2. Rain on polycarbonate roof (warm low-mid body + crisp droplet patter sheen)
-    const rainBodySrc = ctx.createBufferSource();
-    rainBodySrc.buffer = brownBuf;
-    rainBodySrc.loop = true;
-    const rainBodyFilter = ctx.createBiquadFilter();
-    rainBodyFilter.type = 'lowpass';
-    rainBodyFilter.frequency.value = 1150;
-    rainGain = ctx.createGain();
-    rainGain.gain.value = 0.0001;
-    rainBodySrc.connect(rainBodyFilter);
-    rainBodyFilter.connect(rainGain);
-    rainGain.connect(masterGain);
-    rainBodySrc.start();
+    // 2A. Distant valley rainfall wash
+    const rainWashSrc = ctx.createBufferSource();
+    rainWashSrc.buffer = brownBuf;
+    rainWashSrc.loop = true;
+    const rainWashFilter = ctx.createBiquadFilter();
+    rainWashFilter.type = 'lowpass';
+    rainWashFilter.frequency.value = 950;
+    rainWashGain = ctx.createGain();
+    rainWashGain.gain.value = 0.0001;
+    rainWashSrc.connect(rainWashFilter);
+    rainWashFilter.connect(rainWashGain);
+    rainWashGain.connect(masterGain);
+    rainWashSrc.start();
 
-    const rainHighSrc = ctx.createBufferSource();
-    rainHighSrc.buffer = pinkBuf;
-    rainHighSrc.loop = true;
-    const rainHighFilter = ctx.createBiquadFilter();
-    rainHighFilter.type = 'bandpass';
-    rainHighFilter.frequency.value = 3400;
-    rainHighFilter.Q.value = 0.7;
-    rainHighGain = ctx.createGain();
-    rainHighGain.gain.value = 0.0001;
-    rainHighSrc.connect(rainHighFilter);
-    rainHighFilter.connect(rainHighGain);
-    rainHighGain.connect(masterGain);
-    rainHighSrc.start();
+    // 2B. Polycarbonate greenhouse roof rainfall body
+    const rainRoofSrc = ctx.createBufferSource();
+    rainRoofSrc.buffer = pinkBuf;
+    rainRoofSrc.loop = true;
+    const rainRoofFilter = ctx.createBiquadFilter();
+    rainRoofFilter.type = 'bandpass';
+    rainRoofFilter.frequency.value = 1850;
+    rainRoofFilter.Q.value = 0.55;
+    rainRoofGain = ctx.createGain();
+    rainRoofGain.gain.value = 0.0001;
+    rainRoofSrc.connect(rainRoofFilter);
+    rainRoofFilter.connect(rainRoofGain);
+    rainRoofGain.connect(masterGain);
+    rainRoofSrc.start();
 
-    // 3. Soft evening highland cricket chorus (Senja mode)
-    const cricketOsc = ctx.createOscillator();
-    cricketOsc.type = 'sine';
-    cricketOsc.frequency.value = 4320;
-    const cricketPulse = ctx.createOscillator();
-    cricketPulse.frequency.value = 18;
-    const cricketPulseDepth = ctx.createGain();
-    cricketPulseDepth.gain.value = 0.5;
-    const cricketMod = ctx.createGain();
-    cricketMod.gain.value = 0.5;
-    cricketPulse.connect(cricketPulseDepth);
-    cricketPulseDepth.connect(cricketMod.gain);
-    cricketGain = ctx.createGain();
-    cricketGain.gain.value = 0.0001;
-    cricketOsc.connect(cricketMod);
-    cricketMod.connect(cricketGain);
-    cricketGain.connect(masterGain);
-    cricketOsc.start();
-    cricketPulse.start();
+    // 2C. Fine mist & droplet high sparkle
+    const rainSparkleSrc = ctx.createBufferSource();
+    rainSparkleSrc.buffer = whiteBuf;
+    rainSparkleSrc.loop = true;
+    const rainSparkleFilter = ctx.createBiquadFilter();
+    rainSparkleFilter.type = 'highpass';
+    rainSparkleFilter.frequency.value = 4600;
+    rainSparkleGain = ctx.createGain();
+    rainSparkleGain.gain.value = 0.0001;
+    rainSparkleSrc.connect(rainSparkleFilter);
+    rainSparkleFilter.connect(rainSparkleGain);
+    rainSparkleGain.connect(masterGain);
+    rainSparkleSrc.start();
 
     applyWeatherMix();
-    scheduleNextBird();
+    applyMasterVolume();
+    scheduleLoops();
+  };
+
+  const tryStartOrResume = () => {
+    if (!shouldSound()) return;
+    ensureGraph();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(() => {
+          applyWeatherMix();
+          applyMasterVolume();
+          if (weather === 'cerah' || weather === 'senja') {
+            window.setTimeout(() => playRealisticBird(), 320);
+          }
+        })
+        .catch(() => undefined);
+    } else {
+      applyWeatherMix();
+      applyMasterVolume();
+    }
   };
 
   const setEnabled = (next: boolean) => {
     if (disposed) return;
     enabled = next;
     if (next) {
-      ensureGraph();
-      if (ctx && ctx.state === 'suspended') {
-        void ctx.resume().catch(() => undefined);
+      tryStartOrResume();
+    } else {
+      applyMasterVolume();
+    }
+  };
+
+  const setActive = (next: boolean) => {
+    if (disposed) return;
+    const wasActive = active;
+    active = next;
+    if (next && enabled) {
+      tryStartOrResume();
+      if (!wasActive && ctx && ctx.state === 'running' && (weather === 'cerah' || weather === 'senja')) {
+        window.setTimeout(() => playRealisticBird(), 400);
       }
-      if (ctx && masterGain) {
-        applyWeatherMix();
-        masterGain.gain.setTargetAtTime(0.85, ctx.currentTime, 0.25);
-        // Immediate gentle welcome chirp in sunny/sunset mode so user hears life right away!
-        if (weather === 'cerah' || weather === 'senja') {
-          window.setTimeout(() => playSongbirdChirp(), 350);
-        }
-      }
-    } else if (ctx && masterGain) {
-      masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.18);
+    } else {
+      applyMasterVolume();
     }
   };
 
@@ -272,57 +567,89 @@ export function createTunnelAmbientAudio(): TunnelAmbientAudioController {
     applyWeatherMix();
   };
 
+  const unlockFromGesture = () => {
+    if (!shouldSound()) return;
+    tryStartOrResume();
+  };
+
+  /** Multi-stage realistic thunder: sharp initial sky crack + deep rolling valley sub-bass rumble. */
   const triggerThunder = () => {
-    if (!ctx || !masterGain || !enabled || disposed) return;
-    if (ctx.state === 'suspended') return;
+    if (!ctx || !masterGain || !shouldSound() || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
-    const buf = createNoiseBuffer(ctx, 'brown', 3.4);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
+    const pan = (Math.random() - 0.5) * 1.0;
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(420, now);
-    filter.frequency.exponentialRampToValueAtTime(85, now + 2.6);
+    // Stage 1: Crisp atmospheric lightning crack
+    const crackBuf = createNoiseBuffer(ctx, 'pink', 0.8);
+    const crackSrc = ctx.createBufferSource();
+    crackSrc.buffer = crackBuf;
+    const crackFilter = ctx.createBiquadFilter();
+    crackFilter.type = 'bandpass';
+    crackFilter.frequency.setValueAtTime(1150, now);
+    crackFilter.frequency.exponentialRampToValueAtTime(210, now + 0.55);
+    crackFilter.Q.value = 0.8;
+    const crackEnv = ctx.createGain();
+    crackEnv.gain.setValueAtTime(0.001, now);
+    crackEnv.gain.linearRampToValueAtTime(0.45, now + 0.025);
+    crackEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+    crackSrc.connect(crackFilter);
+    crackFilter.connect(crackEnv);
+    connectPanned(crackEnv, pan, 0.5);
+    crackSrc.start(now);
+    crackSrc.stop(now + 0.7);
 
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.001, now);
-    env.gain.linearRampToValueAtTime(0.62, now + 0.06);
-    env.gain.exponentialRampToValueAtTime(0.24, now + 0.45);
-    env.gain.linearRampToValueAtTime(0.36, now + 0.72);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 3.1);
-
-    src.connect(filter);
-    filter.connect(env);
-    env.connect(masterGain);
-    src.start(now);
-    src.stop(now + 3.2);
+    // Stage 2: Deep rolling mountain valley sub-bass thunder
+    const rumbleBuf = createNoiseBuffer(ctx, 'brown', 4.2);
+    const rumbleSrc = ctx.createBufferSource();
+    rumbleSrc.buffer = rumbleBuf;
+    const rumbleFilter = ctx.createBiquadFilter();
+    rumbleFilter.type = 'lowpass';
+    rumbleFilter.frequency.setValueAtTime(340, now + 0.08);
+    rumbleFilter.frequency.exponentialRampToValueAtTime(68, now + 3.6);
+    const rumbleEnv = ctx.createGain();
+    rumbleEnv.gain.setValueAtTime(0.001, now + 0.06);
+    rumbleEnv.gain.linearRampToValueAtTime(0.74, now + 0.16);
+    rumbleEnv.gain.exponentialRampToValueAtTime(0.28, now + 0.72);
+    rumbleEnv.gain.linearRampToValueAtTime(0.46, now + 1.15);
+    rumbleEnv.gain.exponentialRampToValueAtTime(0.0001, now + 3.9);
+    rumbleSrc.connect(rumbleFilter);
+    rumbleFilter.connect(rumbleEnv);
+    connectPanned(rumbleEnv, pan * 0.6, 0.65);
+    rumbleSrc.start(now + 0.05);
+    rumbleSrc.stop(now + 4.0);
   };
 
   const dispose = () => {
     disposed = true;
     enabled = false;
-    if (birdTimerId !== null) {
-      window.clearTimeout(birdTimerId);
-      birdTimerId = null;
-    }
+    active = false;
+    [birdTimerId, dropletTimerId, cricketTimerId, raindropTimerId].forEach((id) => {
+      if (id !== null) window.clearTimeout(id);
+    });
+    birdTimerId = null;
+    dropletTimerId = null;
+    cricketTimerId = null;
+    raindropTimerId = null;
     if (ctx) {
       void ctx.close().catch(() => undefined);
       ctx = null;
     }
     masterGain = null;
-    windGain = null;
-    windFilter = null;
-    rainGain = null;
-    rainHighGain = null;
-    cricketGain = null;
+    reverbSend = null;
+    windLowGain = null;
+    windRustleGain = null;
+    windRustleFilter = null;
+    rainWashGain = null;
+    rainRoofGain = null;
+    rainSparkleGain = null;
   };
 
   return {
     setEnabled,
+    setActive,
     isEnabled: () => enabled,
     setWeather,
+    unlockFromGesture,
     triggerThunder,
     dispose,
   };

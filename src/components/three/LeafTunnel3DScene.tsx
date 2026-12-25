@@ -318,10 +318,9 @@ export function LeafTunnel3DScene({
   const syncLoopRef = useRef<(() => void) | null>(null);
   const [hud, setHud] = useState<HudState>({ mode: 'intro', station: null, passed: 0 });
   const [weather, setWeather] = useState<TunnelWeatherMode>('cerah');
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const weatherRef = useRef<TunnelWeatherMode>('cerah');
-  const soundEnabledRef = useRef(false);
-  const userMutedRef = useRef(false);
+  const soundEnabledRef = useRef(true);
   const audioRef = useRef<TunnelAmbientAudioController | null>(null);
   const stormTriggerRef = useRef(false);
   const [webglUnsupported, setWebglUnsupported] = useState(false);
@@ -329,8 +328,24 @@ export function LeafTunnel3DScene({
 
   useEffect(() => {
     const audio = createTunnelAmbientAudio();
+    audio.setEnabled(true);
+    audio.setWeather(weatherRef.current);
     audioRef.current = audio;
+
+    // Seamless gesture unlock so scrolling/tapping/clicking anywhere auto-starts audio without extra button clicks
+    const unlock = () => {
+      audio.unlockFromGesture();
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('wheel', unlock, { passive: true });
+    window.addEventListener('touchstart', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+
     return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('wheel', unlock);
+      window.removeEventListener('touchstart', unlock);
+      window.removeEventListener('keydown', unlock);
       audio.dispose();
       audioRef.current = null;
     };
@@ -340,7 +355,6 @@ export function LeafTunnel3DScene({
     setSoundEnabled((prev) => {
       const next = !prev;
       soundEnabledRef.current = next;
-      userMutedRef.current = !next;
       audioRef.current?.setWeather(weatherRef.current);
       audioRef.current?.setEnabled(next);
       return next;
@@ -351,12 +365,7 @@ export function LeafTunnel3DScene({
     setWeather(next);
     weatherRef.current = next;
     audioRef.current?.setWeather(next);
-    // Auto-enable nature soundscape on explicit weather click unless user manually muted it
-    if (!soundEnabledRef.current && !userMutedRef.current) {
-      soundEnabledRef.current = true;
-      setSoundEnabled(true);
-      audioRef.current?.setEnabled(true);
-    }
+    audioRef.current?.unlockFromGesture();
     if (next === 'petir') {
       stormTriggerRef.current = true;
     }
@@ -1154,9 +1163,7 @@ export function LeafTunnel3DScene({
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
-      if (audioRef.current && soundEnabledRef.current) {
-        audioRef.current.setEnabled(shouldPlay);
-      }
+      audioRef.current?.setActive(shouldPlay);
     };
     syncLoopRef.current = syncLoop;
     document.addEventListener('visibilitychange', syncLoop);
@@ -1442,7 +1449,7 @@ export function LeafTunnel3DScene({
               <VolumeX className="h-3.5 w-3.5 text-[#66766D]" />
             )}
             <span className="hidden sm:inline">
-              {soundEnabled ? 'Suara Hidup' : 'Suara Alam'}
+              {soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
             </span>
           </button>
 
