@@ -171,73 +171,58 @@ export function AdminOverviewSection({
   return (
     <div className="space-y-5">
       {/* =====================================================================
-       * 1. SWISS LUXURY GIS HERO BANNER + 4 FLOATING GLASS KPI CARDS (Design #2)
+       * 1. SWISS LUXURY EDITORIAL HEADER + 4 SCULPTED 3D-ELEVATED KPI CARDS
+       *    (Open airy canvas — zero recycled flat card banner!)
        * =================================================================== */}
-      <section className="relative overflow-hidden rounded-[28px] border border-white/90 bg-gradient-to-br from-[#FBFDFB] via-[#F4F7F2] to-[#EBF2EC] px-5 pt-6 pb-5 sm:px-7 sm:pt-7 sm:pb-6 shadow-[0_18px_46px_-22px_rgba(16,44,32,0.18)]">
-        {/* Seamless Sunlit Botanical Tomato Foliage Backdrop on Top-Right */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-0 h-full w-[62%] sm:w-[46%] overflow-hidden"
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to left, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.58) 46%, transparent 94%)',
-            maskImage:
-              'linear-gradient(to left, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.58) 46%, transparent 94%)',
-          }}
-        >
-          <img
-            src="/images/dashboard-tomatoes.webp"
-            alt=""
-            className="h-full w-full object-cover object-center scale-105 opacity-85"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#F3F6F1]/85 via-transparent to-white/25" />
-        </div>
-
-        {/* Top Title + Editorial Tagline */}
-        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <section className="relative space-y-5 pt-1">
+        {/* Clean Editorial Header directly on the Swiss Luxury canvas */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-tight text-[#102C20]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D8A55]">
+              Agricultural Intelligence · {effectiveRegion}
+            </p>
+            <h1 className="mt-1 font-display text-2xl sm:text-[32px] font-bold tracking-tight text-[#102C20]">
               Regional Agricultural Overview
             </h1>
-            <p className="mt-1 text-xs sm:text-sm font-medium text-[#55665D]">
-              Data akurat, keputusan lebih tepat — pantauan wilayah{' '}
-              <strong className="text-[#102C20]">{effectiveRegion}</strong>.
+            <p className="mt-1 text-xs sm:text-sm text-[#5B6C63]">
+              Data akurat, keputusan lebih tepat — pantauan geospasial dan kesehatan tanaman secara real-time.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link to="/admin/map">
               <Button
                 type="button"
                 size="sm"
-                className="rounded-full px-4 shadow-[0_10px_24px_-8px_rgba(23,76,56,0.45)]"
+                className="rounded-full px-4.5 shadow-[0_12px_28px_-10px_rgba(23,76,56,0.5)]"
                 leftIcon={<MapIcon className="h-3.5 w-3.5" />}
               >
-                Peta Satelit 3D
+                Buka Peta Satelit 3D
               </Button>
             </Link>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="rounded-full border-white/90 bg-white/90 px-3.5 backdrop-blur-md shadow-xs"
+              className="rounded-full border-[#D6E0D8] bg-white px-4 shadow-[0_6px_18px_-8px_rgba(16,44,32,0.14)] hover:bg-[#F7FAF7]"
               leftIcon={<FileText className="h-3.5 w-3.5 text-[#174C38]" />}
               onClick={onPrintPdf}
             >
-              PDF A4
+              Ekspor PDF A4
             </Button>
           </div>
         </div>
 
-        {/* 4 Floating Liquid-Glass Executive KPI Cards */}
-        <div className="relative z-10 mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {/* 4 Sculpted 3D-Elevated KPI Cards with Gradient Orb Medallions */}
+        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
           {[
             {
               label: 'Total Kebun',
               value: bundle.overview.totalFarms,
               sub: `${bundle.overview.topLocations.length} titik wilayah`,
               icon: Leaf,
-              iconBg: 'bg-[#E2F5EA] text-[#1D8A55]',
+              orbStyle:
+                'bg-gradient-to-br from-[#34D399] via-[#1D9A5C] to-[#125B3E] text-white shadow-[0_10px_22px_-6px_rgba(29,154,92,0.55)]',
               to: '/admin/farms',
             },
             {
@@ -245,7 +230,8 @@ export function AdminOverviewSection({
               value: bundle.overview.totalDiagnoses,
               sub: `${bundle.overview.pendingReviews} menunggu kurasi`,
               icon: ScanLine,
-              iconBg: 'bg-[#E5F3F0] text-[#174C38]',
+              orbStyle:
+                'bg-gradient-to-br from-[#38BDF8] via-[#0E7490] to-[#134E4A] text-white shadow-[0_10px_22px_-6px_rgba(14,116,144,0.48)]',
               to: '/admin/curation',
             },
             {
@@ -253,7 +239,8 @@ export function AdminOverviewSection({
               value: healthyRatePct !== null ? `${healthyRatePct}%` : '0%',
               sub: `${bundle.overview.healthyDiagnoses} sampel sehat`,
               icon: ShieldCheck,
-              iconBg: 'bg-[#DFF5EA] text-[#229B69]',
+              orbStyle:
+                'bg-gradient-to-br from-[#4ADE80] via-[#16A34A] to-[#14532D] text-white shadow-[0_10px_22px_-6px_rgba(22,163,74,0.52)]',
               to: '/admin/reports',
             },
             {
@@ -261,7 +248,8 @@ export function AdminOverviewSection({
               value: activeAlertsCount,
               sub: activeAlertsCount > 0 ? 'Aktif ke petani' : 'Wilayah kondusif',
               icon: AlertTriangle,
-              iconBg: 'bg-[#FDECEC] text-[#D94B4B]',
+              orbStyle:
+                'bg-gradient-to-br from-[#FB7185] via-[#E11D48] to-[#9F1239] text-white shadow-[0_10px_22px_-6px_rgba(225,29,72,0.48)]',
               to: '/admin/alerts',
             },
           ].map((kpi) => {
@@ -270,24 +258,24 @@ export function AdminOverviewSection({
               <Link
                 key={kpi.label}
                 to={kpi.to}
-                className="group flex items-center gap-3.5 rounded-[20px] border border-white/95 bg-white/92 px-4 py-3.5 shadow-[0_14px_34px_-14px_rgba(16,44,32,0.18)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_18px_38px_-14px_rgba(16,44,32,0.24)]"
+                className="group relative flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:gap-3.5 rounded-[22px] border border-white bg-gradient-to-b from-white to-[#F9FBF9] p-4 shadow-[0_18px_40px_-18px_rgba(16,44,32,0.16),0_2px_6px_rgba(16,44,32,0.04)] ring-1 ring-[#E4ECE6] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_24px_48px_-16px_rgba(16,44,32,0.24)]"
               >
                 <span
                   className={cn(
-                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-inner',
-                    kpi.iconBg
+                    'flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl',
+                    kpi.orbStyle
                   )}
                 >
                   <Icon className="h-5 w-5" />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-display text-xl sm:text-[24px] font-bold leading-none tracking-tight tabular-nums text-[#102C20]">
+                <div className="w-full min-w-0 flex-1">
+                  <p className="font-display text-2xl sm:text-[26px] font-bold leading-none tracking-tight tabular-nums text-[#102C20]">
                     {kpi.value}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-[#4B5C53] truncate">
+                  <p className="mt-1 text-xs font-semibold text-[#3C4E44]">
                     {kpi.label}
                   </p>
-                  <p className="text-[10.5px] text-[#7D8C84] truncate">
+                  <p className="text-[10.5px] text-[#7A8A81] truncate">
                     {kpi.sub}
                   </p>
                 </div>

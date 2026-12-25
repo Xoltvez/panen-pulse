@@ -60,7 +60,7 @@ const AWS_TERRARIUM_DEM_SOURCE = {
   maxzoom: 14,
 };
 
-/** Default: Real Esri World Satellite Imagery draped over live 3D AWS Terrarium Elevation Terrain */
+/** Default: Crisp Sunlit Esri World Satellite Imagery draped over live 3D AWS Terrarium Elevation Terrain */
 const SATELLITE_3D_TERRAIN_STYLE: StyleSpecification = {
   version: 8,
   sources: {
@@ -76,15 +76,15 @@ const SATELLITE_3D_TERRAIN_STYLE: StyleSpecification = {
   },
   terrain: {
     source: 'aws-terrarium-dem',
-    exaggeration: 1.85,
+    exaggeration: 2.0,
   },
   sky: {
-    'sky-color': '#18322A',
-    'sky-horizon-blend': 0.55,
-    'horizon-color': '#4F776B',
-    'horizon-fog-blend': 0.62,
-    'fog-color': '#223D34',
-    'fog-ground-blend': 0.35,
+    'sky-color': '#1F4B5C',
+    'sky-horizon-blend': 0.65,
+    'horizon-color': '#8FB5B3',
+    'horizon-fog-blend': 0.55,
+    'fog-color': '#527875',
+    'fog-ground-blend': 0.22,
   },
   layers: [
     {
@@ -94,8 +94,9 @@ const SATELLITE_3D_TERRAIN_STYLE: StyleSpecification = {
       minzoom: 0,
       maxzoom: 19,
       paint: {
-        'raster-saturation': 0.08,
-        'raster-contrast': 0.06,
+        'raster-saturation': 0.26,
+        'raster-contrast': 0.14,
+        'raster-brightness-min': 0.04,
       },
     },
     {
@@ -103,10 +104,10 @@ const SATELLITE_3D_TERRAIN_STYLE: StyleSpecification = {
       type: 'hillshade',
       source: 'aws-terrarium-dem',
       paint: {
-        'hillshade-exaggeration': 0.42,
-        'hillshade-shadow-color': '#091A14',
-        'hillshade-highlight-color': '#DDF7E4',
-        'hillshade-accent-color': '#1B4935',
+        'hillshade-exaggeration': 0.52,
+        'hillshade-shadow-color': '#0C1F26',
+        'hillshade-highlight-color': '#FFF8E2',
+        'hillshade-accent-color': '#1B3F36',
       },
     },
   ],
@@ -306,8 +307,8 @@ function syncOverlaySources(
       type: 'fill',
       source: 'pp-region-mask',
       paint: {
-        'fill-color': '#06130E',
-        'fill-opacity': isDarkTerrain ? 0.34 : 0.14,
+        'fill-color': '#08181A',
+        'fill-opacity': isDarkTerrain ? 0.09 : 0.08,
       },
     });
   }
@@ -322,13 +323,14 @@ function syncOverlaySources(
       type: 'geojson',
       data: boundaryGeoJson,
     });
+    // Ultra-sheer crystalline wash (never flat opaque green!) so 94% of real sunlit satellite terrain shines through
     map.addLayer({
       id: 'pp-region-fill-layer',
       type: 'fill',
       source: 'pp-region-boundary',
       paint: {
-        'fill-color': isDarkTerrain ? '#26B976' : '#1D9A5C',
-        'fill-opacity': isDarkTerrain ? 0.24 : 0.12,
+        'fill-color': isDarkTerrain ? '#34D399' : '#1D9A5C',
+        'fill-opacity': isDarkTerrain ? 0.055 : 0.06,
       },
     });
     map.addLayer({
@@ -336,10 +338,10 @@ function syncOverlaySources(
       type: 'line',
       source: 'pp-region-boundary',
       paint: {
-        'line-color': '#7CF29C',
-        'line-width': isDarkTerrain ? 12 : 9,
-        'line-opacity': isDarkTerrain ? 0.58 : 0.45,
-        'line-blur': 5,
+        'line-color': '#A7F3D0',
+        'line-width': isDarkTerrain ? 9 : 7,
+        'line-opacity': isDarkTerrain ? 0.42 : 0.35,
+        'line-blur': 4,
       },
     });
     map.addLayer({
@@ -347,8 +349,8 @@ function syncOverlaySources(
       type: 'line',
       source: 'pp-region-boundary',
       paint: {
-        'line-color': isDarkTerrain ? '#EEFFF0' : '#174C38',
-        'line-width': isDarkTerrain ? 2.6 : 3.0,
+        'line-color': isDarkTerrain ? '#FFFFFF' : '#174C38',
+        'line-width': isDarkTerrain ? 2.4 : 2.6,
         'line-opacity': 0.96,
       },
     });
@@ -366,10 +368,10 @@ function syncOverlaySources(
       type: 'line',
       source: 'pp-region-grid',
       paint: {
-        'line-color': isDarkTerrain ? '#C9FBD0' : '#174C38',
-        'line-width': 1.1,
-        'line-opacity': isDarkTerrain ? 0.26 : 0.22,
-        'line-dasharray': [2, 3],
+        'line-color': isDarkTerrain ? '#FFFFFF' : '#174C38',
+        'line-width': 0.9,
+        'line-opacity': isDarkTerrain ? 0.22 : 0.16,
+        'line-dasharray': [2, 4],
       },
     });
   }
@@ -994,11 +996,13 @@ export function RegionalFarmsMap3D({
         .addTo(map);
     }
 
-    // Luminous 3D Pin Markers per Farm
+    // Glossy 3D Teardrop Pin Markers per Farm (matching Reference #3 & #2 luxury GIS pins)
     if (showMarkers) {
       visibleFarms.forEach((farm) => {
         const isSelected = farm.id === selectedFarmId;
         const risk = RISK_STYLE[farm.riskLevel];
+        const pinAccent =
+          farm.riskLevel === 'belum_dipindai' ? '#22C57E' : risk.color;
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1007,30 +1011,44 @@ export function RegionalFarmsMap3D({
           `Kebun #${farm.unitNumber} ${farm.name} (${risk.shortLabel})`
         );
         btn.style.cssText = [
-          'display:inline-flex',
+          'display:flex',
+          'flex-direction:column',
           'align-items:center',
-          'gap:6px',
-          'padding:5px 11px',
-          'border-radius:9999px',
+          'gap:4px',
+          'background:transparent',
+          'border:none',
+          'padding:0',
           'cursor:pointer',
           'font-family:inherit',
-          'font-size:11px',
-          'line-height:1.1',
-          'white-space:nowrap',
-          'transition:transform 0.16s ease, box-shadow 0.16s ease',
-          isSelected
-            ? `background:rgba(12,30,22,0.92);color:#FFFFFF;font-weight:700;border:1.5px solid #B8E986;box-shadow:0 10px 26px rgba(0,0,0,0.45),0 0 0 4px ${risk.glowColor};transform:scale(1.06);`
-            : 'background:rgba(12,28,22,0.8);color:#ECF7F0;font-weight:600;border:1px solid rgba(255,255,255,0.24);box-shadow:0 6px 18px rgba(0,0,0,0.34);',
+          'transition:transform 0.18s ease',
+          isSelected ? 'transform:scale(1.1);' : '',
         ].join(';');
 
-        const dot = document.createElement('span');
-        dot.style.cssText = `width:8px;height:8px;border-radius:9999px;background:${risk.color};flex-shrink:0;box-shadow:0 0 10px ${risk.color};`;
+        if (isSelected) {
+          const pill = document.createElement('span');
+          pill.style.cssText = [
+            'display:inline-flex',
+            'align-items:center',
+            'gap:5px',
+            'padding:4px 10px',
+            'border-radius:9999px',
+            'background:rgba(10,24,20,0.82)',
+            'backdrop-filter:blur(10px)',
+            'border:1px solid rgba(255,255,255,0.24)',
+            'box-shadow:0 8px 22px rgba(0,0,0,0.42)',
+            'color:#FFFFFF',
+            'font-size:10.5px',
+            'font-weight:700',
+            'white-space:nowrap',
+          ].join(';');
+          pill.textContent = truncateLabel(farm.name, 22);
+          btn.appendChild(pill);
+        }
 
-        const label = document.createElement('span');
-        label.textContent = `#${farm.unitNumber} ${truncateLabel(farm.name, 18)}`;
-
-        btn.appendChild(dot);
-        btn.appendChild(label);
+        const pinWrap = document.createElement('span');
+        pinWrap.style.cssText = `position:relative;display:inline-flex;align-items:center;justify-content:center;filter:drop-shadow(0 6px 12px ${risk.glowColor});`;
+        pinWrap.innerHTML = `<svg width="28" height="36" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 2C7.37258 2 2 7.37258 2 14C2 22.25 14 34 14 34C14 34 26 22.25 26 14C26 7.37258 20.6274 2 14 2Z" fill="${pinAccent}" stroke="#FFFFFF" stroke-width="2"/><circle cx="14" cy="13.5" r="4.5" fill="#FFFFFF" fill-opacity="0.95"/></svg>`;
+        btn.appendChild(pinWrap);
 
         btn.addEventListener('click', (ev) => {
           ev.stopPropagation();
@@ -1045,7 +1063,7 @@ export function RegionalFarmsMap3D({
         const marker = new maplibregl.Marker({
           element: btn,
           anchor: 'bottom',
-          offset: [0, -10],
+          offset: [0, -2],
         })
           .setLngLat([farm.lng, farm.lat])
           .addTo(map);
@@ -1134,7 +1152,7 @@ export function RegionalFarmsMap3D({
     return (
       <div
         ref={frameRef}
-        className="relative h-[380px] sm:h-[430px] w-full overflow-hidden rounded-[26px] border border-white/90 bg-[#0E241C] shadow-[0_22px_54px_-18px_rgba(16,44,32,0.26)]"
+        className="relative isolate h-[380px] sm:h-[430px] w-full overflow-hidden rounded-[26px] border border-white/90 bg-[#0E241C] shadow-[0_22px_54px_-18px_rgba(16,44,32,0.26)]"
       >
         <div ref={containerRef} className="h-full w-full" />
 
@@ -1276,10 +1294,10 @@ export function RegionalFarmsMap3D({
         {/* MapLibre GL 3D Satellite Terrain Canvas */}
         <div ref={containerRef} className="h-full w-full" />
 
-        {/* Subtle Atmospheric Dark Vignette around edges for HUD legibility */}
+        {/* Subtle Atmospheric Vignette */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_56%,rgba(5,16,12,0.48)_100%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_64%,rgba(5,16,18,0.32)_100%)]"
         />
 
         {/* Loading Veil */}
@@ -1483,8 +1501,8 @@ export function RegionalFarmsMap3D({
           </div>
         </div>
 
-        {/* TOP-LEFT FLOATING DARK-GLASS TELEMETRY CARD (Design #3 Left Card) */}
-        <div className="hidden sm:block absolute left-4 top-16 z-20 w-[212px] rounded-2xl border border-white/14 bg-[#0A1B15]/78 p-3.5 text-white shadow-[0_18px_42px_rgba(0,0,0,0.42)] backdrop-blur-xl space-y-2.5">
+        {/* TOP-LEFT FLOATING CRYSTAL DARK-GLASS TELEMETRY CARD (Design #3 Left Card) */}
+        <div className="hidden sm:block absolute left-4 top-16 z-20 w-[212px] rounded-2xl border border-white/18 bg-[#0A1B17]/58 bg-gradient-to-b from-white/[0.08] to-transparent p-3.5 text-white shadow-[0_20px_48px_rgba(0,0,0,0.42)] backdrop-blur-2xl space-y-2.5">
           <div className="border-b border-white/10 pb-2">
             <p className="text-xs font-bold leading-snug text-white truncate">
               {regionScope}
@@ -1571,9 +1589,9 @@ export function RegionalFarmsMap3D({
           </div>
         </div>
 
-        {/* RIGHT FLOATING DARK-GLASS "ANALISIS WILAYAH" PANEL (Design #3 Signature Panel) */}
+        {/* RIGHT FLOATING CRYSTAL DARK-GLASS "ANALISIS WILAYAH" PANEL (Design #3 Signature Panel) */}
         {analysisPanelOpen && (
-          <div className="hidden lg:flex absolute right-4 top-16 bottom-12 z-20 w-[256px] flex-col rounded-[22px] border border-white/14 bg-[#0A1B15]/80 p-4 text-white shadow-[0_22px_50px_rgba(0,0,0,0.48)] backdrop-blur-xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="hidden lg:flex absolute right-4 top-16 bottom-12 z-20 w-[256px] flex-col rounded-[22px] border border-white/18 bg-[#0A1B17]/58 bg-gradient-to-b from-white/[0.08] to-transparent p-4 text-white shadow-[0_24px_56px_rgba(0,0,0,0.48)] backdrop-blur-2xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="flex items-center justify-between">
               <p className="font-display text-sm font-bold tracking-tight text-white">
                 Analisis Wilayah
@@ -1692,8 +1710,8 @@ export function RegionalFarmsMap3D({
           </div>
         )}
 
-        {/* BOTTOM-LEFT FLOATING DARK-GLASS SELECTED FARM CARD (Design #3 Bottom Showcase Card) */}
-        <div className="absolute bottom-3 left-3 z-20 w-[calc(100%-4.5rem)] max-w-[490px] rounded-[22px] border border-white/16 bg-[#0A1C15]/84 p-3.5 text-white shadow-[0_22px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:bottom-4 sm:left-4">
+        {/* BOTTOM-LEFT FLOATING CRYSTAL DARK-GLASS SELECTED FARM CARD (Design #3 Bottom Showcase Card) */}
+        <div className="absolute bottom-3 left-3 z-20 w-[calc(100%-4.5rem)] max-w-[490px] rounded-[22px] border border-white/18 bg-[#0A1C17]/64 bg-gradient-to-b from-white/[0.08] to-transparent p-3.5 text-white shadow-[0_24px_54px_rgba(0,0,0,0.48)] backdrop-blur-2xl sm:bottom-4 sm:left-4">
           {selectedFarm ? (
             <div className="flex flex-col sm:flex-row gap-3.5 items-stretch sm:items-center">
               {/* Crisp Greenhouse Thumbnail */}

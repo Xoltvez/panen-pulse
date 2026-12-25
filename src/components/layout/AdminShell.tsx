@@ -439,7 +439,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           )}
         >
           {/* Desktop Institutional Command Top Header */}
-          <header className="sticky top-0 z-20 hidden lg:flex h-[62px] items-center justify-between gap-3 border-b border-[#E4E8E1] bg-[#F8F9F7]/92 px-5 xl:px-7 backdrop-blur-md">
+          <header className="sticky top-0 z-30 hidden lg:flex h-[62px] items-center justify-between gap-3 border-b border-[#E4E8E1] bg-[#F8F9F7]/94 px-5 xl:px-7 backdrop-blur-md">
             {/* Left: Breadcrumb Navigation */}
             <div className="flex items-center gap-2 text-xs min-w-0 shrink">
               <Link

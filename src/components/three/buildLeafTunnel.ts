@@ -189,6 +189,18 @@ export interface TunnelAtmosphereAssets {
   windmills: TunnelWindmill[];
   drone: TunnelAgriDrone;
   sprinklers: TunnelSprinkler[];
+  windLeaves: THREE.InstancedMesh;
+  windLeafSpecs: Array<{
+    x: number;
+    y: number;
+    z: number;
+    speedX: number;
+    speedY: number;
+    speedZ: number;
+    spin: number;
+    phase: number;
+    scale: number;
+  }>;
   rainLines: THREE.LineSegments;
   lightningBolts: TunnelLightningBolt[];
 }
@@ -1671,6 +1683,25 @@ export function buildLeafTunnel(opts: {
     emissive: new THREE.Color('#193A16'),
     emissiveIntensity: 0.18,
   });
+  foliageCardMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = windTime;
+    shader.uniforms.uWindStrength = windStrength;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 eip = instanceMatrix[3].xyz;
+          float topW = clamp(uv.y, 0.0, 1.0);
+          float sway = sin(uWindTime * 1.85 + eip.x * 0.7 + eip.z * 0.45)
+            + 0.45 * sin(uWindTime * 3.1 - eip.z * 0.8);
+          transformed.x += sway * 0.095 * uWindStrength * topW * topW;
+          transformed.z += sway * 0.055 * uWindStrength * topW * topW;
+        #endif`
+      );
+  };
+  foliageCardMat.customProgramCacheKey = () => 'ext-crop-foliage-wind';
 
   // Shared wind-swaying alpha-tested grass tuft material
   const grassCardMat = new THREE.MeshStandardMaterial({
@@ -2035,7 +2066,7 @@ export function buildLeafTunnel(opts: {
   const canopySurfTex = createCanopySurfaceTexture();
   textures.push(canopySurfTex);
 
-  // Wind sway shader helper so all 3D tree crowns, pine tiers, and outer leaf boughs breathe naturally
+  // Wind sway shader helper so all 3D tree crowns, pine tiers, and outer leaf boughs visibly wave in the highland breeze
   const attachTreeWind = (mat: THREE.MeshStandardMaterial, cacheKey: string, amp: number) => {
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uWindTime = windTime;
@@ -2047,15 +2078,15 @@ export function buildLeafTunnel(opts: {
           `#include <begin_vertex>
           #ifdef USE_INSTANCING
             vec3 tipPos = instanceMatrix[3].xyz;
-            float wave = sin(uWindTime * 0.85 + tipPos.x * 0.22 + tipPos.z * 0.16)
-              + 0.42 * sin(uWindTime * 1.9 + tipPos.x * 0.55 - tipPos.z * 0.4);
-            float hWeight = clamp((position.y + 1.0) * 0.55, 0.0, 1.35);
-            transformed.x += wave * ${amp.toFixed(4)} * uWindStrength * hWeight;
-            transformed.z += wave * ${(amp * 0.55).toFixed(4)} * uWindStrength * hWeight;
+            float wave = sin(uWindTime * 1.15 + tipPos.x * 0.24 + tipPos.z * 0.18)
+              + 0.48 * sin(uWindTime * 2.35 + tipPos.x * 0.55 - tipPos.z * 0.42);
+            float hWeight = clamp((position.y + 1.0) * 0.62, 0.0, 1.5);
+            transformed.x += wave * ${(amp * 2.7).toFixed(4)} * uWindStrength * hWeight;
+            transformed.z += wave * ${(amp * 1.6).toFixed(4)} * uWindStrength * hWeight;
           #endif`
         );
     };
-    mat.customProgramCacheKey = () => `${cacheKey}-v2`;
+    mat.customProgramCacheKey = () => `${cacheKey}-v3`;
   };
 
   const trunkGeo = createOrganicTrunkGeometry();
@@ -3640,8 +3671,8 @@ export function buildLeafTunnel(opts: {
 
   const windmills: TunnelWindmill[] = [];
   const windmillSpecs = [
-    { x: 10.5, z: zExit - 16, scale: 1.05, yaw: -0.35, speedMul: 1.0 },
-    { x: -12.8, z: zExit - 26, scale: 1.25, yaw: 0.28, speedMul: 0.82 },
+    { x: 9.2, z: zExit - 12, scale: 1.15, yaw: -0.3, speedMul: 1.35 },
+    { x: -10.8, z: zExit - 20, scale: 1.3, yaw: 0.25, speedMul: 1.12 },
   ];
   windmillSpecs.forEach((ws) => {
     const wg = new THREE.Group();
@@ -3884,6 +3915,38 @@ export function buildLeafTunnel(opts: {
   mistMesh.renderOrder = 3;
   group.add(mistMesh);
 
+  // ---------- Living exterior world: tumbling sunlit wind-blown leaves drifting outside the glass walls ----------
+  const windLeafGeo = new THREE.PlaneGeometry(0.16, 0.09);
+  const windLeafMat = new THREE.MeshStandardMaterial({
+    color: '#7EC850',
+    roughness: 0.55,
+    side: THREE.DoubleSide,
+  });
+  const windLeafCount = compact ? 36 : 64;
+  const windLeaves = new THREE.InstancedMesh(windLeafGeo, windLeafMat, windLeafCount);
+  const windLeafPalette = ['#8CD658', '#68B844', '#C9D94C', '#E8B84A'].map(
+    (c) => new THREE.Color(c)
+  );
+  const windLeafSpecs: TunnelAtmosphereAssets['windLeafSpecs'] = [];
+  for (let i = 0; i < windLeafCount; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    windLeafSpecs.push({
+      x: side * (3.6 + rand() * 7.2),
+      y: 0.8 + rand() * 5.2,
+      z: TUNNEL_Z_ENTRANCE + 2 - rand() * (tunnelLength + 12),
+      speedX: (0.45 + rand() * 0.65) * (i % 3 === 0 ? -1 : 1),
+      speedY: 0.35 + rand() * 0.45,
+      speedZ: 0.9 + rand() * 1.1,
+      spin: 1.8 + rand() * 2.8,
+      phase: rand() * Math.PI * 2,
+      scale: 0.75 + rand() * 0.75,
+    });
+    windLeaves.setColorAt(i, windLeafPalette[i % windLeafPalette.length]!);
+  }
+  if (windLeaves.instanceColor) windLeaves.instanceColor.needsUpdate = true;
+  windLeaves.frustumCulled = false;
+  group.add(windLeaves);
+
   // ---------- 100% GPU-animated diagonal 3D rain streaks (zero per-frame CPU buffer updates) ----------
   const rainCount = compact ? 240 : 460;
   const rainPositions = new Float32Array(rainCount * 2 * 3);
@@ -4053,6 +4116,7 @@ export function buildLeafTunnel(opts: {
       grassTufts,
       splashMesh,
       mistMesh,
+      windLeaves,
     ].forEach((m) => m.dispose());
   };
 
@@ -4100,6 +4164,8 @@ export function buildLeafTunnel(opts: {
     windmills,
     drone,
     sprinklers,
+    windLeaves,
+    windLeafSpecs,
     rainLines,
     lightningBolts,
   };

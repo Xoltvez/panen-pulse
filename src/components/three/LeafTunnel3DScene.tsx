@@ -454,6 +454,7 @@ export function LeafTunnel3DScene({
     const { atmosphere } = tunnel;
     const splashDummy = new THREE.Object3D();
     const mistDummy = new THREE.Object3D();
+    const leafDummy = new THREE.Object3D();
     const whiteColor = new THREE.Color('#FFFFFF');
     const wetAisleColor = new THREE.Color('#7C8986');
     const wetFloorColor = new THREE.Color('#707D77');
@@ -875,29 +876,50 @@ export function LeafTunnel3DScene({
       // Living exterior world: hillside wind turbines spinning with live wind strength
       if (!reducedMotion) {
         const windSpd = atmosphere.windStrength.value;
+        // Living exterior world: hillside wind turbines spinning briskly with live wind strength
         atmosphere.windmills.forEach((wm) => {
-          wm.rotor.rotation.z -= dt * (1.2 + windSpd * 1.15) * wm.speedMul;
+          wm.rotor.rotation.z -= dt * (1.85 + windSpd * 1.45) * wm.speedMul;
         });
 
-        // Living exterior world: autonomous 3D agricultural patrol drone sweeping the farm perimeter
-        const droneT = elapsed * 0.24;
-        const dX = Math.sin(droneT) * 8.6;
-        const dZ = -23 + Math.sin(droneT * 0.5) * 16.5;
-        const dY = (wet > 0.5 ? 6.1 : 4.75) + Math.sin(elapsed * 1.5) * 0.32;
-        const dVx = Math.cos(droneT) * 8.6;
-        const dVz = Math.cos(droneT * 0.5) * 8.25;
+        // Living exterior world: autonomous 3D agricultural patrol drone flying right past the clear side arches
+        const droneT = elapsed * 0.34;
+        const dX = Math.sin(droneT) * 5.6;
+        const dZ = -22 + Math.cos(droneT * 0.65) * 19.5;
+        const dY = (wet > 0.5 ? 5.2 : 3.75) + Math.sin(elapsed * 1.9) * 0.36;
+        const dVx = Math.cos(droneT) * 5.6;
+        const dVz = -Math.sin(droneT * 0.65) * 12.6;
         atmosphere.drone.group.position.set(dX, dY, dZ);
         atmosphere.drone.group.rotation.set(
-          0.08,
+          0.09,
           Math.atan2(dVx, dVz),
-          -Math.cos(droneT) * 0.16
+          -Math.cos(droneT) * 0.18
         );
         atmosphere.drone.rotors.forEach((r, ri) => {
-          r.rotation.y += dt * (ri % 2 === 0 ? 34 : -34);
+          r.rotation.y += dt * (ri % 2 === 0 ? 38 : -38);
         });
-        const beaconOn = Math.sin(elapsed * 5.2) > -0.15;
+        const beaconOn = Math.sin(elapsed * 5.5) > -0.15;
         atmosphere.drone.beaconMat.color.setHex(beaconOn ? 0x6bf593 : 0x1e5c35);
-        atmosphere.drone.beamMat.opacity = (1 - wet * 0.4) * (0.11 + 0.05 * Math.sin(elapsed * 3.1));
+        atmosphere.drone.beamMat.opacity = (1 - wet * 0.35) * (0.14 + 0.06 * Math.sin(elapsed * 3.4));
+
+        // Living exterior world: tumbling sunlit wind-blown leaves drifting outside the glasshouse walls
+        for (let li = 0; li < atmosphere.windLeafSpecs.length; li++) {
+          const lf = atmosphere.windLeafSpecs[li]!;
+          const driftT = elapsed * (0.65 + windSpd * 0.45);
+          const spanY = 5.8;
+          const ly = ((lf.y - driftT * lf.speedY) % spanY + spanY) % spanY + 0.3;
+          const lx = lf.x + Math.sin(driftT * lf.speedX + lf.phase) * 1.45;
+          const lz = lf.z + Math.cos(driftT * 0.55 + lf.phase) * 2.2;
+          leafDummy.position.set(lx, ly, lz);
+          leafDummy.rotation.set(
+            elapsed * lf.spin + lf.phase,
+            elapsed * lf.spin * 0.7 + lf.phase,
+            Math.sin(elapsed * 2.2 + lf.phase) * 0.9
+          );
+          leafDummy.scale.setScalar(lf.scale);
+          leafDummy.updateMatrix();
+          atmosphere.windLeaves.setMatrixAt(li, leafDummy.matrix);
+        }
+        atmosphere.windLeaves.instanceMatrix.needsUpdate = true;
 
         // Living exterior world: oscillating agricultural sprinklers on outdoor raised beds
         const sprinklerDry = Math.max(0, 1 - wet * 1.6);
@@ -959,9 +981,9 @@ export function LeafTunnel3DScene({
       if (!reducedMotion) {
         const windSpeed = atmosphere.windStrength.value;
         tunnel.windTime.value = elapsed;
-        cloudYaw += dt * (0.013 + windSpeed * 0.009);
+        cloudYaw += dt * (0.032 + windSpeed * 0.018);
         tunnel.clouds.rotation.y = cloudYaw;
-        tunnel.clouds.position.x = Math.sin(elapsed * 0.075) * (2.4 + windSpeed * 0.6);
+        tunnel.clouds.position.x = Math.sin(elapsed * 0.14) * (3.6 + windSpeed * 0.9);
 
         // Specimen leaves also react subtly to stronger storm breezes
         stations.forEach((s, i) => {

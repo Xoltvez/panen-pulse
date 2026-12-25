@@ -71,13 +71,16 @@ export function AdminFarmsSection({
   effectiveRegion: string;
   onExportCsv: (filtered: AdminFarmDirectoryItem[]) => void;
 }) {
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>('table');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [farmSearch, setFarmSearch] = useState('');
   const [farmRiskFilter, setFarmRiskFilter] = useState<
     'all' | AdminFarmDirectoryItem['riskLevel']
   >('all');
   const [selectedFarm, setSelectedFarm] =
     useState<AdminFarmDirectoryItem | null>(null);
+  const [focusedCardId, setFocusedCardId] = useState<string | null>(
+    () => farms[0]?.id ?? null
+  );
 
   const summary = useMemo(
     () => ({
@@ -104,6 +107,14 @@ export function AdminFarmsSection({
       );
     });
   }, [farms, farmSearch, farmRiskFilter]);
+
+  const activeShowcaseFarm = useMemo(
+    () =>
+      filteredFarms.find((f) => f.id === focusedCardId) ??
+      filteredFarms[0] ??
+      null,
+    [filteredFarms, focusedCardId]
+  );
 
   return (
     <div className="space-y-4">
@@ -360,8 +371,69 @@ export function AdminFarmsSection({
           </div>
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {filteredFarms.map((farm) => {
+        <div className="grid gap-4 lg:grid-cols-12 items-start">
+          {/* Left Column: Interactive Farm Directory List (Design #5 Field Operations) */}
+          <Card className="lg:col-span-5 p-4 space-y-2.5 rounded-[24px] border-white/95 bg-white shadow-[0_16px_38px_-16px_rgba(16,44,32,0.14)]">
+            <div className="flex items-center justify-between px-1 pb-1">
+              <p className="font-display text-sm font-bold text-[#102C20]">
+                Daftar Kebun ({filteredFarms.length})
+              </p>
+              <span className="text-[11px] text-[#75857C]">
+                Pilih untuk lihat profil
+              </span>
+            </div>
+
+            <div className="space-y-2 max-h-[520px] overflow-y-auto pr-0.5">
+              {filteredFarms.map((farm) => {
+                const risk = getFarmRiskMeta(farm.riskLevel);
+                const isSelected = activeShowcaseFarm?.id === farm.id;
+                return (
+                  <button
+                    key={farm.id}
+                    type="button"
+                    onClick={() => setFocusedCardId(farm.id)}
+                    className={cn(
+                      'w-full flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all duration-200 cursor-pointer',
+                      isSelected
+                        ? 'border-[#174C38]/40 bg-gradient-to-r from-[#EEF7F2] to-[#F7FBF8] shadow-[0_10px_24px_-14px_rgba(23,76,56,0.3)]'
+                        : 'border-[#E6ECE7] bg-[#FBFDFB] hover:border-[#174C38]/25 hover:bg-white'
+                    )}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+                        style={{
+                          background:
+                            farm.riskLevel === 'kritis'
+                              ? 'linear-gradient(135deg,#F87171,#DC2626)'
+                              : farm.riskLevel === 'waspada'
+                                ? 'linear-gradient(135deg,#FBBF24,#D97706)'
+                                : 'linear-gradient(135deg,#34D399,#174C38)',
+                        }}
+                      >
+                        <Sprout className="h-4.5 w-4.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-sm font-bold text-[#102C20]">
+                          {farm.name}
+                        </p>
+                        <p className="truncate text-[11px] text-[#66766D]">
+                          {farm.location} · {farm.ownerName}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge tone={risk.tone} className="shrink-0">
+                      {risk.shortLabel}
+                    </Badge>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Right Column: Rich Expanded Farm Profile Showcase Card (Design #5) */}
+          {activeShowcaseFarm && (() => {
+            const farm = activeShowcaseFarm;
             const risk = getFarmRiskMeta(farm.riskLevel);
             const healthyPct =
               farm.totalScans > 0
@@ -369,100 +441,136 @@ export function AdminFarmsSection({
                 : null;
             return (
               <Card
-                key={farm.id}
-                interactive
-                className="p-5 flex flex-col justify-between gap-4"
+                padded={false}
+                className="lg:col-span-7 overflow-hidden rounded-[26px] border-white/95 bg-white shadow-[0_20px_46px_-18px_rgba(16,44,32,0.18)]"
               >
-                <div className="space-y-3.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="truncate font-display text-base font-bold text-[#18231E]">
-                        {farm.name}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-[#66766D]">
-                        {farm.location} · Pemilik:{' '}
-                        <strong className="text-[#18231E]">
-                          {farm.ownerName}
-                        </strong>
-                      </p>
-                    </div>
-                    <Badge tone={risk.tone}>{risk.shortLabel}</Badge>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-xl border border-[#E6ECE7] bg-[#F8FAF8] py-2">
-                      <p className="text-[10.5px] text-[#66766D]">Total Scan</p>
-                      <p className="font-display text-lg font-bold tabular-nums text-[#18231E]">
-                        {farm.totalScans}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[#CBEAD6] bg-[#EDF7F1] py-2">
-                      <p className="text-[10.5px] text-[#174C38]">Sehat</p>
-                      <p className="font-display text-lg font-bold tabular-nums text-[#174C38]">
-                        {farm.healthyScans}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[#F7DAA6] bg-[#FEF7EA] py-2">
-                      <p className="text-[10.5px] text-[#925B0E]">Bergejala</p>
-                      <p className="font-display text-lg font-bold tabular-nums text-[#925B0E]">
-                        {farm.diseasedScans}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[11px]">
-                      <span className="text-[#66766D]">Rasio Kesehatan</span>
-                      <span className="font-semibold tabular-nums text-[#18231E]">
-                        {healthyPct !== null ? `${healthyPct}%` : 'Belum scan'}
+                <div className="grid sm:grid-cols-12">
+                  {/* Greenhouse Photo Visual */}
+                  <div className="relative h-52 sm:h-auto sm:col-span-5 bg-[#102C20]">
+                    <img
+                      src="/images/greenhouse-card.webp"
+                      alt={farm.name}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0A1F17]/75 via-transparent to-transparent" />
+                    <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 text-white">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[10.5px] font-semibold backdrop-blur-md">
+                        <MapPin className="h-3 w-3 text-[#B8E986]" />
+                        {farm.location.split(',')[0]}
                       </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E6ECE6]">
-                      <div
-                        className={cn('h-full rounded-full', risk.barClass)}
-                        style={{ width: `${healthyPct ?? 0}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E6ECE7] pt-3">
-                  <div className="flex items-center gap-2 text-[11px] text-[#66766D]">
-                    {farm.latestTemperatureC !== null &&
-                      farm.latestHumidity !== null && (
-                        <span className="inline-flex items-center gap-2 rounded-full bg-[#F5F7F4] px-2.5 py-1 font-medium text-[#18231E]">
-                          <Thermometer className="h-3 w-3 text-[#174C38]" />
+                      {farm.latestTemperatureC !== null && (
+                        <span className="rounded-full bg-black/45 px-2.5 py-1 text-[10.5px] font-semibold backdrop-blur-md tabular-nums">
                           {farm.latestTemperatureC.toFixed(1)}°C
-                          <Droplets className="h-3 w-3 text-[#229B69]" />
-                          {Math.round(farm.latestHumidity)}%
                         </span>
                       )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="rounded-full bg-white text-xs"
-                      onClick={() => setSelectedFarm(farm)}
-                    >
-                      Profil Kebun
-                    </Button>
-                    <Link to="/admin/map">
+
+                  {/* Farm Executive Info */}
+                  <div className="sm:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#102C20]">
+                            {farm.name}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-[#66766D]">
+                            {farm.location}
+                          </p>
+                        </div>
+                        <Badge tone={risk.tone} className="shrink-0">
+                          {risk.shortLabel}
+                        </Badge>
+                      </div>
+
+                      <div className="divide-y divide-[#EDF2ED] rounded-2xl border border-[#E7EEE8] bg-[#F8FAF8] px-4 py-1 text-xs">
+                        <div className="flex items-center justify-between py-2.5">
+                          <span className="text-[#66766D]">Pemilik Kebun</span>
+                          <span className="font-semibold text-[#102C20]">
+                            {farm.ownerName}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2.5">
+                          <span className="text-[#66766D]">Total Pemindaian</span>
+                          <span className="font-semibold tabular-nums text-[#102C20]">
+                            {farm.totalScans} scan ({farm.healthyScans} sehat ·{' '}
+                            {farm.diseasedScans} gejala)
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2.5">
+                          <span className="text-[#66766D]">Gejala Dominan</span>
+                          <span className="font-semibold text-[#102C20]">
+                            {farm.dominantDisease
+                              ? DISEASE_GUIDES[farm.dominantDisease]
+                                  .indonesianName
+                              : 'Tidak ada temuan'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2.5">
+                          <span className="text-[#66766D]">Cuaca Terakhir</span>
+                          <span className="inline-flex items-center gap-2 font-semibold text-[#102C20]">
+                            {farm.latestTemperatureC !== null &&
+                            farm.latestHumidity !== null ? (
+                              <>
+                                <Thermometer className="h-3.5 w-3.5 text-[#174C38]" />
+                                {farm.latestTemperatureC.toFixed(1)}°C
+                                <Droplets className="h-3.5 w-3.5 text-[#229B69]" />
+                                {Math.round(farm.latestHumidity)}%
+                              </>
+                            ) : (
+                              'Belum tercatat'
+                            )}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-[#5E6D64]">
+                            Rasio Kesehatan Daun
+                          </span>
+                          <span className="font-bold tabular-nums text-[#174C38]">
+                            {healthyPct !== null ? `${healthyPct}%` : 'Belum dipindai'}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5ECE6]">
+                          <div
+                            className={cn(
+                              'h-full rounded-full transition-all duration-500',
+                              risk.barClass
+                            )}
+                            style={{ width: `${healthyPct ?? 0}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
                       <Button
                         type="button"
                         size="sm"
-                        className="rounded-full text-xs"
-                        leftIcon={<MapIcon className="h-3 w-3" />}
+                        className="rounded-full px-4 shadow-[0_10px_24px_-8px_rgba(23,76,56,0.45)]"
+                        onClick={() => setSelectedFarm(farm)}
                       >
-                        Peta 3D
+                        Lihat Detail Lengkap
                       </Button>
-                    </Link>
+                      <Link to="/admin/map">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full bg-white px-4"
+                          leftIcon={<MapIcon className="h-3.5 w-3.5 text-[#174C38]" />}
+                        >
+                          Fokus Peta Satelit 3D
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </Card>
             );
-          })}
+          })()}
         </div>
       )}
 
