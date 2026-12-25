@@ -1249,9 +1249,11 @@ export const TRUSS_FRUIT_LOCAL_OFFSETS: ReadonlyArray<
  */
 export function createCurvedTomatoLeafGeometry(
   length = 0.29,
-  width = 0.175
+  width = 0.175,
+  segX = 4,
+  segY = 2
 ): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(length, width, 8, 5);
+  const geo = new THREE.PlaneGeometry(length, width, segX, segY);
   geo.translate(length / 2, 0, 0);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {

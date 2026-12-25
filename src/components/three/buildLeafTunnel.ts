@@ -77,12 +77,11 @@ export interface LeafTunnelAssets {
   group: THREE.Group;
   stations: TunnelStation[];
   zExit: number;
-  /** Seconds fed to the foliage wind shader; the scene advances it every frame. */
+  /** Seconds fed to the foliage & dust wind shader; the scene advances it every frame. */
   windTime: { value: number };
   /** Soft highland morning clouds drifting gently above the greenhouse complex. */
   clouds: THREE.Group;
   dust: THREE.Points;
-  dustBase: Float32Array;
   dispose: () => void;
 }
 
@@ -118,7 +117,7 @@ function createLabelTexture(
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
   w: number,
   h: number,
-  hdScale = 2
+  hdScale = 1
 ): THREE.CanvasTexture {
   const scale = Math.max(1, Math.min(hdScale, 2048 / Math.max(w, h)));
   const canvas = document.createElement('canvas');
@@ -185,7 +184,8 @@ function createStationTagTexture(index: number, disease: TomatoDiseaseClass) {
       ctx.fillText(shortDiseaseLabel(disease), 156, h / 2 + 20);
     },
     512,
-    176
+    176,
+    2
   );
 }
 
@@ -263,7 +263,8 @@ function createWalkwayPaverTexture(): THREE.CanvasTexture {
       ctx.fillRect(w * 0.8, 0, w * 0.2, h);
     },
     512,
-    512
+    512,
+    2
   );
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -394,7 +395,8 @@ function createTimberPlankTexture(): THREE.CanvasTexture {
       }
     },
     512,
-    256
+    256,
+    2
   );
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -560,7 +562,7 @@ function createCanopySurfaceTexture(): THREE.CanvasTexture {
 
 /** Smoothly sculpted 3D fluffy cumulus puff lobe (indexed SphereGeometry for zero faceting). */
 function createSculptedCloudLobeGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(1, 18, 12);
+  const geo = new THREE.SphereGeometry(1, 14, 10);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
   const topCol = new THREE.Color('#FFFFFF');
@@ -622,7 +624,7 @@ function createOrganicTrunkGeometry(): THREE.BufferGeometry {
 
 /** Smoothly sculpted 3D foliage crown lobe (indexed SphereGeometry for zero triangular facets). */
 function createOrganicCanopyLobeGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(1, 16, 12);
+  const geo = new THREE.SphereGeometry(1, 12, 9);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
   const lowCol = new THREE.Color('#4B7D42');
@@ -1808,6 +1810,19 @@ export function buildLeafTunnel(opts: {
     roughness: 0.9,
   });
 
+  // Neighboring greenhouse ribs batched into one InstancedMesh to minimize draw calls
+  const neighborRibZs: number[] = [neighborLen / 2, -neighborLen / 2];
+  for (let rz = neighborLen / 2 - 4; rz > -neighborLen / 2; rz -= 4.8) {
+    neighborRibZs.push(rz);
+  }
+  const neighborHoops = new THREE.InstancedMesh(
+    neighborHoopGeo,
+    frameMat,
+    neighborRibZs.length * 2
+  );
+  const nhDummy = new THREE.Object3D();
+  let nhIdx = 0;
+
   [-1, 1].forEach((side) => {
     const nx = side * 10.9;
     const ng = new THREE.Group();
@@ -1837,9 +1852,6 @@ export function buildLeafTunnel(opts: {
       const arch = new THREE.Mesh(neighborCapGeo, neighborCapMat);
       arch.position.set(0, neighborWall, ez);
       ng.add(arch);
-      const hoop = new THREE.Mesh(neighborHoopGeo, frameMat);
-      hoop.position.set(0, neighborWall, ez);
-      ng.add(hoop);
       const doorFrame = new THREE.Mesh(
         new THREE.PlaneGeometry(1.15, 2.0),
         new THREE.MeshStandardMaterial({ color: '#3F5D4A', roughness: 0.7, transparent: true, opacity: 0.55 })
@@ -1848,12 +1860,14 @@ export function buildLeafTunnel(opts: {
       ng.add(doorFrame);
     });
 
-    // Internal visible ribs along neighboring greenhouse
-    for (let rz = neighborLen / 2 - 4; rz > -neighborLen / 2; rz -= 4.8) {
-      const rib = new THREE.Mesh(neighborHoopGeo, frameMat);
-      rib.position.set(0, neighborWall, rz);
-      ng.add(rib);
-    }
+    // Batch gable + internal ribs along neighboring greenhouse into InstancedMesh
+    neighborRibZs.forEach((rz) => {
+      nhDummy.position.set(nx, neighborWall, neighborZ + rz);
+      nhDummy.rotation.set(0, 0, 0);
+      nhDummy.scale.setScalar(1);
+      nhDummy.updateMatrix();
+      neighborHoops.setMatrixAt(nhIdx++, nhDummy.matrix);
+    });
 
     // Hint of contoured leafy crop rows visible inside neighboring greenhouse
     [-0.95, 0.95].forEach((bx) => {
@@ -1864,6 +1878,9 @@ export function buildLeafTunnel(opts: {
 
     group.add(ng);
   });
+  neighborHoops.count = nhIdx;
+  neighborHoops.frustumCulled = false;
+  group.add(neighborHoops);
 
   // ---------- Timber farm perimeter fence + rainwater tank tower + compost/tool rack ----------
   const fencePostGeo = new THREE.CylinderGeometry(0.052, 0.064, 1.12, 7);
@@ -2079,15 +2096,15 @@ export function buildLeafTunnel(opts: {
   });
   attachTreeWind(pineMat, 'tree-pine-wind', 0.075);
 
-  const sideBroadleafCount = compact ? 24 : 44;
-  const rearBroadleafCount = compact ? 6 : 12;
+  const sideBroadleafCount = compact ? 18 : 30;
+  const rearBroadleafCount = compact ? 6 : 8;
   const broadleafCount = sideBroadleafCount + rearBroadleafCount;
-  const sidePineCount = compact ? 14 : 26;
-  const rearPineCount = compact ? 6 : 12;
+  const sidePineCount = compact ? 12 : 20;
+  const rearPineCount = compact ? 6 : 8;
   const pineCount = sidePineCount + rearPineCount;
   const totalTrees = broadleafCount + pineCount;
-  const lobesPerBroadleaf = compact ? 5 : 6;
-  const boughsPerBroadleaf = compact ? 6 : 8;
+  const lobesPerBroadleaf = compact ? 4 : 5;
+  const boughsPerBroadleaf = compact ? 5 : 6;
   const branchesPerBroadleaf = 3;
   const tiersPerPine = 4;
 
@@ -2349,19 +2366,28 @@ export function buildLeafTunnel(opts: {
   aisle.position.set(0, 0.008, tunnelMidZ);
   group.add(aisle);
 
-  // Subtle dappled arch shadow bands across the walkway for sunlit greenhouse depth
+  // Subtle dappled arch shadow bands across the walkway (batched into one InstancedMesh)
   const archBandMat = new THREE.MeshBasicMaterial({
     color: '#203824',
     transparent: true,
     opacity: 0.06,
     depthWrite: false,
   });
+  const archBandZs: number[] = [];
   for (let bz = TUNNEL_Z_ENTRANCE - 0.6; bz > zExit + 1.0; bz -= 2.4) {
-    const band = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.34), archBandMat);
-    band.rotation.x = -Math.PI / 2;
-    band.position.set(0, 0.012, bz);
-    group.add(band);
+    archBandZs.push(bz);
   }
+  const archBandGeo = new THREE.PlaneGeometry(1.42, 0.34);
+  archBandGeo.rotateX(-Math.PI / 2);
+  const archBands = new THREE.InstancedMesh(archBandGeo, archBandMat, archBandZs.length);
+  const abDummy = new THREE.Object3D();
+  archBandZs.forEach((bz, bi) => {
+    abDummy.position.set(0, 0.012, bz);
+    abDummy.updateMatrix();
+    archBands.setMatrixAt(bi, abDummy.matrix);
+  });
+  archBands.frustumCulled = false;
+  group.add(archBands);
 
   // Steel-edged walkway curbs & soft forest guide strips
   const curbMat = new THREE.MeshStandardMaterial({
@@ -2482,8 +2508,8 @@ export function buildLeafTunnel(opts: {
   });
 
   // ---------- Hoop-house frame (instanced) ----------
-  const hoopGeo = new THREE.TorusGeometry(TUNNEL_RADIUS, 0.03, 12, 64, Math.PI);
-  const legGeo = new THREE.CylinderGeometry(0.03, 0.03, TUNNEL_WALL, 10);
+  const hoopGeo = new THREE.TorusGeometry(TUNNEL_RADIUS, 0.03, 8, 42, Math.PI);
+  const legGeo = new THREE.CylinderGeometry(0.03, 0.03, TUNNEL_WALL, 8);
   const hoopSpacing = 2.4;
   const hoopCount = Math.floor(tunnelLength / hoopSpacing) + 1;
   const hoops = new THREE.InstancedMesh(hoopGeo, frameMat, hoopCount);
@@ -2869,7 +2895,7 @@ export function buildLeafTunnel(opts: {
   // ---------- Tomato rows (instanced stems, leaflets, fruit & twine) ----------
   const leafletTex = createTomatoLeafletTexture();
   textures.push(leafletTex);
-  const leafGeo = createCurvedTomatoLeafGeometry(0.28, 0.175);
+  const leafGeo = createCurvedTomatoLeafGeometry(0.28, 0.175, 4, 2);
   const leafMat = new THREE.MeshStandardMaterial({
     map: leafletTex,
     alphaTest: 0.35,
@@ -2903,19 +2929,18 @@ export function buildLeafTunnel(opts: {
       );
   };
   leafMat.customProgramCacheKey = () => 'leaf-tunnel-wind';
-  const stemGeo = new THREE.CylinderGeometry(0.014, 0.022, 1, 8);
+  const stemGeo = new THREE.CylinderGeometry(0.014, 0.022, 1, 6);
   stemGeo.translate(0, 0.5, 0);
   const stemMat = new THREE.MeshStandardMaterial({ color: '#2f6b3a', roughness: 0.72 });
   const fruitGeo = createTomatoFruitGeometry();
-  const fruitMat = new THREE.MeshPhysicalMaterial({
+  const fruitMat = new THREE.MeshStandardMaterial({
     color: '#FFFFFF',
-    roughness: 0.2,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.16,
+    roughness: 0.22,
+    metalness: 0.04,
   });
 
-  const plantSpacing = compact ? 0.82 : 0.6;
-  const branchesPerPlant = compact ? 6 : 9;
+  const plantSpacing = compact ? 0.88 : 0.68;
+  const branchesPerPlant = compact ? 5 : 7;
   const leafletsPerBranch = 3;
   const rowStart = TUNNEL_Z_ENTRANCE - 0.8;
   const rowEnd = zExit + 1.2;
@@ -2923,7 +2948,7 @@ export function buildLeafTunnel(opts: {
   const plantTotal = plantsPerRow * 2;
 
   const stems = new THREE.InstancedMesh(stemGeo, stemMat, plantTotal);
-  const stakeGeo = new THREE.CylinderGeometry(0.011, 0.014, 1, 8);
+  const stakeGeo = new THREE.CylinderGeometry(0.011, 0.014, 1, 6);
   stakeGeo.translate(0, 0.5, 0);
   const stakeMat = new THREE.MeshStandardMaterial({ color: '#9E855B', roughness: 0.88 });
   const stakes = new THREE.InstancedMesh(stakeGeo, stakeMat, plantTotal);
@@ -3164,7 +3189,7 @@ export function buildLeafTunnel(opts: {
   });
   const clipMat = new THREE.MeshStandardMaterial({ color: '#174C38', roughness: 0.4 });
   const petioleMat = new THREE.MeshStandardMaterial({ color: '#3a7a3f', roughness: 0.6 });
-  const specimenGeo = createCurvedTomatoLeafGeometry(SPECIMEN_SIZE, SPECIMEN_SIZE);
+  const specimenGeo = createCurvedTomatoLeafGeometry(SPECIMEN_SIZE, SPECIMEN_SIZE, 6, 4);
   specimenGeo.translate(-SPECIMEN_SIZE / 2, 0, 0);
   const markerGeo = new THREE.RingGeometry(0.034, 0.046, 28);
 
@@ -3294,26 +3319,39 @@ export function buildLeafTunnel(opts: {
     };
   });
 
-  // ---------- Floating pollen / dust motes ----------
-  const dustCount = compact ? 220 : 520;
+  // ---------- Floating pollen / dust motes (100% GPU vertex-animated, zero per-frame CPU buffer uploads) ----------
+  const dustCount = compact ? 160 : 320;
   const dustBase = new Float32Array(dustCount * 3);
+  const dustSeeds = new Float32Array(dustCount);
   for (let i = 0; i < dustCount; i++) {
     dustBase[i * 3] = (rand() - 0.5) * 4.6;
     dustBase[i * 3 + 1] = 0.3 + rand() * 2.6;
     dustBase[i * 3 + 2] = TUNNEL_Z_ENTRANCE - rand() * tunnelLength;
+    dustSeeds[i] = i * 1.11;
   }
   const dustGeo = new THREE.BufferGeometry();
-  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustBase.slice(), 3));
-  const dust = new THREE.Points(
-    dustGeo,
-    new THREE.PointsMaterial({
-      color: '#FFFDF0',
-      size: 0.022,
-      transparent: true,
-      opacity: 0.75,
-      depthWrite: false,
-    })
-  );
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustBase, 3));
+  dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(dustSeeds, 1));
+  const dustMat = new THREE.PointsMaterial({
+    color: '#FFFDF0',
+    size: 0.022,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  });
+  dustMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = windTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aSeed;\nuniform float uWindTime;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        transformed.x += sin(uWindTime * 0.22 + aSeed) * 0.08;
+        transformed.y += sin(uWindTime * 0.31 + aSeed * 1.7) * 0.1;`
+      );
+  };
+  dustMat.customProgramCacheKey = () => 'leaf-tunnel-dust';
+  const dust = new THREE.Points(dustGeo, dustMat);
   dust.frustumCulled = false;
   group.add(dust);
 
@@ -3340,6 +3378,8 @@ export function buildLeafTunnel(opts: {
       stickyTraps,
       hoops,
       legs,
+      archBands,
+      neighborHoops,
       lampBars,
       lampHousings,
       mistNozzles,
@@ -3365,5 +3405,5 @@ export function buildLeafTunnel(opts: {
     tex.needsUpdate = true;
   });
 
-  return { group, stations, zExit, windTime, clouds, dust, dustBase, dispose };
+  return { group, stations, zExit, windTime, clouds, dust, dispose };
 }

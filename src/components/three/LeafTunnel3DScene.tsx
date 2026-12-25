@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Link } from 'react-router-dom';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDown, ArrowUpRight, Eye, MousePointer2, ScanLine } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  MousePointer2,
+  ScanLine,
+} from 'lucide-react';
 import { buildFirstPersonPhoneRig } from './buildFirstPersonPhoneRig';
 import {
   buildLeafTunnel,
@@ -101,12 +109,38 @@ export function LeafTunnel3DScene({
   const [webglUnsupported, setWebglUnsupported] = useState(false);
   const dwellRangesRef = useRef<Array<[number, number]>>([]);
 
-  // Jump to a station: land just after its dwell starts, so the camera arrives at the leaf.
-  const seekStation = (index: number) => {
-    const range = dwellRangesRef.current[index];
-    if (!range || !onSeekProgress) return;
-    onSeekProgress(range[0] + (range[1] - range[0]) * 0.12);
-  };
+  // Jump to a station: land just after its dwell starts, so the camera arrives smoothly at the leaf.
+  const seekStation = useCallback(
+    (index: number) => {
+      const clamped = Math.max(0, Math.min(TOMATO_DISEASE_CLASSES.length - 1, index));
+      const range = dwellRangesRef.current[clamped];
+      if (!range || !onSeekProgress) return;
+      onSeekProgress(range[0] + (range[1] - range[0]) * 0.14);
+    },
+    [onSeekProgress]
+  );
+
+  // Easy keyboard Left/Right navigation between the 6 inspection stations while tunnel is active
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!activeRef.current || !onSeekProgress) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const next = hud.station !== null ? hud.station + 1 : 0;
+        if (next < TOMATO_DISEASE_CLASSES.length) seekStation(next);
+        else onSeekProgress(0.96);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (hud.mode === 'outro') seekStation(TOMATO_DISEASE_CLASSES.length - 1);
+        else if (hud.station !== null && hud.station > 0) seekStation(hud.station - 1);
+        else onSeekProgress(0);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hud.mode, hud.station, onSeekProgress, seekStation]);
 
   useEffect(() => {
     activeRef.current = activeSignalRef ? activeSignalRef.current : active;
@@ -156,11 +190,9 @@ export function LeafTunnel3DScene({
       300
     );
 
-    // Crisp HiDPI + subtle supersampling (min 1.5x desktop / 1.25x compact, capped at 2x)
-    // so alpha-tested tomato leaflets, veins, and greenhouse pipes stay razor-sharp.
-    const maxPixelRatio = () =>
-      Math.min(Math.max(window.devicePixelRatio || 1, compact ? 1.25 : 1.5), 2);
-    const minPixelRatio = () => Math.max(1, Math.min(window.devicePixelRatio || 1, 1.25));
+    // Balanced crisp native HiDPI (capped at 1.5x desktop / 1.25x mobile, never over-supersampling 1x GPUs)
+    const maxPixelRatio = () => Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 1.5);
+    const minPixelRatio = () => Math.min(window.devicePixelRatio || 1, 0.9);
     let pixelRatio = maxPixelRatio();
 
     let envTarget: THREE.WebGLRenderTarget | null = null;
@@ -186,12 +218,6 @@ export function LeafTunnel3DScene({
     const maxAnisotropy = renderer
       ? Math.min(16, renderer.capabilities.getMaxAnisotropy())
       : 8;
-    const supportsFloatMsaa =
-      Boolean(renderer?.capabilities.isWebGL2) &&
-      Boolean(
-        renderer?.extensions.has('EXT_color_buffer_float') ||
-          renderer?.extensions.has('EXT_color_buffer_half_float')
-      );
 
     scene.add(new THREE.HemisphereLight(0xeaf7ff, 0x4c6b42, 1.28));
     const sun = new THREE.DirectionalLight(0xfff0d2, 1.75);
@@ -219,7 +245,7 @@ export function LeafTunnel3DScene({
     const rig = buildFirstPersonPhoneRig({
       compact,
       maxAnisotropy,
-      msaaSamples: supportsFloatMsaa ? (compact ? 2 : 4) : 0,
+      msaaSamples: 0,
     });
     rig.phoneCam.layers.enable(PHONE_ONLY_LAYER);
     viewScene.add(rig.root);
@@ -238,8 +264,6 @@ export function LeafTunnel3DScene({
     const camPos = new THREE.Vector3();
     const lookAt = new THREE.Vector3();
     const tmpVec = new THREE.Vector3();
-    const dustAttr = tunnel.dust.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const dustArr = dustAttr.array as Float32Array;
 
     const rigLocalPos = new THREE.Vector3();
     const rigLocalEuler = new THREE.Euler();
@@ -251,21 +275,44 @@ export function LeafTunnel3DScene({
     let walkPhase = 0;
     let frameCount = 0;
 
-    // Adaptive resolution: gently step down only under sustained heavy load,
-    // never dropping below native resolution so the 3D scene stays crisp HD.
+    // Fast bi-directional FPS governor: keeps frame rate locked smooth ~60fps without stutter,
+    // stepping down quickly under GPU load and recovering smoothly when headroom returns.
+    let emaMs = 16.6;
     let slowFrames = 0;
+    let fastFrames = 0;
+    let perfDegraded = false;
     const governQuality = (ms: number) => {
-      if (!renderer || ms <= 0 || ms > 200) return;
-      if (ms > 42) slowFrames++;
-      else slowFrames = Math.max(0, slowFrames - 2);
+      if (!renderer || ms <= 0 || ms > 180) return;
+      emaMs = emaMs * 0.88 + ms * 0.12;
+      if (emaMs > 22) {
+        slowFrames++;
+        fastFrames = 0;
+      } else if (emaMs < 13.5) {
+        fastFrames++;
+        slowFrames = Math.max(0, slowFrames - 2);
+      } else {
+        slowFrames = Math.max(0, slowFrames - 1);
+      }
       const floor = minPixelRatio();
-      if (slowFrames > 80 && pixelRatio > floor) {
-        pixelRatio = Math.max(floor, pixelRatio - 0.15);
-        renderer.setPixelRatio(pixelRatio);
+      if (slowFrames > 20) {
+        perfDegraded = true;
+        if (pixelRatio > floor) {
+          pixelRatio = Math.max(floor, Number((pixelRatio - 0.15).toFixed(2)));
+          renderer.setPixelRatio(pixelRatio);
+        }
         slowFrames = 0;
+      } else if (fastFrames > 90) {
+        perfDegraded = false;
+        const ceil = maxPixelRatio();
+        if (pixelRatio < ceil) {
+          pixelRatio = Math.min(ceil, Number((pixelRatio + 0.12).toFixed(2)));
+          renderer.setPixelRatio(pixelRatio);
+        }
+        fastFrames = 0;
       }
     };
 
+    let midSmoothed = progressRef.current;
     let smoothed = progressRef.current;
     let lastHud: HudState = { mode: 'intro', station: null, passed: 0 };
     let lastStep = '';
@@ -336,16 +383,27 @@ export function LeafTunnel3DScene({
 
     const frame = (now: number) => {
       const rawMs = now - lastTime;
-      const dt = Math.min(0.05, rawMs / 1000);
+      const dt = Math.min(0.033, Math.max(0.001, rawMs / 1000));
       lastTime = now;
       if (activeRef.current) governQuality(rawMs);
       elapsed += dt;
 
+      // Double-stage critically damped scroll smoothing turns chunky mouse-wheel ticks into silky motion
       const target = Math.min(1, Math.max(0, progressRef.current));
       const prevSmoothed = smoothed;
-      smoothed += (target - smoothed) * (1 - Math.exp(-dt * (reducedMotion ? 14 : 5.5)));
-      if (Math.abs(target - smoothed) < 1e-5) smoothed = target;
-      const walk = dt > 0 ? Math.min(1, (Math.abs(smoothed - prevSmoothed) / dt) * 22) : 0;
+      if (reducedMotion) {
+        midSmoothed = target;
+        smoothed += (target - smoothed) * (1 - Math.exp(-dt * 16));
+      } else {
+        const k = 1 - Math.exp(-dt * 10.5);
+        midSmoothed += (target - midSmoothed) * k;
+        smoothed += (midSmoothed - smoothed) * k;
+      }
+      if (Math.abs(target - smoothed) < 1e-5 && Math.abs(target - midSmoothed) < 1e-5) {
+        midSmoothed = target;
+        smoothed = target;
+      }
+      const walk = dt > 0 ? Math.min(1, (Math.abs(smoothed - prevSmoothed) / dt) * 20) : 0;
 
       sampleLeafTunnelTour(tour, smoothed, camPos, lookAt, sample);
       updateHud(smoothed);
@@ -397,13 +455,6 @@ export function LeafTunnel3DScene({
         tunnel.windTime.value = elapsed;
         tunnel.clouds.rotation.y = elapsed * 0.012;
         tunnel.clouds.position.x = Math.sin(elapsed * 0.06) * 2.2;
-        const base = tunnel.dustBase;
-        for (let i = 0; i < dustArr.length; i += 3) {
-          const seed = i * 0.37;
-          dustArr[i] = base[i]! + Math.sin(elapsed * 0.22 + seed) * 0.08;
-          dustArr[i + 1] = base[i + 1]! + Math.sin(elapsed * 0.31 + seed * 1.7) * 0.1;
-        }
-        dustAttr.needsUpdate = true;
       }
 
       // ---------- First-person hands & phone ----------
@@ -485,8 +536,17 @@ export function LeafTunnel3DScene({
       rig.scanLineMat.opacity = phoneScanFade * 0.95;
 
       frameCount++;
-      const phoneEvery = raise > 0.05 ? 1 : compact ? 3 : 2;
-      if (frameCount % phoneEvery === 0) {
+      // Render phone live viewfinder at smooth 30fps while inspecting (2 frames) and 15fps while walking (4 frames)
+      // so the main 3D scene + scroll stay locked at silky 60fps even on laptop integrated GPUs.
+      const phoneEvery =
+        raise > 0.08
+          ? compact || perfDegraded
+            ? 3
+            : 2
+          : compact || perfDegraded
+            ? 6
+            : 4;
+      if (frameCount === 1 || frameCount % phoneEvery === 0) {
         renderer.setRenderTarget(rig.renderTarget);
         renderer.render(scene, rig.phoneCam);
         renderer.setRenderTarget(null);
@@ -614,66 +674,131 @@ export function LeafTunnel3DScene({
       <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#F3F4F1]/65 via-[#F3F4F1]/20 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#F3F4F1]/30 to-transparent" />
 
-      {/* Header: title, station stepper, overall progress, skip */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-6 sm:pt-5 lg:px-8">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/85 px-3.5 py-2 shadow-[0_6px_20px_-8px_rgba(20,38,28,0.25)] backdrop-blur-md">
-            <ScanLine className="h-4 w-4 text-[#1D9A5C]" />
+      {/* Header: title, station stepper (desktop + mobile arrows), overall progress, skip */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pt-3.5 sm:px-6 sm:pt-5 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3">
+          <div className="inline-flex shrink-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-full border border-[#DDE5D8] bg-white/95 px-3 py-1.5 sm:px-3.5 sm:py-2 shadow-[0_6px_20px_-8px_rgba(20,38,28,0.22)]">
+            <ScanLine className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#1D9A5C]" />
             <span className="text-xs font-semibold text-[#174C38]">
-              Lorong Inspeksi Daun
+              <span className="sm:hidden">Lorong 3D</span>
+              <span className="hidden sm:inline">Lorong Inspeksi Daun</span>
             </span>
           </div>
 
-          <ol
-            aria-label="Titik inspeksi"
-            className="pointer-events-auto hidden md:flex items-center gap-0.5 rounded-full border border-white/80 bg-white/85 p-1 shadow-[0_6px_20px_-8px_rgba(20,38,28,0.25)] backdrop-blur-md"
-          >
-            {TOMATO_DISEASE_CLASSES.map((cls, i) => {
-              const isCurrent = hud.mode === 'station' && hud.station === i;
-              const isDone = i < hud.passed;
-              return (
-                <li key={cls}>
-                  <button
-                    type="button"
-                    onClick={() => seekStation(i)}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    aria-label={`Menuju titik ${i + 1}: ${shortDiseaseLabel(cls)}`}
-                    className={cn(
-                      'flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9A5C]/50',
-                      isCurrent
-                        ? 'bg-[#174C38] text-white'
-                        : isDone
-                          ? 'text-[#174C38] hover:bg-[#EEF3EA]'
-                          : 'text-[#9AA49D] hover:bg-[#EEF3EA] hover:text-[#174C38]'
-                    )}
-                  >
-                  <span
-                    className={cn(
-                      'h-1.5 w-1.5 rounded-full transition-colors duration-300',
-                      isCurrent ? 'bg-[#B8E986]' : isDone ? 'bg-[#1D9A5C]' : 'bg-[#CBD3C7]'
-                    )}
-                  />
-                  <span className="hidden xl:inline">{shortDiseaseLabel(cls)}</span>
-                  <span className="xl:hidden tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          {/* Desktop interactive stepper with Prev/Next quick navigation */}
+          <div className="pointer-events-auto hidden md:flex items-center gap-1 rounded-full border border-[#DDE5D8] bg-white/95 p-1 shadow-[0_6px_20px_-8px_rgba(20,38,28,0.22)]">
+            <button
+              type="button"
+              onClick={() => {
+                if (hud.mode === 'outro') seekStation(TOMATO_DISEASE_CLASSES.length - 1);
+                else if (hud.station !== null && hud.station > 0) seekStation(hud.station - 1);
+                else onSeekProgress?.(0);
+              }}
+              disabled={hud.mode === 'intro'}
+              aria-label="Titik sebelumnya"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[#174C38] transition-colors hover:bg-[#EEF3EA] disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <ol aria-label="Titik inspeksi" className="flex items-center gap-0.5">
+              {TOMATO_DISEASE_CLASSES.map((cls, i) => {
+                const isCurrent = hud.mode === 'station' && hud.station === i;
+                const isDone = i < hud.passed;
+                return (
+                  <li key={cls}>
+                    <button
+                      type="button"
+                      onClick={() => seekStation(i)}
+                      aria-current={isCurrent ? 'step' : undefined}
+                      aria-label={`Menuju titik ${i + 1}: ${shortDiseaseLabel(cls)}`}
+                      className={cn(
+                        'flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9A5C]/50',
+                        isCurrent
+                          ? 'bg-[#174C38] text-white'
+                          : isDone
+                            ? 'text-[#174C38] hover:bg-[#EEF3EA]'
+                            : 'text-[#87948B] hover:bg-[#EEF3EA] hover:text-[#174C38]'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'h-1.5 w-1.5 rounded-full transition-colors duration-200',
+                          isCurrent ? 'bg-[#B8E986]' : isDone ? 'bg-[#1D9A5C]' : 'bg-[#CBD3C7]'
+                        )}
+                      />
+                      <span className="hidden xl:inline">{shortDiseaseLabel(cls)}</span>
+                      <span className="xl:hidden tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <button
+              type="button"
+              onClick={() => {
+                const next = hud.station !== null ? hud.station + 1 : 0;
+                if (next < TOMATO_DISEASE_CLASSES.length) seekStation(next);
+                else onSeekProgress?.(0.96);
+              }}
+              disabled={hud.mode === 'outro'}
+              aria-label="Titik berikutnya"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[#174C38] transition-colors hover:bg-[#EEF3EA] disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Mobile compact Prev / Next quick-jump pill */}
+          <div className="pointer-events-auto flex md:hidden items-center gap-1 rounded-full border border-[#DDE5D8] bg-white/95 px-1.5 py-1 shadow-[0_6px_20px_-8px_rgba(20,38,28,0.22)]">
+            <button
+              type="button"
+              onClick={() => {
+                if (hud.mode === 'outro') seekStation(TOMATO_DISEASE_CLASSES.length - 1);
+                else if (hud.station !== null && hud.station > 0) seekStation(hud.station - 1);
+                else onSeekProgress?.(0);
+              }}
+              disabled={hud.mode === 'intro'}
+              aria-label="Titik sebelumnya"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-[#174C38] active:bg-[#EEF3EA] disabled:opacity-35"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <span className="px-1 text-[11px] font-semibold tabular-nums text-[#174C38]">
+              {hud.station !== null
+                ? `${String(hud.station + 1).padStart(2, '0')}/06`
+                : hud.mode === 'outro'
+                  ? '06/06'
+                  : '00/06'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const next = hud.station !== null ? hud.station + 1 : 0;
+                if (next < TOMATO_DISEASE_CLASSES.length) seekStation(next);
+                else onSeekProgress?.(0.96);
+              }}
+              disabled={hud.mode === 'outro'}
+              aria-label="Titik berikutnya"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-[#174C38] active:bg-[#EEF3EA] disabled:opacity-35"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
           <a
             href={skipHref}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/85 px-3.5 py-2 text-xs font-semibold text-[#18231D] shadow-[0_6px_20px_-8px_rgba(20,38,28,0.25)] backdrop-blur-md transition-colors hover:bg-white"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[#DDE5D8] bg-white/95 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#18231D] shadow-[0_6px_20px_-8px_rgba(20,38,28,0.22)] transition-colors hover:bg-white"
           >
-            Lewati Lorong
+            <span className="hidden sm:inline">Lewati Lorong</span>
+            <span className="sm:hidden">Lewati</span>
             <ArrowDown className="h-3.5 w-3.5 text-[#174C38]" />
           </a>
         </div>
-        <div className="mx-auto mt-3 h-[3px] max-w-7xl overflow-hidden rounded-full bg-white/70">
+        <div className="mx-auto mt-2.5 sm:mt-3 h-[3px] max-w-7xl overflow-hidden rounded-full bg-white/75">
           <div
             ref={progressFillRef}
             style={{ transform: 'scaleX(0)' }}
-            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#174C38] via-[#1D9A5C] to-[#B8E986]"
+            className="h-full w-full origin-left will-change-transform rounded-full bg-gradient-to-r from-[#174C38] via-[#1D9A5C] to-[#B8E986]"
           />
         </div>
       </div>
@@ -682,14 +807,14 @@ export function LeafTunnel3DScene({
         {hud.mode === 'intro' && (
           <motion.div
             key="intro"
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-4 pb-6 sm:px-6 sm:pb-10 lg:px-8"
           >
             <div className="mx-auto max-w-7xl">
-              <div className="max-w-md rounded-[24px] border border-white/80 bg-white/88 p-6 shadow-[0_18px_46px_-14px_rgba(20,38,28,0.28)] backdrop-blur-xl sm:p-7">
+              <div className="pointer-events-auto max-w-md rounded-[24px] border border-[#E1E9DC] bg-white/96 p-6 shadow-[0_18px_46px_-14px_rgba(20,38,28,0.26)] sm:p-7">
                 <h2 className="font-display text-2xl font-semibold leading-tight tracking-tight text-[#18231D] sm:text-[28px]">
                   Susuri lorong kebun, periksa daun satu per satu.
                 </h2>
@@ -697,9 +822,19 @@ export function LeafTunnel3DScene({
                   Kamera berhenti di 6 titik inspeksi untuk menunjukkan ciri visual
                   tiap kondisi daun tomat, dari sisi atas hingga sisi bawah daun.
                 </p>
-                <div className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#174C38]">
-                  <MousePointer2 className="h-3.5 w-3.5 animate-bounce" />
-                  Gulir ke bawah untuk masuk lorong
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => seekStation(0)}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#174C38] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#103B2D]"
+                  >
+                    Mulai Susuri Lorong
+                    <ChevronRight className="h-3.5 w-3.5 text-[#B8E986]" />
+                  </button>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5E6D64]">
+                    <MousePointer2 className="h-3.5 w-3.5 text-[#1D9A5C]" />
+                    atau gulir perlahan
+                  </span>
                 </div>
               </div>
             </div>
@@ -709,10 +844,10 @@ export function LeafTunnel3DScene({
         {hud.mode === 'station' && guide && stationClass && hud.station !== null && (
           <motion.div
             key={`station-${hud.station}`}
-            initial={{ opacity: 0, y: 22, scale: 0.98 }}
+            initial={{ opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.98 }}
-            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 sm:px-6 sm:pb-8 lg:px-8"
           >
             <div
@@ -721,7 +856,7 @@ export function LeafTunnel3DScene({
                 cardOnRight ? 'md:justify-end' : 'md:justify-start'
               )}
             >
-              <article className="pointer-events-auto w-full rounded-[24px] border border-white/80 bg-white/90 p-5 shadow-[0_22px_54px_-16px_rgba(20,38,28,0.32)] backdrop-blur-xl md:max-w-[380px] sm:p-6">
+              <article className="pointer-events-auto w-full rounded-[24px] border border-[#E1E9DC] bg-white/96 p-5 shadow-[0_22px_54px_-16px_rgba(20,38,28,0.28)] md:max-w-[380px] sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#718078]">
                     Titik {String(hud.station + 1).padStart(2, '0')} / 06
@@ -778,14 +913,39 @@ export function LeafTunnel3DScene({
                     <div
                       ref={scanFillRef}
                       style={{ transform: 'scaleX(0)' }}
-                      className="h-full w-full origin-left rounded-full bg-[#1D9A5C]"
+                      className="h-full w-full origin-left will-change-transform rounded-full bg-[#1D9A5C]"
                     />
                   </div>
                 </div>
 
-                <p className="mt-3 text-[11px] leading-relaxed text-[#9AA49D]">
-                  Ilustrasi gejala untuk edukasi, bukan hasil prediksi AI.
-                </p>
+                <div className="mt-3 flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      hud.station !== null && hud.station > 0
+                        ? seekStation(hud.station - 1)
+                        : onSeekProgress?.(0)
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DCE5D8] bg-[#F7FAF5] px-3 py-1.5 text-[11px] font-semibold text-[#174C38] transition-colors hover:bg-[#EAF2E6]"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Sebelumnya
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = (hud.station ?? 0) + 1;
+                      if (next < TOMATO_DISEASE_CLASSES.length) seekStation(next);
+                      else onSeekProgress?.(0.96);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#174C38] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#103B2D]"
+                  >
+                    {(hud.station ?? 0) < TOMATO_DISEASE_CLASSES.length - 1
+                      ? 'Titik Berikutnya'
+                      : 'Selesai'}
+                    <ChevronRight className="h-3.5 w-3.5 text-[#B8E986]" />
+                  </button>
+                </div>
               </article>
             </div>
           </motion.div>
@@ -794,13 +954,13 @@ export function LeafTunnel3DScene({
         {hud.mode === 'outro' && (
           <motion.div
             key="outro"
-            initial={{ opacity: 0, y: 22 }}
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 14 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-4"
           >
-            <div className="pointer-events-auto w-full max-w-lg rounded-[28px] border border-white/80 bg-white/90 p-7 text-center shadow-[0_24px_60px_-18px_rgba(20,38,28,0.3)] backdrop-blur-xl sm:p-9">
+            <div className="pointer-events-auto w-full max-w-lg rounded-[28px] border border-[#E1E9DC] bg-white/96 p-7 text-center shadow-[0_24px_60px_-18px_rgba(20,38,28,0.28)] sm:p-9">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1D9A5C]">
                 Inspeksi selesai · 6 dari 6 titik
               </p>

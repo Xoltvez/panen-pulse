@@ -304,8 +304,8 @@ export function buildFirstPersonPhoneRig(opts: {
   lens.position.set(-0.016, PHONE_H / 2 - 0.022, -PHONE_D / 2 - 0.004);
   phone.add(lens);
 
-  // ---------- Live screen (HD + optional MSAA) ----------
-  const rtW = compact ? 440 : 680;
+  // ---------- Live screen (crisp & fast, zero heavy HalfFloat MSAA resolve stall) ----------
+  const rtW = compact ? 260 : 380;
   const rtH = Math.round((rtW * SCREEN_H) / SCREEN_W);
   const renderTarget = new THREE.WebGLRenderTarget(rtW, rtH, {
     type: THREE.HalfFloatType,
@@ -314,7 +314,7 @@ export function buildFirstPersonPhoneRig(opts: {
     magFilter: THREE.LinearFilter,
   });
   renderTarget.texture.colorSpace = THREE.LinearSRGBColorSpace;
-  renderTarget.texture.anisotropy = maxAnisotropy;
+  renderTarget.texture.anisotropy = Math.min(8, maxAnisotropy);
 
   const phoneCam = new THREE.PerspectiveCamera(74, SCREEN_W / SCREEN_H, 0.03, 280);
 
@@ -395,16 +395,15 @@ export function buildFirstPersonPhoneRig(opts: {
     scanGlowMat.opacity = scanLineMat.opacity * 0.45;
   };
 
-  // Glass sheen (subtle so HD screen stays crisp without haze)
+  // Glass sheen (lightweight standard material for zero extra physical clearcoat shader cost)
   const glass = new THREE.Mesh(
     screenGeo,
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: '#FFFFFF',
       transparent: true,
       opacity: 0.03,
-      roughness: 0.06,
-      metalness: 0,
-      clearcoat: 1,
+      roughness: 0.08,
+      metalness: 0.05,
       depthWrite: false,
     })
   );

@@ -75,8 +75,8 @@ export function LandingPage() {
     const distance = Math.abs(stageTop + heroPx + progress * walkPx - window.scrollY);
     gsap.to(window, {
       scrollTo: { y: stageTop + heroPx + progress * walkPx, autoKill: true },
-      duration: reduced ? 0.2 : Math.min(2.4, 0.8 + distance / (vh * 4)),
-      ease: 'power2.inOut',
+      duration: reduced ? 0.15 : Math.min(1.5, 0.55 + distance / (vh * 5.2)),
+      ease: 'power2.out',
       overwrite: 'auto',
     });
   }, []);
@@ -134,11 +134,11 @@ export function LandingPage() {
       ? 0
       : window.setTimeout(() => {
           if ('requestIdleCallback' in window) {
-            idleId = window.requestIdleCallback(() => triggerMount3D(), { timeout: 2500 });
+            idleId = window.requestIdleCallback(() => triggerMount3D(), { timeout: 1600 });
           } else {
             triggerMount3D();
           }
-        }, 1400);
+        }, 750);
 
     return () => {
       window.removeEventListener('scroll', onFirstScroll);
@@ -287,7 +287,7 @@ export function LandingPage() {
             trigger: heroStageRef.current,
             start: 'top top',
             end: () => `+=${Math.round(window.innerHeight * HERO_MORPH_VH)}`,
-            scrub: 0.55,
+            scrub: 0.25,
             invalidateOnRefresh: true,
             onUpdate: (self) => {
               const p = self.progress;
@@ -454,11 +454,11 @@ export function LandingPage() {
   return (
     <div ref={pageRef} className="min-h-screen bg-[#F3F4F1] text-[#18231D]">
       {/* 1 & 2. Hero Zoom-In -> Scroll-Driven 3D Leaf Inspection Tunnel */}
-      <div ref={heroStageRef} className="relative h-[680vh] sm:h-[760vh]">
+      <div ref={heroStageRef} className="relative h-[500vh] sm:h-[560vh]">
         <div
           id="simulasi-3d"
           aria-hidden="true"
-          className="pointer-events-none absolute top-[100vh] left-0 h-px w-px"
+          className="pointer-events-none absolute top-[90vh] left-0 h-px w-px"
         />
 
         <div className="sticky top-0 h-dvh w-full overflow-hidden bg-[#F3F4F1]">
@@ -563,12 +563,13 @@ export function LandingPage() {
 
                   <a
                     href="#simulasi-3d"
-                    className="hidden lg:inline-flex items-center gap-3 self-end rounded-full border border-white/25 bg-white/10 py-2 pl-2 pr-5 text-sm font-medium text-white/90 backdrop-blur-md transition-colors hover:bg-white/18"
+                    className="inline-flex items-center gap-2.5 self-start lg:self-end rounded-full border border-white/30 bg-white/14 py-1.5 pl-1.5 pr-4 sm:py-2 sm:pl-2 sm:pr-5 text-xs sm:text-sm font-medium text-white/95 backdrop-blur-sm transition-colors hover:bg-white/22"
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#B8E986] text-[#0C1C14]">
+                    <span className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-[#B8E986] text-[#0C1C14]">
                       <ChevronDown className="h-4 w-4 animate-bounce" />
                     </span>
-                    Gulir untuk masuk Lorong Inspeksi Daun
+                    <span className="sm:hidden">Masuk Lorong 3D</span>
+                    <span className="hidden sm:inline">Gulir untuk masuk Lorong Inspeksi Daun</span>
                   </a>
                 </div>
               </div>
