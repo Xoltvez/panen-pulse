@@ -11,6 +11,7 @@ import {
   ScanLine,
   ShieldCheck,
   Sprout,
+  Video,
 } from 'lucide-react';
 import {
   Area,
@@ -194,10 +195,21 @@ export function AdminOverviewSection({
               <Button
                 type="button"
                 size="sm"
-                className="rounded-full px-4.5 shadow-[0_12px_28px_-10px_rgba(23,76,56,0.5)]"
+                className="rounded-full px-4 shadow-[0_12px_28px_-10px_rgba(23,76,56,0.5)]"
                 leftIcon={<MapIcon className="h-3.5 w-3.5" />}
               >
-                Buka Peta Satelit 3D
+                Peta Satelit 3D
+              </Button>
+            </Link>
+            <Link to="/admin/cctv">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-full border-[#C4E4D1] bg-[#EDF8F2] px-4 text-[#174C38] shadow-[0_6px_18px_-8px_rgba(16,44,32,0.14)] hover:bg-[#DFF3E8]"
+                leftIcon={<Video className="h-3.5 w-3.5 text-[#1D9A5C]" />}
+              >
+                CCTV Satgas AI
               </Button>
             </Link>
             <Button
@@ -208,7 +220,7 @@ export function AdminOverviewSection({
               leftIcon={<FileText className="h-3.5 w-3.5 text-[#174C38]" />}
               onClick={onPrintPdf}
             >
-              Ekspor PDF A4
+              PDF A4
             </Button>
           </div>
         </div>

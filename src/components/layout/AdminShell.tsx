@@ -21,6 +21,7 @@ import {
   Settings,
   Sprout,
   User,
+  Video,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { Button } from '@/components/ui/Button';
@@ -60,6 +61,12 @@ const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
         label: 'Peta 3D Wilayah',
         keywords: 'geospasial peta satelit 3d batas wilayah marker kebun',
         icon: Map,
+      },
+      {
+        to: '/admin/cctv',
+        label: 'CCTV & Satgas AI',
+        keywords: 'cctv kamera monitoring satgas ai tracking webcam greenhouse blok',
+        icon: Video,
       },
       {
         to: '/admin/farms',
@@ -180,6 +187,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const isSettingsActive = isAdminRouteMatch(pathname, '/admin/settings');
   const isMapActive = isAdminRouteMatch(pathname, '/admin/map');
   const isFarmsActive = isAdminRouteMatch(pathname, '/admin/farms');
+  const isCctvActive = isAdminRouteMatch(pathname, '/admin/cctv');
+  const isFixedViewport = isFarmsActive || isCctvActive;
 
   const activeRouteMeta = useMemo(
     () =>
@@ -609,7 +618,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               'min-w-0',
               isMapActive
                 ? 'pb-24 lg:pb-0'
-                : isFarmsActive
+                : isFixedViewport
                   ? 'pb-28 lg:pb-0 lg:h-[calc(100dvh-62px)] lg:overflow-hidden'
                   : 'pb-28 lg:pb-10'
             )}
@@ -619,8 +628,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 'mx-auto w-full',
                 isMapActive
                   ? 'max-w-none p-2.5 sm:p-3 lg:p-4'
-                  : isFarmsActive
-                    ? 'max-w-[1380px] px-4 py-4 sm:px-6 lg:px-7 lg:py-4 lg:h-full lg:flex lg:flex-col'
+                  : isFixedViewport
+                    ? 'max-w-[1440px] px-4 py-3.5 sm:px-6 lg:px-7 lg:py-3.5 lg:h-full lg:flex lg:flex-col'
                     : 'max-w-[1380px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6'
               )}
             >

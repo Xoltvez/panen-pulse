@@ -71,9 +71,16 @@ const RegionalFarmsMap3D = lazy(() =>
   }))
 );
 
+const AdminCctvSatgasSection = lazy(() =>
+  import('@/components/admin/AdminCctvSatgasSection').then((m) => ({
+    default: m.AdminCctvSatgasSection,
+  }))
+);
+
 export type AdminSection =
   | 'overview'
   | 'map'
+  | 'cctv'
   | 'farms'
   | 'curation'
   | 'alerts'
@@ -92,6 +99,11 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> =
       title: 'Peta 3D Wilayah Kebun',
       subtitle:
         'Visualisasi spasial 3D sebaran kebun tomat dalam wilayah kerja Dinas Pertanian.',
+    },
+    cctv: {
+      title: 'CCTV Monitoring & Satgas AI',
+      subtitle:
+        'Pantauan visual greenhouse dengan overlay analitik spasial, kontrol PTZ, dan inferensi AI Satgas otomatis.',
     },
     farms: {
       title: 'Data Kebun & Wilayah',
@@ -513,13 +525,13 @@ export function AdminPage({ section }: { section: AdminSection }) {
     <div
       className={cn(
         'min-w-0',
-        section === 'farms'
+        section === 'farms' || section === 'cctv'
           ? 'space-y-3.5 lg:space-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:gap-3.5 lg:overflow-hidden'
           : 'space-y-5'
       )}
     >
       {/* Clean Swiss Editorial Sub-Section Header directly on the canvas (zero bulky flat box or recycled farmer banner) */}
-      {section !== 'overview' && section !== 'map' && (
+      {section !== 'overview' && section !== 'map' && section !== 'cctv' && (
         <div className="flex flex-col gap-2.5 shrink-0 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1D8A55]">
@@ -603,6 +615,19 @@ export function AdminPage({ section }: { section: AdminSection }) {
             }
             onOpenAlerts={() => navigate('/admin/alerts')}
             onOpenCuration={() => navigate('/admin/curation')}
+          />
+        </Suspense>
+      )}
+
+      {/* ==================== SECTION: CCTV & SATGAS AI ==================== */}
+      {bundle && section === 'cctv' && (
+        <Suspense
+          fallback={<Skeleton className="h-[580px] w-full rounded-[26px]" />}
+        >
+          <AdminCctvSatgasSection
+            bundle={bundle}
+            effectiveRegion={effectiveRegion}
+            onDispatchAlert={handleCreateBroadcast}
           />
         </Suspense>
       )}

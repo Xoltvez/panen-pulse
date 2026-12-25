@@ -471,6 +471,7 @@ function AppRoutes() {
               <Routes location={location}>
                 <Route path="/admin" element={<AdminPage section="overview" />} />
                 <Route path="/admin/map" element={<AdminPage section="map" />} />
+                <Route path="/admin/cctv" element={<AdminPage section="cctv" />} />
                 <Route
                   path="/admin/farms"
                   element={<AdminPage section="farms" />}
