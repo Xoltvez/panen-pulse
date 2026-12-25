@@ -7,16 +7,21 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 import {
   Building2,
+  ClipboardCheck,
   Compass,
   Crosshair,
   Droplets,
   Info,
   Layers,
   MapPin,
+  Maximize2,
   Megaphone,
+  Minimize2,
   Minus,
   Plus,
   Rotate3d,
+  RotateCcw,
+  Search,
   Sprout,
   Thermometer,
   X,
@@ -60,6 +65,31 @@ const FALLBACK_RASTER_STYLE: StyleSpecification = {
     },
   ],
 };
+
+const SATELLITE_RASTER_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    'esri-world-imagery': {
+      type: 'raster',
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+    },
+  },
+  layers: [
+    {
+      id: 'esri-world-imagery-layer',
+      type: 'raster',
+      source: 'esri-world-imagery',
+      minzoom: 0,
+      maxzoom: 19,
+    },
+  ],
+};
+
+type MapBaseLayer = 'standard' | 'satellite' | 'topo';
 
 async function resolveVerifiedMapStyle(
   signal: AbortSignal
@@ -390,13 +420,17 @@ export function RegionalFarmsMap3D({
   farms,
   regionScope,
   onOpenAlerts,
+  onOpenCuration,
 }: {
   farms: AdminFarmDirectoryItem[];
   regionScope: string;
   onOpenAlerts: () => void;
+  onOpenCuration?: () => void;
 }) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const standardStyleRef = useRef<StyleSpecification | string | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const hubMarkerRef = useRef<maplibregl.Marker | null>(null);
   const rafOrbitRef = useRef<number | null>(null);
@@ -404,6 +438,12 @@ export function RegionalFarmsMap3D({
   const [mapReady, setMapReady] = useState(false);
   const [isOrbiting, setIsOrbiting] = useState(false);
   const [is3DPitch, setIs3DPitch] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [baseLayer, setBaseLayer] = useState<MapBaseLayer>('standard');
+  const [layerMenuOpen, setLayerMenuOpen] = useState(false);
+  const [showBoundary, setShowBoundary] = useState(true);
+  const [showMarkers, setShowMarkers] = useState(true);
+  const [mapSearch, setMapSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState<
     'all' | AdminFarmDirectoryItem['riskLevel']
   >('all');
@@ -435,9 +475,22 @@ export function RegionalFarmsMap3D({
   }, [farms, regionScope]);
 
   const visibleFarms = useMemo(() => {
-    if (riskFilter === 'all') return farmsWithCoords;
-    return farmsWithCoords.filter((f) => f.riskLevel === riskFilter);
-  }, [farmsWithCoords, riskFilter]);
+    const q = mapSearch.trim().toLowerCase();
+    return farmsWithCoords.filter((f) => {
+      if (riskFilter !== 'all' && f.riskLevel !== riskFilter) return false;
+      if (!q) return true;
+      return (
+        f.name.toLowerCase().includes(q) ||
+        f.location.toLowerCase().includes(q) ||
+        f.ownerName.toLowerCase().includes(q)
+      );
+    });
+  }, [farmsWithCoords, riskFilter, mapSearch]);
+
+  const visibleFarmsRef = useRef<FarmWithCoords[]>(visibleFarms);
+  useEffect(() => {
+    visibleFarmsRef.current = visibleFarms;
+  }, [visibleFarms]);
 
   const regionBoundary = useMemo(
     () =>
@@ -583,6 +636,7 @@ export function RegionalFarmsMap3D({
     void resolveVerifiedMapStyle(controller.signal).then((verifiedStyle) => {
       window.clearTimeout(timeoutId);
       if (cancelled || !containerRef.current || mapRef.current) return;
+      standardStyleRef.current = verifiedStyle;
 
       const map = new maplibregl.Map({
         container: containerRef.current,
@@ -652,8 +706,41 @@ export function RegionalFarmsMap3D({
 
     map.setMaxBounds(null);
     map.setMinZoom(4);
-    fitAllFarms(visibleFarms);
+    fitAllFarms(visibleFarmsRef.current);
   }, [mapReady, regionScope, regionBoundary, fitAllFarms]);
+
+  // Switch between verified Standard 3D Vector, Esri Satellite Imagery, and Esri Topo styles
+  const handleBaseLayerChange = useCallback((nextLayer: MapBaseLayer) => {
+    setBaseLayer(nextLayer);
+    const map = mapRef.current;
+    if (!map) return;
+    const style =
+      nextLayer === 'satellite'
+        ? SATELLITE_RASTER_STYLE
+        : nextLayer === 'topo'
+          ? FALLBACK_RASTER_STYLE
+          : standardStyleRef.current ?? FALLBACK_RASTER_STYLE;
+    map.setStyle(style);
+  }, []);
+
+  // Track Fullscreen API state cleanly
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    const el = frameRef.current;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      void el.requestFullscreen?.().catch(() => {});
+    } else {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  };
 
   // Keep GeoJSON overlay lines, boundary mask, glow halos, and HTML pill markers synced in real time
   useEffect(() => {
@@ -665,9 +752,9 @@ export function RegionalFarmsMap3D({
         syncOverlaySources(
           map,
           regionCenter,
-          visibleFarms,
+          showMarkers ? visibleFarms : [],
           selectedFarmId,
-          regionBoundary
+          showBoundary ? regionBoundary : null
         );
       } catch {
         // Style may still be transitioning; retry once on next style/load event
@@ -685,7 +772,10 @@ export function RegionalFarmsMap3D({
     hubMarkerRef.current = null;
 
     // Regional Dinas Hub Anchor Marker (when viewing a specific region)
-    if (regionScope.toLowerCase() !== ALL_REGIONS_LABEL.toLowerCase()) {
+    if (
+      showBoundary &&
+      regionScope.toLowerCase() !== ALL_REGIONS_LABEL.toLowerCase()
+    ) {
       const hubEl = document.createElement('div');
       hubEl.className = 'pp-map-hub-marker';
       hubEl.style.cssText = [
@@ -723,7 +813,8 @@ export function RegionalFarmsMap3D({
     }
 
     // Interactive Numbered Pill Markers per Farm
-    visibleFarms.forEach((farm) => {
+    if (showMarkers) {
+      visibleFarms.forEach((farm) => {
       const isSelected = farm.id === selectedFarmId;
       const risk = RISK_STYLE[farm.riskLevel];
 
@@ -783,7 +874,8 @@ export function RegionalFarmsMap3D({
       }
 
       markersRef.current.push(marker);
-    });
+      });
+    }
 
     return () => {
       map.off('load', applyOverlays);
@@ -796,6 +888,9 @@ export function RegionalFarmsMap3D({
     regionCenter,
     regionScope,
     regionBoundary,
+    showBoundary,
+    showMarkers,
+    baseLayer,
     stopOrbit,
   ]);
 
@@ -854,10 +949,20 @@ export function RegionalFarmsMap3D({
     });
   };
 
+  const totalScannedFarms =
+    riskCounts.sehat + riskCounts.waspada + riskCounts.kritis;
+  const regionalHealthyPct =
+    totalScannedFarms > 0
+      ? Math.round((riskCounts.sehat / totalScannedFarms) * 100)
+      : null;
+
   return (
     <div className="w-full">
-      {/* Main Interactive Full-Viewport 3D Map Frame */}
-      <div className="relative h-[calc(100dvh-10.75rem)] min-h-[500px] lg:h-[calc(100dvh-2rem)] w-full overflow-hidden rounded-[24px] border border-[#DCE5DA] bg-[#E8EFE9] shadow-[0_18px_48px_rgba(23,76,56,0.10)]">
+      {/* Main Interactive Full-Viewport 3D Geospatial Center */}
+      <div
+        ref={frameRef}
+        className="relative h-[calc(100dvh-10.75rem)] min-h-[520px] lg:h-[calc(100dvh-5.75rem)] w-full overflow-hidden rounded-[24px] border border-[#DCE5DA] bg-[#E8EFE9] shadow-[0_18px_48px_rgba(23,76,56,0.10)]"
+      >
         {/* MapLibre GL WebGL Canvas */}
         <div ref={containerRef} className="h-full w-full" />
 
@@ -871,9 +976,9 @@ export function RegionalFarmsMap3D({
           </div>
         )}
 
-        {/* TOP HUD BAR: Jurisdiction + Risk Filter (left) and 3D Controls (right) */}
+        {/* TOP HUD BAR: Jurisdiction + Search + Risk Filter (left) and Geospatial Controls (right) */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2 max-w-full">
             <button
               type="button"
               onClick={() => fitAllFarms(visibleFarms)}
@@ -884,13 +989,26 @@ export function RegionalFarmsMap3D({
               <span>Batas Wilayah: {regionScope}</span>
             </button>
 
+            {/* Geographic Farm Search */}
+            <div className="relative w-44 sm:w-52">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6E7E74]" />
+              <input
+                type="search"
+                value={mapSearch}
+                onChange={(e) => setMapSearch(e.target.value)}
+                placeholder="Cari kebun / desa..."
+                aria-label="Cari kebun pada peta 3D"
+                className="h-9 w-full rounded-2xl border border-[#DCE5DA] bg-white/95 pl-8 pr-3 text-[11.5px] text-[#18231D] shadow-[0_8px_24px_rgba(24,35,29,0.10)] backdrop-blur-md focus:border-[#174C38] focus:outline-none"
+              />
+            </div>
+
             <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#DCE5DA] bg-white/94 px-2 py-1.5 shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md">
               {(
                 [
-                  { id: 'kritis', label: 'Kritis', dot: '#C53929' },
-                  { id: 'waspada', label: 'Waspada', dot: '#D97706' },
-                  { id: 'sehat', label: 'Sehat', dot: '#1D9A5C' },
-                  { id: 'belum_dipindai', label: 'Belum Scan', dot: '#5E6D64' },
+                  { id: 'kritis', label: 'Kritis', dot: '#D94B4B' },
+                  { id: 'waspada', label: 'Waspada', dot: '#E6A23C' },
+                  { id: 'sehat', label: 'Sehat', dot: '#229B69' },
+                  { id: 'belum_dipindai', label: 'Belum Scan', dot: '#8B9690' },
                 ] as const
               ).map((item) => {
                 const active = riskFilter === item.id;
@@ -928,61 +1046,218 @@ export function RegionalFarmsMap3D({
             </div>
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            {/* Layer Selector Popover Trigger */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setLayerMenuOpen((prev) => !prev);
+                  setListDrawerOpen(false);
+                }}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
+                  layerMenuOpen
+                    ? 'border-[#174C38] bg-[#174C38] text-white'
+                    : 'border-[#DCE5DA] bg-white/95 text-[#18231D] hover:bg-[#EAF4EE]'
+                )}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>
+                  {baseLayer === 'satellite'
+                    ? 'Satelit'
+                    : baseLayer === 'topo'
+                      ? 'Topografi'
+                      : 'Peta 3D'}
+                </span>
+              </button>
+
+              {layerMenuOpen && (
+                <div className="absolute right-0 top-11 z-40 w-60 rounded-2xl border border-[#DCE5DA] bg-white/97 p-3 shadow-[0_18px_40px_rgba(24,35,29,0.18)] backdrop-blur-md space-y-3">
+                  <div>
+                    <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#66766D]">
+                      Peta Dasar
+                    </p>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: 'standard', label: 'Standar' },
+                          { id: 'satellite', label: 'Satelit' },
+                          { id: 'topo', label: 'Topo' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleBaseLayerChange(opt.id)}
+                          className={cn(
+                            'rounded-xl py-1.5 text-[11px] font-semibold transition-colors cursor-pointer',
+                            baseLayer === opt.id
+                              ? 'bg-[#174C38] text-white'
+                              : 'bg-[#F4F7F4] text-[#4E5E55] hover:bg-[#EAF4EE]'
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="border-t border-[#E6EAE4] pt-2.5 space-y-2">
+                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#66766D]">
+                      Lapisan Spasial
+                    </p>
+                    <label className="flex items-center justify-between text-xs text-[#18231D] cursor-pointer">
+                      <span>Batas Wilayah Dinas</span>
+                      <input
+                        type="checkbox"
+                        checked={showBoundary}
+                        onChange={(e) => setShowBoundary(e.target.checked)}
+                        className="h-4 w-4 accent-[#174C38]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs text-[#18231D] cursor-pointer">
+                      <span>Marker Lokasi Kebun</span>
+                      <input
+                        type="checkbox"
+                        checked={showMarkers}
+                        onChange={(e) => setShowMarkers(e.target.checked)}
+                        className="h-4 w-4 accent-[#174C38]"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setIsOrbiting((prev) => !prev)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
                 isOrbiting
                   ? 'border-[#174C38] bg-[#174C38] text-[#B8E986]'
-                  : 'border-[#DCE5DA] bg-white/94 text-[#18231D] hover:bg-[#EAF4EE]'
+                  : 'border-[#DCE5DA] bg-white/95 text-[#18231D] hover:bg-[#EAF4EE]'
               )}
             >
               <Rotate3d
                 className={cn('h-3.5 w-3.5', isOrbiting && 'animate-spin')}
               />
-              <span>{isOrbiting ? 'Hentikan 3D' : 'Putar 3D'}</span>
+              <span>{isOrbiting ? 'Stop 3D' : 'Putar 3D'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fitAllFarms(visibleFarms)}
+              title="Reset sudut kamera ke seluruh wilayah"
+              aria-label="Reset sudut kamera"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE5DA] bg-white/95 text-[#18231D] shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
               onClick={() => {
-                fitAllFarms(visibleFarms);
                 setListDrawerOpen((prev) => !prev);
+                setLayerMenuOpen(false);
               }}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
                 listDrawerOpen
                   ? 'border-[#174C38] bg-[#174C38] text-white'
-                  : 'border-[#DCE5DA] bg-white/94 text-[#18231D] hover:bg-[#EAF4EE]'
+                  : 'border-[#DCE5DA] bg-white/95 text-[#18231D] hover:bg-[#EAF4EE]'
               )}
             >
-              <Layers className="h-3.5 w-3.5" />
-              <span>Semua {visibleFarms.length} Kebun</span>
+              <Sprout className="h-3.5 w-3.5" />
+              <span>Intelijen ({visibleFarms.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              title={isFullscreen ? 'Keluar layar penuh' : 'Mode layar penuh'}
+              aria-label="Toggle layar penuh"
+              className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE5DA] bg-white/95 text-[#18231D] shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
             </button>
           </div>
         </div>
 
-        {/* TOP-RIGHT DROPDOWN LIST: Quick Farm Switcher */}
+        {/* TOP-RIGHT FLOATING REGIONAL INTELLIGENCE PANEL */}
         {listDrawerOpen && (
-          <div className="absolute right-3 top-28 z-30 w-72 max-h-72 overflow-y-auto rounded-2xl border border-[#DCE5DA] bg-white/96 p-2.5 shadow-[0_18px_40px_rgba(24,35,29,0.18)] backdrop-blur-md sm:right-4 sm:top-16">
-            <div className="mb-2 flex items-center justify-between px-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#5E6D64]">
-                Daftar Kebun · {regionScope}
-              </p>
+          <div className="absolute right-3 top-28 z-30 w-80 max-h-[68%] overflow-y-auto rounded-[22px] border border-[#DCE5DA] bg-white/97 p-3.5 shadow-[0_18px_42px_rgba(24,35,29,0.18)] backdrop-blur-md sm:right-4 sm:top-16 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-[#18231D]">
+                  Intelijen Wilayah
+                </p>
+                <p className="text-[10.5px] text-[#66766D]">{regionScope}</p>
+              </div>
               <button
                 type="button"
                 onClick={() => setListDrawerOpen(false)}
                 className="rounded-lg p-1 text-[#6E7E74] hover:bg-[#F3F5F1] cursor-pointer"
-                aria-label="Tutup daftar kebun"
+                aria-label="Tutup panel intelijen wilayah"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
+
+            {/* Regional Health Summary Strip */}
+            <div className="rounded-2xl border border-[#E4ECE5] bg-[#F7FAF7] p-3 space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-[#5E6D64]">
+                  Rasio Kebun Sehat
+                </span>
+                <span className="font-bold text-[#174C38] tabular-nums">
+                  {regionalHealthyPct !== null
+                    ? `${regionalHealthyPct}%`
+                    : 'Belum dipindai'}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E3EAE4]">
+                <div
+                  className="h-full rounded-full bg-[#229B69] transition-all duration-500"
+                  style={{ width: `${regionalHealthyPct ?? 0}%` }}
+                />
+              </div>
+              <div className="grid grid-cols-4 gap-1.5 pt-1 text-center">
+                <div className="rounded-xl bg-white py-1.5 border border-[#E6ECE7]">
+                  <p className="font-display text-xs font-bold text-[#229B69] tabular-nums">
+                    {riskCounts.sehat}
+                  </p>
+                  <p className="text-[9.5px] text-[#66766D]">Sehat</p>
+                </div>
+                <div className="rounded-xl bg-white py-1.5 border border-[#E6ECE7]">
+                  <p className="font-display text-xs font-bold text-[#E6A23C] tabular-nums">
+                    {riskCounts.waspada}
+                  </p>
+                  <p className="text-[9.5px] text-[#66766D]">Waspada</p>
+                </div>
+                <div className="rounded-xl bg-white py-1.5 border border-[#E6ECE7]">
+                  <p className="font-display text-xs font-bold text-[#D94B4B] tabular-nums">
+                    {riskCounts.kritis}
+                  </p>
+                  <p className="text-[9.5px] text-[#66766D]">Kritis</p>
+                </div>
+                <div className="rounded-xl bg-white py-1.5 border border-[#E6ECE7]">
+                  <p className="font-display text-xs font-bold text-[#66766D] tabular-nums">
+                    {riskCounts.belum_dipindai}
+                  </p>
+                  <p className="text-[9.5px] text-[#66766D]">Belum</p>
+                </div>
+              </div>
+            </div>
+
             {visibleFarms.length === 0 ? (
               <p className="px-2 py-4 text-center text-xs text-[#6E7E74]">
-                Belum ada kebun pada filter ini.
+                Belum ada kebun sesuai filter atau pencarian.
               </p>
             ) : (
               <div className="space-y-1">
@@ -1096,6 +1371,18 @@ export function RegionalFarmsMap3D({
                 >
                   Fokus 3D
                 </Button>
+                {onOpenCuration && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="rounded-xl border-[#CBD8CE] bg-white text-xs font-semibold text-[#18231D]"
+                    leftIcon={<ClipboardCheck className="h-3.5 w-3.5" />}
+                    onClick={onOpenCuration}
+                  >
+                    Riwayat Scan
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"
