@@ -15,6 +15,8 @@ import {
   ScanLine,
   Sun,
   Sunset,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { buildFirstPersonPhoneRig } from './buildFirstPersonPhoneRig';
 import {
@@ -24,6 +26,10 @@ import {
   TUNNEL_Z_ENTRANCE,
   type TunnelWeatherMode,
 } from './buildLeafTunnel';
+import {
+  createTunnelAmbientAudio,
+  type TunnelAmbientAudioController,
+} from './tunnelAmbientAudio';
 import {
   buildLeafTunnelTour,
   createTourSampleState,
@@ -312,14 +318,45 @@ export function LeafTunnel3DScene({
   const syncLoopRef = useRef<(() => void) | null>(null);
   const [hud, setHud] = useState<HudState>({ mode: 'intro', station: null, passed: 0 });
   const [weather, setWeather] = useState<TunnelWeatherMode>('cerah');
+  const [soundEnabled, setSoundEnabled] = useState(false);
   const weatherRef = useRef<TunnelWeatherMode>('cerah');
+  const soundEnabledRef = useRef(false);
+  const userMutedRef = useRef(false);
+  const audioRef = useRef<TunnelAmbientAudioController | null>(null);
   const stormTriggerRef = useRef(false);
   const [webglUnsupported, setWebglUnsupported] = useState(false);
   const dwellRangesRef = useRef<Array<[number, number]>>([]);
 
+  useEffect(() => {
+    const audio = createTunnelAmbientAudio();
+    audioRef.current = audio;
+    return () => {
+      audio.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      soundEnabledRef.current = next;
+      userMutedRef.current = !next;
+      audioRef.current?.setWeather(weatherRef.current);
+      audioRef.current?.setEnabled(next);
+      return next;
+    });
+  }, []);
+
   const handleWeatherChange = useCallback((next: TunnelWeatherMode) => {
     setWeather(next);
     weatherRef.current = next;
+    audioRef.current?.setWeather(next);
+    // Auto-enable nature soundscape on explicit weather click unless user manually muted it
+    if (!soundEnabledRef.current && !userMutedRef.current) {
+      soundEnabledRef.current = true;
+      setSoundEnabled(true);
+      audioRef.current?.setEnabled(true);
+    }
     if (next === 'petir') {
       stormTriggerRef.current = true;
     }
@@ -378,9 +415,12 @@ export function LeafTunnel3DScene({
     const container = mountRef.current;
     if (!container) return;
 
+    // Only pause the living 3D world if explicitly requested via data-reduce-motion="true".
+    // Never freeze birds, wind, clouds, windmills, or rain just because Windows OS turned off window animations.
+    const pauseWorld = document.documentElement.dataset.reduceMotion === 'true';
     const reducedMotion =
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      document.documentElement.dataset.reduceMotion === 'true';
+      pauseWorld ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let compact = isCompactViewport(container.clientWidth, container.clientHeight);
 
@@ -473,7 +513,7 @@ export function LeafTunnel3DScene({
     const pointerTarget = { x: 0, y: 0 };
     const pointerSmooth = { x: 0, y: 0 };
     const onPointerMove = (e: PointerEvent) => {
-      if (reducedMotion || compact) return;
+      if (pauseWorld || compact) return;
       const rect = container.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       pointerTarget.x = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2));
@@ -719,8 +759,8 @@ export function LeafTunnel3DScene({
       const preset = WEATHER_PRESETS[weatherRef.current];
       const lerpK = 1 - Math.exp(-dt * 2.8);
 
-      // Storm lightning flash generator (multi-pulse authentic flash in Petir mode)
-      if (weatherRef.current === 'petir' && !reducedMotion) {
+      // Storm lightning flash generator (multi-pulse authentic flash + synchronized rolling thunder in Petir mode)
+      if (weatherRef.current === 'petir' && !pauseWorld) {
         if (stormTriggerRef.current) {
           stormTriggerRef.current = false;
           lightningTimer = 0.35;
@@ -731,6 +771,7 @@ export function LeafTunnel3DScene({
           lightningSubPulse = 0.22;
           activeBoltIdx = (activeBoltIdx + 1 + Math.floor(Math.random() * 2)) % atmosphere.lightningBolts.length;
           lightningTimer = 3.2 + Math.random() * 2.8;
+          audioRef.current?.triggerThunder();
         } else if (lightningSubPulse > 0) {
           lightningSubPulse -= dt;
           if (lightningSubPulse <= 0 && lightningIntensity < 0.45) {
@@ -787,8 +828,8 @@ export function LeafTunnel3DScene({
       curExposure += (preset.exposure - curExposure) * lerpK;
       renderer.toneMappingExposure = curExposure + lightningIntensity * 0.24;
 
-      // Dynamic wind gusts + rain + wetness PBR transition
-      const gustPulse = reducedMotion ? 1 : 1 + 0.18 * Math.sin(elapsed * 0.85) + 0.1 * Math.sin(elapsed * 2.1);
+      // Dynamic wind gusts + rain + wetness PBR transition (always live unless explicitly paused)
+      const gustPulse = pauseWorld ? 1 : 1 + 0.18 * Math.sin(elapsed * 0.85) + 0.1 * Math.sin(elapsed * 2.1);
       atmosphere.windStrength.value += (preset.wind * gustPulse - atmosphere.windStrength.value) * lerpK;
       atmosphere.rainOpacity.value += (preset.rain - atmosphere.rainOpacity.value) * lerpK;
       atmosphere.wetness.value += (preset.wetness - atmosphere.wetness.value) * lerpK;
@@ -828,7 +869,7 @@ export function LeafTunnel3DScene({
       // Volumetric sunbeams / god rays breathing gently through the glass arches
       curShaftOpacity += (preset.shaftOpacity - curShaftOpacity) * lerpK;
       atmosphere.sunShafts.forEach((shaft) => {
-        const shimmer = reducedMotion ? 1 : 0.78 + 0.22 * Math.sin(elapsed * 0.75 + shaft.phase);
+        const shimmer = pauseWorld ? 1 : 0.78 + 0.22 * Math.sin(elapsed * 0.75 + shaft.phase);
         shaft.mat.color.lerp(preset.shaftColor, lerpK);
         shaft.mat.opacity = shaft.baseOpacity * curShaftOpacity * shimmer;
         shaft.mesh.visible = shaft.mat.opacity > 0.004;
@@ -851,10 +892,10 @@ export function LeafTunnel3DScene({
         atmosphere.splashMesh.instanceMatrix.needsUpdate = true;
       }
 
-      // Soaring 3D highland birds gliding & flapping overhead across the open sky
+      // Soaring 3D highland birds gliding & flapping overhead across the open sky (ALWAYS LIVE!)
       const birdSpeedMul = weatherRef.current === 'petir' ? 1.55 : weatherRef.current === 'hujan' ? 1.28 : 1.0;
       atmosphere.birds.forEach((b, bi) => {
-        const ang = (reducedMotion ? 0 : elapsed * b.speed * birdSpeedMul) + b.phase;
+        const ang = (pauseWorld ? 0 : elapsed * b.speed * birdSpeedMul) + b.phase;
         const nx = b.baseX + Math.cos(ang) * b.rx;
         const nz = b.baseZ + Math.sin(ang) * b.rz;
         const ny = b.baseY + Math.sin(ang * 2.0 + bi) * 0.55 + (wet > 0.5 ? 1.6 : 0);
@@ -868,13 +909,13 @@ export function LeafTunnel3DScene({
         );
         const glideCycle = 0.5 + 0.5 * Math.sin(elapsed * 0.65 + b.phase * 2.3);
         const flapAmp = glideCycle > 0.34 ? 0.56 : 0.1;
-        const flap = reducedMotion ? 0.12 : Math.sin(elapsed * b.flapSpeed + b.phase * 3.0) * flapAmp;
+        const flap = pauseWorld ? 0.12 : Math.sin(elapsed * b.flapSpeed + b.phase * 3.0) * flapAmp;
         b.leftWing.rotation.z = flap;
         b.rightWing.rotation.z = -flap;
       });
 
-      // Living exterior world: hillside wind turbines spinning with live wind strength
-      if (!reducedMotion) {
+      // Living exterior & interior world animations (NEVER frozen by OS reduced-motion!)
+      if (!pauseWorld) {
         const windSpd = atmosphere.windStrength.value;
         // Living exterior world: hillside wind turbines spinning briskly with live wind strength
         atmosphere.windmills.forEach((wm) => {
@@ -978,7 +1019,7 @@ export function LeafTunnel3DScene({
         );
       }
 
-      if (!reducedMotion) {
+      if (!pauseWorld) {
         const windSpeed = atmosphere.windStrength.value;
         tunnel.windTime.value = elapsed;
         cloudYaw += dt * (0.032 + windSpeed * 0.018);
@@ -1105,16 +1146,41 @@ export function LeafTunnel3DScene({
 
     const syncLoop = () => {
       if (activeSignalRef) activeRef.current = activeSignalRef.current;
-      if (ready && activeRef.current && rafId === 0 && !document.hidden) {
+      const shouldPlay = ready && activeRef.current && !document.hidden;
+      if (shouldPlay && rafId === 0) {
         lastTime = performance.now();
         rafId = requestAnimationFrame(loop);
-      } else if ((!activeRef.current || document.hidden) && rafId !== 0) {
+      } else if (!shouldPlay && rafId !== 0) {
         cancelAnimationFrame(rafId);
         rafId = 0;
+      }
+      if (audioRef.current && soundEnabledRef.current) {
+        audioRef.current.setEnabled(shouldPlay);
       }
     };
     syncLoopRef.current = syncLoop;
     document.addEventListener('visibilitychange', syncLoop);
+
+    // Failsafe visibility guard: if the tunnel mounts while already visible in viewport, start live loop immediately
+    const visibilityGuard =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (entry && entry.isIntersecting && entry.intersectionRatio > 0.15) {
+                if (activeSignalRef && !activeSignalRef.current) {
+                  // Only wake if parent hasn't scrolled past the tunnel
+                  if (progressRef.current < 0.99 && progressRef.current > 0.01) {
+                    activeSignalRef.current = true;
+                  }
+                }
+                syncLoop();
+              }
+            },
+            { threshold: [0.15] }
+          )
+        : null;
+    visibilityGuard?.observe(container);
 
     // Compile every shader variant (eye view, phone render target, hands overlay) off the
     // critical path first, so the first frames of the walk don't hitch on program linking.
@@ -1174,6 +1240,7 @@ export function LeafTunnel3DScene({
       document.removeEventListener('visibilitychange', syncLoop);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerleave', onPointerLeave);
+      visibilityGuard?.disconnect();
       resizeObserver.disconnect();
       tunnel.dispose();
       rig.dispose();
@@ -1355,8 +1422,30 @@ export function LeafTunnel3DScene({
           />
         </div>
 
-        {/* Cinematic Atmosphere & Weather Switcher (Cerah / Senja / Hujan / Petir) */}
-        <div className="mx-auto mt-2.5 flex max-w-7xl items-center justify-end">
+        {/* Cinematic Atmosphere & Weather Switcher + Live Procedural Nature Audio Toggle */}
+        <div className="mx-auto mt-2.5 flex max-w-7xl items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={handleToggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Matikan suara alam' : 'Aktifkan suara alam'}
+            className={cn(
+              'pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold shadow-[0_8px_24px_-10px_rgba(16,36,28,0.28)] backdrop-blur-md transition-all duration-200',
+              soundEnabled
+                ? 'border-[#174C38] bg-[#174C38] text-white'
+                : 'border-[#DDE5D8]/90 bg-white/92 text-[#3D4E45] hover:bg-white hover:text-[#174C38]'
+            )}
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-3.5 w-3.5 text-[#B8E986]" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 text-[#66766D]" />
+            )}
+            <span className="hidden sm:inline">
+              {soundEnabled ? 'Suara Hidup' : 'Suara Alam'}
+            </span>
+          </button>
+
           <div
             role="group"
             aria-label="Simulasi suasana cuaca lorong 3D"
