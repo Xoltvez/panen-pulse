@@ -73,7 +73,7 @@ interface GreenhouseBlockSpec {
   sampleLabel: string;
 }
 
-/** 6 spatial greenhouse tomato bed blocks mapped onto the left & right raised beds of CAM-01 */
+/** 6 spatial greenhouse tomato bed blocks pixel-locked to tomato-greenhouse-hd.jpg (1000x562, xMidYMid slice) */
 const GREENHOUSE_BLOCKS: GreenhouseBlockSpec[] = [
   {
     id: 'blok-a1',
@@ -82,8 +82,8 @@ const GREENHOUSE_BLOCKS: GreenhouseBlockSpec[] = [
     variety: 'Tomat Servo F1',
     areaM2: 20,
     stage: 'Berbuah Matang',
-    polygon: '0,210 250,248 250,515 0,555',
-    anchor: [130, 370],
+    polygon: '0,315 270,355 245,562 0,562',
+    anchor: [132, 448],
     sampleLeafUrl: '/samples/healthy.jpg',
     sampleLabel: 'Sampel Daun Sehat',
   },
@@ -94,8 +94,8 @@ const GREENHOUSE_BLOCKS: GreenhouseBlockSpec[] = [
     variety: 'Tomat Servo F1',
     areaM2: 20,
     stage: 'Berbuah Aktif',
-    polygon: '254,250 385,272 385,435 254,510',
-    anchor: [322, 365],
+    polygon: '276,348 408,325 395,432 252,542',
+    anchor: [332, 412],
     sampleLeafUrl: '/samples/early-blight.jpg',
     sampleLabel: 'Sampel Bercak Kering',
   },
@@ -106,8 +106,8 @@ const GREENHOUSE_BLOCKS: GreenhouseBlockSpec[] = [
     variety: 'Tomat Gustavo F1',
     areaM2: 18,
     stage: 'Pembungaan',
-    polygon: '389,274 472,286 472,374 389,432',
-    anchor: [432, 342],
+    polygon: '412,320 475,308 475,362 400,422',
+    anchor: [442, 354],
     sampleLeafUrl: '/samples/leaf-mold.jpg',
     sampleLabel: 'Sampel Jamur Daun',
   },
@@ -118,8 +118,8 @@ const GREENHOUSE_BLOCKS: GreenhouseBlockSpec[] = [
     variety: 'Tomat Servo F1',
     areaM2: 20,
     stage: 'Berbuah Matang',
-    polygon: '748,250 1000,210 1000,555 748,515',
-    anchor: [870, 372],
+    polygon: '730,355 1000,315 1000,562 755,562',
+    anchor: [868, 448],
     sampleLeafUrl: '/samples/healthy.jpg',
     sampleLabel: 'Sampel Daun Sehat',
   },
@@ -130,8 +130,8 @@ const GREENHOUSE_BLOCKS: GreenhouseBlockSpec[] = [
     variety: 'Tomat Servo F1',
     areaM2: 20,
     stage: 'Berbuah Aktif',
-    polygon: '614,272 744,252 744,510 614,435',
-    anchor: [678, 365],
+    polygon: '592,325 724,348 748,542 605,432',
+    anchor: [668, 412],
     sampleLeafUrl: '/samples/late-blight.jpg',
     sampleLabel: 'Sampel Hawar Daun',
   },
@@ -142,8 +142,8 @@ const GREENHOUSE_BLOCKS: GreenhouseBlockSpec[] = [
     variety: 'Tomat Gustavo F1',
     areaM2: 18,
     stage: 'Vegetatif Lanjut',
-    polygon: '528,286 610,274 610,432 528,374',
-    anchor: [568, 342],
+    polygon: '525,308 588,320 600,422 525,362',
+    anchor: [558, 354],
     sampleLeafUrl: '/samples/bacterial-spot.jpg',
     sampleLabel: 'Sampel Bercak Bakteri',
   },
@@ -647,14 +647,14 @@ export function AdminCctvSatgasSection({
       ? '/images/greenhouse-card.webp'
       : '/images/tomato-greenhouse-hd.jpg';
 
-  // Connector leader line from selected block anchor to top-right floating inspector card
+  // Connector leader line from selected block anchor smoothly up to top-right inspector card edge
   const [ax, ay] = selectedBlock.anchor;
-  const elbowX = ax < 500 ? Math.min(ax + 120, 620) : Math.max(ax - 70, 560);
-  const elbowY = 148;
-  const targetCardX = 720;
+  const elbowX = ax < 500 ? Math.min(ax + 115, 590) : Math.max(ax - 35, 575);
+  const elbowY = 128;
+  const targetCardX = 710;
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-3 flex-1 min-h-0 lg:overflow-hidden">
       {/* Top Compact Command Strip — Greenhouse Sector Selector + Live ONNX Engine Badge */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -1194,44 +1194,44 @@ export function AdminCctvSatgasSection({
               />
             )}
 
-            {/* AR SPATIAL POLYGON OVERLAYS (exact hatched stripe aesthetic from Reference Image!) */}
+            {/* AR SPATIAL POLYGON OVERLAYS — xMidYMid slice guarantees 1:1 pixel lock with img.object-cover on every screen ratio! */}
             {viewMode === 'analytic' &&
               showPolygons &&
               cameraSource === 'cam-01' && (
                 <svg
                   viewBox="0 0 1000 562"
-                  preserveAspectRatio="none"
+                  preserveAspectRatio="xMidYMid slice"
                   className="absolute inset-0 h-full w-full"
                 >
                   <defs>
                     <pattern
                       id="ppCctvStripeHealthy"
-                      width="14"
-                      height="14"
+                      width="12"
+                      height="12"
                       patternUnits="userSpaceOnUse"
-                      patternTransform="rotate(32)"
+                      patternTransform="rotate(34)"
                     >
-                      <rect width="7" height="14" fill="rgba(255,255,255,0.48)" />
+                      <rect width="5.5" height="12" fill="rgba(255,255,255,0.44)" />
                       <rect
-                        x="7"
-                        width="7"
-                        height="14"
-                        fill="rgba(34,197,126,0.22)"
+                        x="5.5"
+                        width="6.5"
+                        height="12"
+                        fill="rgba(34,197,126,0.20)"
                       />
                     </pattern>
                     <pattern
                       id="ppCctvStripeWarn"
-                      width="14"
-                      height="14"
+                      width="12"
+                      height="12"
                       patternUnits="userSpaceOnUse"
-                      patternTransform="rotate(32)"
+                      patternTransform="rotate(34)"
                     >
-                      <rect width="7" height="14" fill="rgba(255,243,199,0.52)" />
+                      <rect width="5.5" height="12" fill="rgba(255,248,225,0.46)" />
                       <rect
-                        x="7"
-                        width="7"
-                        height="14"
-                        fill="rgba(239,83,80,0.28)"
+                        x="5.5"
+                        width="6.5"
+                        height="12"
+                        fill="rgba(239,83,80,0.24)"
                       />
                     </pattern>
                   </defs>
@@ -1246,7 +1246,7 @@ export function AdminCctvSatgasSection({
                       ? '#FCA5A5'
                       : isSel
                         ? '#FFFFFF'
-                        : 'rgba(255,255,255,0.62)';
+                        : 'rgba(255,255,255,0.45)';
 
                     return (
                       <g
@@ -1265,40 +1265,40 @@ export function AdminCctvSatgasSection({
                                 ? 'url(#ppCctvStripeWarn)'
                                 : 'url(#ppCctvStripeHealthy)'
                               : isSick
-                                ? 'rgba(239,83,80,0.16)'
-                                : 'rgba(255,255,255,0.05)'
+                                ? 'rgba(239,83,80,0.14)'
+                                : 'rgba(255,255,255,0.03)'
                           }
                           stroke={strokeCol}
-                          strokeWidth={isSel ? 2.4 : 1.3}
-                          strokeDasharray={isSel ? undefined : '6 5'}
+                          strokeWidth={isSel ? 2.2 : 1.15}
+                          strokeDasharray={isSel ? undefined : '5 5'}
                         />
 
-                        {/* Anchor dot + floating label badge */}
+                        {/* Anchor dot + clean glass pill badge */}
                         <circle
                           cx={block.anchor[0]}
                           cy={block.anchor[1]}
-                          r={isSel ? 6.5 : 4.5}
+                          r={isSel ? 6 : 4}
                           fill={isSick ? '#EF4444' : '#FFFFFF'}
-                          stroke={isSel ? '#174C38' : 'rgba(0,0,0,0.4)'}
+                          stroke={isSel ? '#174C38' : 'rgba(0,0,0,0.35)'}
                           strokeWidth="2"
                         />
                         {!isSel && (
                           <g
-                            transform={`translate(${block.anchor[0] - 42}, ${block.anchor[1] - 32})`}
+                            transform={`translate(${block.anchor[0] - 36}, ${block.anchor[1] - 28})`}
                           >
                             <rect
-                              width="84"
-                              height="22"
-                              rx="7"
-                              fill="rgba(12,26,20,0.68)"
-                              stroke="rgba(255,255,255,0.25)"
+                              width="72"
+                              height="20"
+                              rx="10"
+                              fill="rgba(10,24,18,0.62)"
+                              stroke="rgba(255,255,255,0.24)"
                             />
                             <text
-                              x="42"
-                              y="14.5"
+                              x="36"
+                              y="13.5"
                               textAnchor="middle"
                               fill="#FFFFFF"
-                              fontSize="11"
+                              fontSize="10"
                               fontWeight="600"
                               fontFamily="Inter, sans-serif"
                             >
@@ -1310,18 +1310,25 @@ export function AdminCctvSatgasSection({
                     );
                   })}
 
-                  {/* Luminous White Elbow Leader-Line to Floating Inspector Card (Reference Image signature!) */}
+                  {/* Clean White Elbow Leader-Line connecting selected block to Floating Inspector Card */}
                   {inspectorOpen && (
                     <g pointerEvents="none">
                       <polyline
                         points={`${ax},${ay} ${elbowX},${elbowY} ${targetCardX},${elbowY}`}
                         fill="none"
-                        stroke="rgba(255,255,255,0.92)"
-                        strokeWidth="2"
+                        stroke="rgba(255,255,255,0.9)"
+                        strokeWidth="1.8"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />
-                      <circle cx={ax} cy={ay} r="5" fill="#FFFFFF" />
+                      <circle
+                        cx={ax}
+                        cy={ay}
+                        r="5.5"
+                        fill="#FFFFFF"
+                        stroke="#174C38"
+                        strokeWidth="1.8"
+                      />
                     </g>
                   )}
                 </svg>
@@ -1455,29 +1462,37 @@ export function AdminCctvSatgasSection({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
                     <div className="rounded-xl bg-[#F2F6F3] px-2.5 py-1.5">
                       <span className="inline-flex items-center gap-1 text-[10px] text-[#66766D]">
                         <Thermometer className="h-3 w-3 text-[#174C38]" />
-                        Suhu Kebun
+                        {selectedFarm?.latestTemperatureC !== null &&
+                        selectedFarm?.latestTemperatureC !== undefined
+                          ? 'Suhu Kebun'
+                          : 'Luas Blok'}
                       </span>
                       <p className="font-display text-xs font-bold text-[#102C20] tabular-nums">
                         {selectedFarm?.latestTemperatureC !== null &&
                         selectedFarm?.latestTemperatureC !== undefined
                           ? `${selectedFarm.latestTemperatureC.toFixed(1)}°C`
-                          : '—'}
+                          : `${selectedBlock.areaM2} m²`}
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#F2F6F3] px-2.5 py-1.5">
                       <span className="inline-flex items-center gap-1 text-[10px] text-[#66766D]">
                         <Droplets className="h-3 w-3 text-[#229B69]" />
-                        Kelembapan
+                        {selectedFarm?.latestHumidity !== null &&
+                        selectedFarm?.latestHumidity !== undefined
+                          ? 'Kelembapan'
+                          : 'Kecepatan AI'}
                       </span>
                       <p className="font-display text-xs font-bold text-[#102C20] tabular-nums">
                         {selectedFarm?.latestHumidity !== null &&
                         selectedFarm?.latestHumidity !== undefined
                           ? `${Math.round(selectedFarm.latestHumidity)}%`
-                          : '—'}
+                          : selectedScan
+                            ? `${selectedScan.result.inferenceDurationMs} ms`
+                            : 'Siap Scan'}
                       </p>
                     </div>
                   </div>
