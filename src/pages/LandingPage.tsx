@@ -13,10 +13,13 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
 import { SplitText } from 'gsap/SplitText';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { PublicNavbar } from '@/components/layout/PublicNavbar';
+import { PUBLIC_NAVBAR_ID } from '@/components/layout/PublicNavbar';
 import { HeroBotanicalBackdrop } from '@/components/layout/HeroBotanicalBackdrop';
 import { Button } from '@/components/ui/Button';
 import { LazySection } from '@/components/ui/LazySection';
+import { BedaPenyakitSection } from '@/components/public/BedaPenyakitSection';
+import { KebunKeWilayahSection } from '@/components/public/KebunKeWilayahSection';
+import { FaqSection } from '@/components/public/FaqSection';
 import { ExploreSection } from '@/components/public/ExploreSection';
 import { SiteFooter } from '@/components/public/SiteFooter';
 import { AmbientBackdrop } from '@/components/public/AmbientBackdrop';
@@ -35,7 +38,6 @@ const HERO_MORPH_VH = 0.9;
 
 export function LandingPage() {
   const pageRef = useRef<HTMLDivElement>(null);
-  const navbarWrapRef = useRef<HTMLDivElement>(null);
   const heroStageRef = useRef<HTMLDivElement>(null);
   const morphFrameRef = useRef<HTMLDivElement>(null);
   const heroLayerRef = useRef<HTMLDivElement>(null);
@@ -159,7 +161,7 @@ export function LandingPage() {
     ScrollTrigger.config({ ignoreMobileResize: true, limitCallbacks: true });
     gsap.ticker.lagSmoothing(500, 33);
 
-    // Smooth GSAP ScrollToPlugin handler for in-page hash links (#simulasi-3d, #jelajahi)
+    // Smooth GSAP ScrollToPlugin handler for in-page hash links (#simulasi-3d, #beda-penyakit)
     const onAnchorClick = (e: MouseEvent) => {
       const target = (e.target as HTMLElement | null)?.closest('a[href^="#"]');
       if (!target) return;
@@ -188,11 +190,12 @@ export function LandingPage() {
       return `inset(84px ${side}px 24px ${side}px round ${radius}px)`;
     };
 
+    const navbar = document.getElementById(PUBLIC_NAVBAR_ID);
     let navHidden = false;
     const syncNavbarVisibility = (shouldHide: boolean) => {
-      if (navHidden === shouldHide || !navbarWrapRef.current) return;
+      if (navHidden === shouldHide || !navbar) return;
       navHidden = shouldHide;
-      gsap.to(navbarWrapRef.current, {
+      gsap.to(navbar, {
         yPercent: shouldHide ? -130 : 0,
         opacity: shouldHide ? 0 : 1,
         duration: 0.32,
@@ -437,6 +440,11 @@ export function LandingPage() {
       root.removeEventListener('click', onAnchorClick);
       heroSplits.forEach((s) => s.revert());
       ctx.revert();
+      // The navbar is shared with the next page: never leave it hidden by the tunnel
+      if (navbar) {
+        gsap.killTweensOf(navbar);
+        gsap.set(navbar, { clearProps: 'transform,opacity' });
+      }
     };
   }, [triggerMount3D]);
 
@@ -445,13 +453,6 @@ export function LandingPage() {
 
   return (
     <div ref={pageRef} className="min-h-screen bg-[#F3F4F1] text-[#18231D]">
-      <div
-        ref={navbarWrapRef}
-        className="fixed top-0 inset-x-0 z-50 will-change-transform"
-      >
-        <PublicNavbar className="relative top-0" />
-      </div>
-
       {/* 1 & 2. Hero Zoom-In -> Scroll-Driven 3D Leaf Inspection Tunnel */}
       <div ref={heroStageRef} className="relative h-[680vh] sm:h-[760vh]">
         <div
@@ -479,7 +480,7 @@ export function LandingPage() {
                     progressRef={tunnelProgressRef}
                     activeSignalRef={desired3DActiveRef}
                     activeControllerRef={threeActiveCtrlRef}
-                    skipHref="#jelajahi"
+                    skipHref="#beda-penyakit"
                     onSeekProgress={seekTunnelProgress}
                     className="h-full w-full"
                   />
@@ -578,7 +579,28 @@ export function LandingPage() {
 
       <div className="relative isolate">
       <AmbientBackdrop />
-      {/* 3. Explore the other public pages (Lazy on Scroll) */}
+      {/* 3. Look-alike leaf quiz, continuing from the tunnel's symptom tour */}
+      <LazySection
+        id="beda-penyakit"
+        className="scroll-mt-20"
+        minHeight="760px"
+        rootMargin="240px 0px"
+        onReveal={refreshScrollTrigger}
+      >
+        <BedaPenyakitSection />
+      </LazySection>
+
+      {/* 4. Plant -> farm -> region impact */}
+      <LazySection minHeight="760px" rootMargin="240px 0px" onReveal={refreshScrollTrigger}>
+        <KebunKeWilayahSection />
+      </LazySection>
+
+      {/* 5. FAQ */}
+      <LazySection minHeight="640px" rootMargin="240px 0px" onReveal={refreshScrollTrigger}>
+        <FaqSection />
+      </LazySection>
+
+      {/* 6. Explore the other public pages (Lazy on Scroll) */}
       <LazySection
         id="jelajahi"
         className="scroll-mt-20"
@@ -589,7 +611,7 @@ export function LandingPage() {
         <ExploreSection />
       </LazySection>
 
-      {/* 4. Pre-Footer CTA & Structured Footer (Lazy on Scroll) */}
+      {/* 7. Structured Footer (Lazy on Scroll) */}
       <LazySection minHeight="360px" rootMargin="200px 0px" onReveal={refreshScrollTrigger}>
         <SiteFooter />
       </LazySection>
