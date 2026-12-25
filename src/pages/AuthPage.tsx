@@ -17,6 +17,7 @@ import { Alert } from '@/components/ui/Alert';
 import { useAuth } from '@/hooks/useAuth';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
 import { INDONESIA_AGRICULTURE_REGIONS } from '@/data/regions';
+import { FarmerAuthView } from './FarmerAuthView';
 import {
   clearRememberedCredentials,
   loadRememberedCredentials,
@@ -128,6 +129,26 @@ function resolveSafeRedirectPath(
 export function AuthPage({
   mode,
   portal = 'farmer',
+}: {
+  mode: AuthMode;
+  portal?: AuthPortal;
+}) {
+  const [searchParams] = useSearchParams();
+  const effectivePortal =
+    mode === 'forgot'
+      ? resolvePortalParam(searchParams.get('portal'), portal)
+      : portal;
+
+  if (effectivePortal === 'farmer') {
+    return <FarmerAuthView mode={mode} />;
+  }
+
+  return <PortalAuthPage mode={mode} portal={effectivePortal} />;
+}
+
+function PortalAuthPage({
+  mode,
+  portal = 'admin',
 }: {
   mode: AuthMode;
   portal?: AuthPortal;

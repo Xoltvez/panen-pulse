@@ -33,7 +33,6 @@ import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/services/supabase';
 import { getUserProfile, upsertUserProfile } from '@/services/profileService';
@@ -52,7 +51,6 @@ import {
   resetLocalPreferencesCache,
   saveUserPreferences,
   type DashboardTheme,
-  type PreferredWeatherProvider,
   type UserPreferences,
 } from '@/services/userPreferences';
 import { DISEASE_GUIDES } from '@/data/diseases';
@@ -823,30 +821,17 @@ export function SettingsPage() {
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#18231D]">
                     <CloudSun className="h-3.5 w-3.5 text-[#1D9A5C]" />
-                    Sumber Cuaca Default
+                    Sumber Cuaca Aktif
                   </label>
-                  <SelectDropdown
-                    ariaLabel="Sumber Cuaca Default"
-                    value={prefs.weatherProvider}
-                    onChange={(next) =>
-                      updatePreference(
-                        { weatherProvider: next as PreferredWeatherProvider },
-                        `Sumber cuaca default diubah ke ${next === 'bmkg' ? 'BMKG Open Data' : 'Open-Meteo'}.`
-                      )
-                    }
-                    className="w-full"
-                    options={[
-                      {
-                        value: 'open-meteo',
-                        label: 'Open-Meteo (Otomatis & Cepat)',
-                      },
-                      {
-                        value: 'bmkg',
-                        label: 'BMKG Open Data (Resmi Indonesia)',
-                      },
-                    ]}
-                    triggerClassName="h-10 w-full rounded-xl border border-[#E3E7DF] bg-[#F7F9F6] px-3 text-xs font-medium text-[#18231D]"
-                  />
+                  <div className="flex h-10 w-full items-center justify-between rounded-xl border border-[#CBEAD6] bg-[#F4FAF6] px-3.5 text-xs font-semibold text-[#174C38]">
+                    <span className="inline-flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-[#1D9A5C]" />
+                      BMKG Open Data (Resmi Indonesia)
+                    </span>
+                    <span className="text-[11px] font-medium text-[#5E6D64]">
+                      Aktif
+                    </span>
+                  </div>
                 </div>
 
                 <div>

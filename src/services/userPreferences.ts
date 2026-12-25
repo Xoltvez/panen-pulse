@@ -12,7 +12,7 @@ const PREFS_STORAGE_KEY = 'panenpulse_user_prefs_v1';
 export const USER_PREFERENCES_CHANGE_EVENT = 'panenpulse:user-prefs-changed';
 
 const DEFAULT_PREFERENCES: UserPreferences = {
-  weatherProvider: 'open-meteo',
+  weatherProvider: 'bmkg',
   humidityAlertThreshold: 80,
   reducedMotion: false,
   dashboardTheme: 'light',
@@ -25,8 +25,7 @@ export function loadUserPreferences(): UserPreferences {
     if (!raw) return { ...DEFAULT_PREFERENCES };
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     return {
-      weatherProvider:
-        parsed.weatherProvider === 'bmkg' ? 'bmkg' : 'open-meteo',
+      weatherProvider: 'bmkg',
       humidityAlertThreshold:
         parsed.humidityAlertThreshold === 75 ||
         parsed.humidityAlertThreshold === 80 ||

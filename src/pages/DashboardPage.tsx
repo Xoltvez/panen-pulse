@@ -29,8 +29,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBentoReveal } from "@/hooks/useBentoReveal";
 import {
   assessEnvironmentalDiseaseRisk,
-  fetchWeatherForCurrentDeviceLocation,
-  fetchWeatherForLocationName,
+  fetchBmkgWeatherForCurrentDeviceLocation,
+  fetchBmkgWeatherForLocationName,
 } from "@/services/weatherService";
 import { getCachedDiagnoses, listDiagnoses } from "@/services/diagnosisService";
 import { getCachedFarms, listFarms } from "@/services/farmService";
@@ -149,8 +149,8 @@ export function DashboardPage() {
     setWeather(null);
     setWeatherError(null);
     const request = targetLocation
-      ? fetchWeatherForLocationName(targetLocation)
-      : fetchWeatherForCurrentDeviceLocation();
+      ? fetchBmkgWeatherForLocationName(targetLocation)
+      : fetchBmkgWeatherForCurrentDeviceLocation();
 
     request
       .then((snapshot) => {
@@ -397,7 +397,7 @@ export function DashboardPage() {
             <>
               <span className="dashboard-weather-location">
                 <MapPin size={12} />
-                {weather.locationName}
+                <span className="truncate">{weather.locationName}</span>
                 <ChevronRight size={13} />
               </span>
               <div className="dashboard-weather-main">

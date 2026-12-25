@@ -22,35 +22,68 @@
 
 @media(max-width:1023px) {
   .sage-dock {
-    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:end;
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:end; gap:4px;
     position:fixed; bottom:max(12px,env(safe-area-inset-bottom)); left:12px; right:12px; z-index:40;
-    max-width:540px; margin-inline:auto; padding:9px 6px 8px; border:1px solid #ffffff;
-    border-radius:26px; background:rgba(250,253,249,.94);
-    box-shadow:0 12px 36px #174c3824,inset 0 1px 0 #fff;
+    max-width:540px; margin-inline:auto; padding:9px 8px 8px;
+    border:1px solid #c9d6c7;
+    border-radius:26px; background:rgba(252,254,251,.96);
+    box-shadow:0 16px 38px rgba(16,40,28,.2),0 4px 12px rgba(16,40,28,.08),inset 0 1px 0 rgba(255,255,255,.96);
   }
   @supports(backdrop-filter:blur(16px)) {
-    .sage-dock { background:rgba(250,253,249,.85); backdrop-filter:blur(16px) saturate(145%); -webkit-backdrop-filter:blur(16px) saturate(145%); }
+    .sage-dock { background:rgba(252,254,251,.88); backdrop-filter:blur(16px) saturate(145%); -webkit-backdrop-filter:blur(16px) saturate(145%); }
   }
-  .sage-dock>a,.sage-dock>button {
-    display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:5px;
+  .sage-dock>a:not(.dock-diagnosis),.sage-dock>button {
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    min-width:0; min-height:48px; padding:6px 3px 5px; border-radius:16px;
+    border:none; background:transparent; box-shadow:none;
+    color:#52665b; font-size:11px; line-height:1.2; font-weight:500;
+    -webkit-tap-highlight-color:transparent; transition:color .18s,background .18s,transform .18s;
+  }
+  .sage-dock>a:not(.dock-diagnosis):active,.sage-dock>button:active {
+    transform:scale(.95);
+    background:rgba(23,76,56,.06);
+  }
+  .sage-dock .dock-icon { display:grid; place-items:center; height:22px; }
+  .sage-dock>a:not(.dock-diagnosis)[aria-current=page],
+  .sage-dock>button[aria-expanded=true] {
+    color:#174c38; font-weight:700;
+    border:none; box-shadow:none;
+    background:rgba(29,154,92,.12);
+  }
+  .sage-dock .dock-diagnosis {
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
     min-width:0; min-height:48px; padding:2px; border-radius:16px;
-    color:#52665b; font-size:11px; line-height:1.25; font-weight:500;
-    -webkit-tap-highlight-color:transparent; transition:color .18s,transform .18s;
+    color:#174c38; font-size:11px; line-height:1.2; font-weight:700; gap:6px; position:relative;
+    -webkit-tap-highlight-color:transparent; transition:transform .18s;
   }
-  .sage-dock>a:active,.sage-dock>button:active { transform:scale(.95); }
-  .sage-dock .dock-icon { display:grid; place-items:center; height:24px; }
-  .sage-dock [aria-current=page] { color:#174c38; font-weight:700; }
-  .sage-dock .dock-diagnosis { color:#174c38; font-weight:700; gap:6px; position:relative; }
+  .sage-dock .dock-diagnosis:active { transform:scale(.95); }
   .sage-dock .dock-scan-glass {
     position:relative; display:grid; place-items:center; width:58px; height:58px; margin-top:-28px;
-    border:1px solid #ffffffc9; border-radius:21px; color:#fff;
+    border:1.5px solid rgba(255,255,255,.92); border-radius:21px; color:#fff;
     background:linear-gradient(145deg,#53b985 0%,#1d9a5c 40%,#174c38 100%);
-    box-shadow:0 7px 18px #174c3838,inset 0 1px 1px #ffffffb3,inset 0 -3px 7px #0b332d52,0 0 0 5px #f3f4f1;
+    box-shadow:0 8px 20px rgba(23,76,56,.28),inset 0 1px 1px #ffffffb3,inset 0 -3px 7px #0b332d52,0 0 0 4px #eff4ef;
     overflow:hidden; transition:transform .2s,box-shadow .2s;
   }
   .dock-scan-glass::before { content:''; position:absolute; inset:2px 3px 48%; border-radius:18px 18px 50% 50%; background:linear-gradient(#ffffff70,#ffffff08); pointer-events:none; }
   .dock-scan-glass svg { position:relative; filter:drop-shadow(0 1px 2px #174c3866); }
-  .sage-dock .dock-diagnosis[aria-current=page] .dock-scan-glass { box-shadow:0 8px 22px #174c3845,inset 0 1px 2px #ffffffcc,inset 0 -3px 7px #0b332d52,0 0 0 5px #e1efe6; }
+  .sage-dock .dock-diagnosis[aria-current=page] .dock-scan-glass { box-shadow:0 10px 24px rgba(23,76,56,.34),inset 0 1px 2px #ffffffcc,inset 0 -3px 7px #0b332d52,0 0 0 4px #dceee2; }
+  html[data-admin-theme="dark"] .sage-dock {
+    border-color:#2f4438; background:rgba(20,31,25,.92);
+    box-shadow:0 16px 40px rgba(0,0,0,.5),0 4px 12px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  html[data-admin-theme="dark"] .sage-dock>a:not(.dock-diagnosis),
+  html[data-admin-theme="dark"] .sage-dock>button {
+    border:none; background:transparent; box-shadow:none; color:#9fb2a7;
+  }
+  html[data-admin-theme="dark"] .sage-dock>a:not(.dock-diagnosis)[aria-current=page],
+  html[data-admin-theme="dark"] .sage-dock>button[aria-expanded=true] {
+    color:#b8e986; border:none; box-shadow:none;
+    background:rgba(184,233,134,.14);
+  }
+  html[data-admin-theme="dark"] .sage-dock .dock-diagnosis { color:#b8e986; }
+  html[data-admin-theme="dark"] .sage-dock .dock-scan-glass {
+    box-shadow:0 8px 20px rgba(0,0,0,.42),inset 0 1px 1px #ffffffb3,inset 0 -3px 7px #0b332d52,0 0 0 4px #141f19;
+  }
   .sage-app main { padding-bottom:calc(124px + env(safe-area-inset-bottom)); scroll-padding-bottom:124px; }
   .sage-app main :is(input,select,textarea) { font-size:16px; }
 }
