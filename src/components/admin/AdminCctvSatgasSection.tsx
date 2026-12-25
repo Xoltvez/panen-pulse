@@ -729,10 +729,10 @@ export function AdminCctvSatgasSection({
       <div className="grid gap-3.5 lg:grid-cols-12 lg:flex-1 lg:min-h-0">
         {/* LEFT PANEL: Tabs (Blok Tanaman | Satgas AI | Perangkat | Aktivitas) */}
         <div className="lg:col-span-4 xl:col-span-4 flex flex-col rounded-[24px] border border-white/95 bg-white p-4 shadow-[0_18px_42px_-18px_rgba(16,44,32,0.16)] lg:min-h-0">
-          {/* Underline Tab Bar — all 4 tabs cleanly visible without clipping */}
+          {/* Underline Tab Bar — flexible natural widths so all 4 tabs incl. Satgas (4) read completely */}
           <div
             role="tablist"
-            className="grid grid-cols-4 gap-1 border-b border-[#E9EFEA] pb-2 shrink-0"
+            className="flex items-center justify-between gap-1 border-b border-[#E9EFEA] pb-2 shrink-0"
           >
             {(
               [
@@ -754,7 +754,7 @@ export function AdminCctvSatgasSection({
                   aria-selected={active}
                   onClick={() => setLeftTab(t.id)}
                   className={cn(
-                    'relative truncate px-1.5 py-1.5 text-center text-[11.5px] font-semibold transition-colors cursor-pointer rounded-lg',
+                    'relative whitespace-nowrap px-2 py-1.5 text-center text-[11.5px] font-semibold transition-colors cursor-pointer rounded-lg',
                     active
                       ? 'text-[#102C20] bg-[#EFF7F2]'
                       : 'text-[#7A8A81] hover:text-[#18231E]'
