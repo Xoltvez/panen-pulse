@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
+
+/** Lets a page (e.g. the landing tunnel) reach the shared navbar without re-rendering it. */
+export const PUBLIC_NAVBAR_ID = 'public-navbar';
 
 const mobileNavListVariants: Variants = {
   hidden: {},
@@ -40,9 +43,18 @@ const barTransition = {
   ease: [0.22, 1, 0.36, 1] as const,
 };
 
-export function PublicNavbar({ className }: { className?: string }) {
+/** Mounted once in App, above the page transition, so it stays put while pages change. */
+export function PublicNavbar() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // The navbar outlives each page, so close the mobile menu on any navigation (logo, back button)
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setMobileOpen(false);
+  }
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -55,10 +67,8 @@ export function PublicNavbar({ className }: { className?: string }) {
 
   return (
     <header
-      className={cn(
-        'sticky top-0 z-40 w-full border-b border-[#E4E7E0]/80 bg-white/90 shadow-[0_8px_24px_-16px_rgba(16,36,26,0.18)] backdrop-blur-md',
-        className
-      )}
+      id={PUBLIC_NAVBAR_ID}
+      className="fixed inset-x-0 top-0 z-50 border-b border-[#E4E7E0]/80 bg-white/90 shadow-[0_8px_24px_-16px_rgba(16,36,26,0.18)] backdrop-blur-md"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-2">

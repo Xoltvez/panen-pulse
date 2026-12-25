@@ -17,6 +17,10 @@ import { motion } from "framer-motion";
 import { AuthProvider } from "@/hooks/AuthProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { PersistentAppChrome } from "@/components/layout/AppShell";
+import {
+  PUBLIC_NAV_LINKS,
+  PublicNavbar,
+} from "@/components/layout/PublicNavbar";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { SuperAdminShell } from "@/components/layout/SuperAdminShell";
 import {
@@ -227,6 +231,12 @@ const FARMER_CHROME_PREFIXES = [
   "/settings",
 ];
 
+/** Public site pages that share the persistent navbar (auth pages have their own layout). */
+function isPublicSitePath(pathname: string) {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return PUBLIC_NAV_LINKS.some((link) => link.to === normalized);
+}
+
 function RouteFallback() {
   return (
     <div role="status" aria-live="polite" className="min-h-[60vh] space-y-5 bg-[#F3F4F1] py-2">
@@ -239,6 +249,14 @@ function RouteFallback() {
           <div className="h-56 rounded-3xl border border-[#E6E8E3] bg-white" />
         </div>
       </div>
+    </div>
+  );
+}
+
+function PublicRouteFallback() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
+      <RouteFallback />
     </div>
   );
 }
@@ -324,6 +342,7 @@ function AppRoutes() {
       location.pathname === prefix ||
       location.pathname.startsWith(`${prefix}/`),
   );
+  const isPublicSiteRoute = isPublicSitePath(location.pathname);
   const isThemedDashboardRoute =
     isSuperAdminRoute || isAdminRoute || isFarmerChromeRoute;
 
@@ -342,11 +361,27 @@ function AppRoutes() {
     };
   }, [isThemedDashboardRoute]);
 
-  useEffect(() => {
+  // Before paint, so the incoming page never flashes at the previous page's scroll position
+  useLayoutEffect(() => {
     if (!location.hash) {
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }
   }, [location.pathname, location.hash]);
+
+  // Fetch the other public pages ahead of time so navbar clicks switch without waiting
+  useEffect(() => {
+    if (!isPublicSiteRoute) return;
+    const { connection } = navigator as Navigator & {
+      connection?: { saveData?: boolean };
+    };
+    if (connection?.saveData) return;
+    const timer = window.setTimeout(() => {
+      // A failed prefetch is harmless: the lazy route retries on navigation
+      import("@/pages/PublicInfoPages").catch(() => {});
+      import("@/pages/LandingPage").catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [isPublicSiteRoute]);
 
   // Dedicated Super Admin Portal (isolated from Farmer & Dinas/PPL Portals)
   if (isSuperAdminRoute) {
@@ -471,46 +506,53 @@ function AppRoutes() {
 
   if (!isFarmerChromeRoute) {
     return (
-      <RouteErrorBoundary resetKey={location.pathname}>
-        <Suspense fallback={<RouteFallback />}>
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.16, ease: "easeOut" }}
+      <>
+        {isPublicSiteRoute && <PublicNavbar />}
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense
+            fallback={
+              isPublicSiteRoute ? <PublicRouteFallback /> : <RouteFallback />
+            }
           >
-            <Routes location={location}>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/solusi" element={<SolusiPage />} />
-              <Route path="/cara-kerja" element={<CaraKerjaPage />} />
-              <Route path="/info-penyakit" element={<InfoPenyakitPage />} />
-              <Route path="/edukasi" element={<EdukasiPage />} />
-              <Route path="/cuaca" element={<CuacaPage />} />
-              <Route
-                path="/login"
-                element={<AuthPage mode="login" portal="farmer" />}
-              />
-              <Route
-                path="/admin/login"
-                element={<AuthPage mode="login" portal="admin" />}
-              />
-              <Route
-                path="/super-admin/login"
-                element={<AuthPage mode="login" portal="super_admin" />}
-              />
-              <Route
-                path="/register"
-                element={<AuthPage mode="register" portal="farmer" />}
-              />
-              <Route
-                path="/forgot-password"
-                element={<AuthPage mode="forgot" />}
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </motion.div>
-        </Suspense>
-      </RouteErrorBoundary>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+            >
+              <Routes location={location}>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/solusi" element={<SolusiPage />} />
+                <Route path="/cara-kerja" element={<CaraKerjaPage />} />
+                <Route path="/info-penyakit" element={<InfoPenyakitPage />} />
+                <Route path="/edukasi" element={<EdukasiPage />} />
+                <Route path="/cuaca" element={<CuacaPage />} />
+                <Route
+                  path="/login"
+                  element={<AuthPage mode="login" portal="farmer" />}
+                />
+                <Route
+                  path="/admin/login"
+                  element={<AuthPage mode="login" portal="admin" />}
+                />
+                <Route
+                  path="/super-admin/login"
+                  element={<AuthPage mode="login" portal="super_admin" />}
+                />
+                <Route
+                  path="/register"
+                  element={<AuthPage mode="register" portal="farmer" />}
+                />
+                <Route
+                  path="/forgot-password"
+                  element={<AuthPage mode="forgot" />}
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </motion.div>
+          </Suspense>
+        </RouteErrorBoundary>
+      </>
     );
   }
 
