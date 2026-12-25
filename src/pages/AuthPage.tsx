@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
 import { useAuth } from '@/hooks/useAuth';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
+import { recordAuthSecurityEvent } from '@/services/siteAnalyticsService';
 import { INDONESIA_AGRICULTURE_REGIONS } from '@/data/regions';
 import { FarmerAuthView } from './FarmerAuthView';
 import {
@@ -357,11 +358,33 @@ function PortalAuthPage({
     setIsSubmitting(true);
     try {
       if (mode === 'login') {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data: authData, error } = await supabase.auth.signInWithPassword({
           email: trimmedEmail,
           password,
         });
-        if (error) throw error;
+        if (error) {
+          void recordAuthSecurityEvent({
+            email: trimmedEmail,
+            actorName: trimmedEmail,
+            actorRole: effectivePortal,
+            portal: effectivePortal,
+            eventType: 'login_failed',
+            details: error.message,
+          });
+          throw error;
+        }
+        void recordAuthSecurityEvent({
+          userId: authData.user?.id ?? null,
+          email: trimmedEmail,
+          actorName:
+            (typeof authData.user?.user_metadata?.full_name === 'string' &&
+              authData.user.user_metadata.full_name) ||
+            trimmedEmail,
+          actorRole: effectivePortal,
+          portal: effectivePortal,
+          eventType: 'login_success',
+          details: `Masuk via ${portalMeta.loginPath}`,
+        });
 
         if (rememberMe) {
           await saveRememberedCredentials(trimmedEmail, password);

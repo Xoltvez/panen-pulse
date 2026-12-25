@@ -332,10 +332,12 @@ html[data-admin-theme="dark"] .bg-\[\#CBD5CE\] {
   background-color: #24352c;
 }
 
-/* 4. Semantic Tinted Surfaces (Green / Teal / Blue / Indigo / Amber / Red) */
+/* 4. Semantic Tinted Surfaces (Green / Teal / Blue / Indigo / Purple / Amber / Red) */
 html[data-admin-theme="dark"] .bg-\[\#E8F5EE\],
 html[data-admin-theme="dark"] .bg-\[\#E6F7EE\],
+html[data-admin-theme="dark"] .bg-\[\#E6F5EC\],
 html[data-admin-theme="dark"] .bg-\[\#EAF4EE\],
+html[data-admin-theme="dark"] .bg-\[\#EFF8F2\],
 html[data-admin-theme="dark"] .bg-\[\#ECFDF5\],
 html[data-admin-theme="dark"] .bg-\[\#F4FAF6\],
 html[data-admin-theme="dark"] .bg-\[\#F4FBF6\],
@@ -350,7 +352,9 @@ html[data-admin-theme="dark"] .bg-\[\#E7F6F5\] {
   background-color: rgba(20, 184, 166, 0.16);
 }
 
-html[data-admin-theme="dark"] .bg-\[\#EBF4FD\] {
+html[data-admin-theme="dark"] .bg-\[\#EBF4FD\],
+html[data-admin-theme="dark"] .bg-\[\#E6F2FF\],
+html[data-admin-theme="dark"] .bg-\[\#E6F4FE\] {
   background-color: rgba(59, 130, 246, 0.16);
 }
 
@@ -358,16 +362,22 @@ html[data-admin-theme="dark"] .bg-\[\#EEF0FD\] {
   background-color: rgba(99, 102, 241, 0.18);
 }
 
+html[data-admin-theme="dark"] .bg-\[\#F3E8FF\] {
+  background-color: rgba(168, 85, 247, 0.18);
+}
+
 html[data-admin-theme="dark"] .bg-\[\#FFFBF2\],
 html[data-admin-theme="dark"] .bg-\[\#FFFBEB\],
 html[data-admin-theme="dark"] .bg-\[\#FEF5E6\],
+html[data-admin-theme="dark"] .bg-\[\#FEF3C7\],
 html[data-admin-theme="dark"] .bg-\[\#FBF8F5\] {
-  background-color: rgba(217, 154, 53, 0.14);
+  background-color: rgba(217, 154, 53, 0.16);
 }
 
 html[data-admin-theme="dark"] .bg-\[\#FEF2F2\],
 html[data-admin-theme="dark"] .bg-\[\#FEF2F2\]\/60,
 html[data-admin-theme="dark"] .bg-\[\#FDECEC\],
+html[data-admin-theme="dark"] .bg-\[\#FEE2E2\],
 html[data-admin-theme="dark"] .bg-\[\#C53929\]\/10,
 html[data-admin-theme="dark"] .bg-\[\#C53929\]\/5 {
   background-color: rgba(214, 91, 88, 0.16);
@@ -414,6 +424,24 @@ html[data-admin-theme="dark"] .from-\[\#FEFEF4\] {
     0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
+/* Pastel KPI icon tiles -> sleek dark translucent jewel tiles */
+html[data-admin-theme="dark"] .from-\[\#E6F5EC\] {
+  background-image: linear-gradient(135deg, rgba(29, 154, 92, 0.24) 0%, rgba(23, 76, 56, 0.32) 100%);
+}
+html[data-admin-theme="dark"] .from-\[\#E6F2FF\],
+html[data-admin-theme="dark"] .from-\[\#E6F4FE\] {
+  background-image: linear-gradient(135deg, rgba(59, 130, 246, 0.24) 0%, rgba(29, 78, 216, 0.28) 100%);
+}
+html[data-admin-theme="dark"] .from-\[\#F3E8FF\] {
+  background-image: linear-gradient(135deg, rgba(168, 85, 247, 0.24) 0%, rgba(109, 40, 217, 0.28) 100%);
+}
+html[data-admin-theme="dark"] .from-\[\#FEF3C7\] {
+  background-image: linear-gradient(135deg, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.28) 100%);
+}
+html[data-admin-theme="dark"] .from-\[\#FEE2E2\] {
+  background-image: linear-gradient(135deg, rgba(239, 68, 68, 0.24) 0%, rgba(185, 28, 28, 0.28) 100%);
+}
+
 /* 6. Borders */
 html[data-admin-theme="dark"] .border-white,
 html[data-admin-theme="dark"] .border-white\/90,
@@ -447,6 +475,7 @@ html[data-admin-theme="dark"] .border-\[\#BFE4CE\],
 html[data-admin-theme="dark"] .border-\[\#CBE0D2\],
 html[data-admin-theme="dark"] .border-\[\#CBE4D2\],
 html[data-admin-theme="dark"] .border-\[\#CBEAD6\],
+html[data-admin-theme="dark"] .border-\[\#CBEAD7\],
 html[data-admin-theme="dark"] .border-\[\#174C38\]\/15,
 html[data-admin-theme="dark"] .border-\[\#174C38\]\/20,
 html[data-admin-theme="dark"] .border-\[\#174C38\]\/30,
@@ -480,6 +509,7 @@ html[data-admin-theme="dark"] .text-\[\#45544B\] {
   color: #edf3ee;
 }
 
+html[data-admin-theme="dark"] .text-\[\#4E5E55\],
 html[data-admin-theme="dark"] .text-\[\#526058\],
 html[data-admin-theme="dark"] .text-\[\#5C6660\],
 html[data-admin-theme="dark"] .text-\[\#5E6862\],
@@ -525,6 +555,10 @@ html[data-admin-theme="dark"] .text-\[\#336098\] {
 
 html[data-admin-theme="dark"] .text-\[\#4338CA\] {
   color: #a5b4fc;
+}
+
+html[data-admin-theme="dark"] .text-\[\#6D28D9\] {
+  color: #c4b5fd;
 }
 
 /* Warning / Danger text brightened */

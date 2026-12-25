@@ -23,6 +23,7 @@ import {
 } from "@/components/layout/PublicNavbar";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { SuperAdminShell } from "@/components/layout/SuperAdminShell";
+import { SiteTelemetryTracker } from "@/components/layout/SiteTelemetryTracker";
 import {
   applyDashboardThemeToDocument,
   loadUserPreferences,
@@ -415,6 +416,14 @@ function AppRoutes() {
                   element={<SuperAdminPage section="overview" />}
                 />
                 <Route
+                  path="/super-admin/map"
+                  element={<SuperAdminPage section="map" />}
+                />
+                <Route
+                  path="/super-admin/analytics"
+                  element={<SuperAdminPage section="analytics" />}
+                />
+                <Route
                   path="/super-admin/users"
                   element={<SuperAdminPage section="users" />}
                 />
@@ -598,6 +607,7 @@ export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <SiteTelemetryTracker />
         <AppRoutes />
       </BrowserRouter>
     </AuthProvider>

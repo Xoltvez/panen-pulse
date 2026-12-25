@@ -16,6 +16,7 @@ import {
   TOMATO_DISEASE_CLASSES,
   type AdminAuditCategory,
   type AdminAuditLogItem,
+  type AdminFarmDirectoryItem,
   type AdminFarmerItem,
   type AgriculturalAgencyItem,
   type ModelMetadata,
@@ -34,6 +35,7 @@ export interface SuperAdminDashboardBundle {
   mode: 'live' | 'demo';
   users: AdminFarmerItem[];
   agencies: AgriculturalAgencyItem[];
+  farms: AdminFarmDirectoryItem[];
   modelVersions: ModelVersionRecord[];
   auditLogs: AdminAuditLogItem[];
   totalFarms: number;
@@ -41,6 +43,29 @@ export interface SuperAdminDashboardBundle {
   activeBroadcastsCount: number;
   schemaNotice: string | null;
   fetchedAt: string;
+}
+
+interface RawNationalFarm {
+  id: string;
+  user_id: string;
+  name: string;
+  location: string;
+  notes: string | null;
+  created_at: string;
+}
+
+interface RawNationalDiagnosis {
+  id: string;
+  user_id: string;
+  farm_id: string | null;
+  predicted_class: TomatoDiseaseClass;
+}
+
+interface RawNationalWeather {
+  farm_id: string;
+  temperature_c: number;
+  relative_humidity: number;
+  observed_at: string;
 }
 
 interface RawProfile {
@@ -301,6 +326,97 @@ function seedDemoUsers(
   }));
 }
 
+function buildNationalFarmDirectory(params: {
+  rawFarms: RawNationalFarm[];
+  ownerNameByUserId: Map<string, string>;
+  diagnoses: Array<{
+    farmId: string | null;
+    predictedClass: TomatoDiseaseClass;
+  }>;
+  latestWeatherByFarmId: Map<
+    string,
+    { temperatureC: number; relativeHumidity: number; observedAt: string }
+  >;
+}): AdminFarmDirectoryItem[] {
+  const { rawFarms, ownerNameByUserId, diagnoses, latestWeatherByFarmId } =
+    params;
+
+  return rawFarms
+    .map((farm) => {
+      const farmScans = diagnoses.filter((d) => d.farmId === farm.id);
+      const totalScans = farmScans.length;
+      const healthyScans = farmScans.filter(
+        (d) => d.predictedClass === 'Healthy'
+      ).length;
+      const diseasedScans = totalScans - healthyScans;
+
+      const diseaseCounts = new Map<
+        Exclude<TomatoDiseaseClass, 'Healthy'>,
+        number
+      >();
+      let hasLateBlight = false;
+      farmScans.forEach((d) => {
+        if (d.predictedClass !== 'Healthy') {
+          if (d.predictedClass === 'Late Blight') hasLateBlight = true;
+          diseaseCounts.set(
+            d.predictedClass,
+            (diseaseCounts.get(d.predictedClass) ?? 0) + 1
+          );
+        }
+      });
+
+      let dominantDisease: Exclude<TomatoDiseaseClass, 'Healthy'> | null = null;
+      let topCount = 0;
+      diseaseCounts.forEach((cnt, cls) => {
+        if (cnt > topCount) {
+          topCount = cnt;
+          dominantDisease = cls;
+        }
+      });
+
+      const diseasedRatio = totalScans > 0 ? diseasedScans / totalScans : 0;
+      let riskLevel: AdminFarmDirectoryItem['riskLevel'] = 'belum_dipindai';
+      if (totalScans > 0) {
+        if (diseasedScans >= 2 || hasLateBlight || diseasedRatio >= 0.45) {
+          riskLevel = 'kritis';
+        } else if (diseasedScans > 0) {
+          riskLevel = 'waspada';
+        } else {
+          riskLevel = 'sehat';
+        }
+      }
+
+      const weather = latestWeatherByFarmId.get(farm.id);
+
+      return {
+        id: farm.id,
+        name: farm.name,
+        location: farm.location || 'Indonesia',
+        ownerId: farm.user_id,
+        ownerName: ownerNameByUserId.get(farm.user_id) ?? 'Petani PANENPULSE',
+        notes: farm.notes,
+        createdAt: farm.created_at,
+        totalScans,
+        healthyScans,
+        diseasedScans,
+        dominantDisease,
+        riskLevel,
+        latestTemperatureC: weather?.temperatureC ?? null,
+        latestHumidity: weather?.relativeHumidity ?? null,
+        latestWeatherAt: weather?.observedAt ?? null,
+      };
+    })
+    .sort((a, b) => {
+      const rank: Record<AdminFarmDirectoryItem['riskLevel'], number> = {
+        kritis: 0,
+        waspada: 1,
+        sehat: 2,
+        belum_dipindai: 3,
+      };
+      return rank[a.riskLevel] - rank[b.riskLevel] || b.totalScans - a.totalScans;
+    });
+}
+
 export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboardBundle> {
   if (isDemoSuperAdminActive()) {
     const demoFarms = listDemoFarms();
@@ -314,10 +430,31 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
       []
     );
 
+    const ownerNameByUserId = new Map<string, string>();
+    users.forEach((u) => ownerNameByUserId.set(u.id, u.fullName));
+
+    const farms = buildNationalFarmDirectory({
+      rawFarms: demoFarms.map((f) => ({
+        id: f.id,
+        user_id: f.userId,
+        name: f.name,
+        location: f.location,
+        notes: f.notes ?? null,
+        created_at: f.createdAt,
+      })),
+      ownerNameByUserId,
+      diagnoses: demoDiagnoses.map((d) => ({
+        farmId: d.farmId ?? null,
+        predictedClass: d.predictedClass,
+      })),
+      latestWeatherByFarmId: new Map(),
+    });
+
     return {
       mode: 'demo',
       users,
       agencies,
+      farms,
       modelVersions,
       auditLogs,
       totalFarms: demoFarms.length,
@@ -338,6 +475,7 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
     profilesRes,
     farmsRes,
     diagnosesRes,
+    weatherRes,
     modelsRes,
     auditRes,
     broadcastsRes,
@@ -349,8 +487,20 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
         'id, full_name, default_location, role, assigned_region, created_at, updated_at'
       )
       .order('created_at', { ascending: false }),
-    supabase.from('farms').select('id, user_id'),
-    supabase.from('diagnoses').select('id, user_id'),
+    supabase
+      .from('farms')
+      .select('id, user_id, name, location, notes, created_at')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('diagnoses')
+      .select('id, user_id, farm_id, predicted_class')
+      .order('created_at', { ascending: false })
+      .limit(400),
+    supabase
+      .from('weather_logs')
+      .select('farm_id, temperature_c, relative_humidity, observed_at')
+      .order('observed_at', { ascending: false })
+      .limit(200),
     supabase
       .from('model_versions')
       .select('*')
@@ -422,11 +572,11 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
     }));
   }
 
-  const farmRows = (farmsRes.data ?? []) as Array<{ id: string; user_id: string }>;
-  const diagRows = (diagnosesRes.data ?? []) as Array<{
-    id: string;
-    user_id: string;
-  }>;
+  const farmRows = (farmsRes.data ?? []) as RawNationalFarm[];
+  const diagRows = (diagnosesRes.data ?? []) as RawNationalDiagnosis[];
+  const weatherRows = (!weatherRes.error
+    ? (weatherRes.data ?? [])
+    : []) as RawNationalWeather[];
 
   const farmCountByUser = new Map<string, number>();
   farmRows.forEach((f) =>
@@ -437,17 +587,46 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
     diagCountByUser.set(d.user_id, (diagCountByUser.get(d.user_id) ?? 0) + 1)
   );
 
-  const users: AdminFarmerItem[] = rawProfiles.map((p) => ({
-    id: p.id,
-    fullName: p.full_name?.trim() || 'Belum mengisi nama',
-    defaultLocation: p.default_location?.trim() || 'Belum diatur',
-    role: normalizeRole(p.role),
-    assignedRegion: p.assigned_region ?? null,
-    farmCount: farmCountByUser.get(p.id) ?? 0,
-    diagnosisCount: diagCountByUser.get(p.id) ?? 0,
-    createdAt: p.created_at,
-    updatedAt: p.updated_at,
-  }));
+  const latestWeatherByFarmId = new Map<
+    string,
+    { temperatureC: number; relativeHumidity: number; observedAt: string }
+  >();
+  weatherRows.forEach((w) => {
+    if (!latestWeatherByFarmId.has(w.farm_id)) {
+      latestWeatherByFarmId.set(w.farm_id, {
+        temperatureC: Number(w.temperature_c),
+        relativeHumidity: Number(w.relative_humidity),
+        observedAt: w.observed_at,
+      });
+    }
+  });
+
+  const ownerNameByUserId = new Map<string, string>();
+  const users: AdminFarmerItem[] = rawProfiles.map((p) => {
+    const fullName = p.full_name?.trim() || 'Belum mengisi nama';
+    ownerNameByUserId.set(p.id, fullName);
+    return {
+      id: p.id,
+      fullName,
+      defaultLocation: p.default_location?.trim() || 'Belum diatur',
+      role: normalizeRole(p.role),
+      assignedRegion: p.assigned_region ?? null,
+      farmCount: farmCountByUser.get(p.id) ?? 0,
+      diagnosisCount: diagCountByUser.get(p.id) ?? 0,
+      createdAt: p.created_at,
+      updatedAt: p.updated_at,
+    };
+  });
+
+  const farms = buildNationalFarmDirectory({
+    rawFarms: farmRows,
+    ownerNameByUserId,
+    diagnoses: diagRows.map((d) => ({
+      farmId: d.farm_id,
+      predictedClass: d.predicted_class,
+    })),
+    latestWeatherByFarmId,
+  });
 
   const modelVersions: ModelVersionRecord[] = (
     (modelsRes.data ?? []) as RawModelVersion[]
@@ -473,6 +652,7 @@ export async function fetchSuperAdminDashboardData(): Promise<SuperAdminDashboar
     mode: 'live',
     users,
     agencies,
+    farms,
     modelVersions,
     auditLogs,
     totalFarms: farmRows.length,
@@ -928,6 +1108,21 @@ export function subscribeSuperAdminRealtime(onChange: () => void): () => void {
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'admin_audit_logs' },
+          trigger
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'farms' },
+          trigger
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'diagnoses' },
+          trigger
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'agricultural_agencies' },
           trigger
         )
         .subscribe()

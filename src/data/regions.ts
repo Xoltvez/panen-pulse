@@ -355,6 +355,74 @@ export function buildRegionalBoundary(params: {
   };
 }
 
+export const INDONESIA_NATIONAL_CENTER: RegionMapCenter = {
+  lat: -2.4,
+  lng: 117.6,
+  zoom: 4.35,
+  label: 'Seluruh Indonesia',
+};
+
+/**
+ * Generates the national Indonesian archipelago jurisdiction perimeter (Sabang to Merauke,
+ * Miangas to Rote) with clean geographic sector grid lines for Super Admin 3D mapping.
+ */
+export function buildNationalIndonesiaBoundary(): RegionBoundaryData {
+  // Smooth clockwise archipelago perimeter enclosing Sumatra, Java, Kalimantan, Sulawesi,
+  // Bali-Nusa Tenggara, Maluku, and Papua
+  const ring: Array<[number, number]> = [
+    [94.9, 6.0],
+    [104.5, 5.8],
+    [118.5, 5.5],
+    [127.8, 5.2],
+    [141.1, 1.5],
+    [141.1, -9.4],
+    [134.5, -10.2],
+    [123.5, -11.1],
+    [114.8, -9.8],
+    [105.0, -8.4],
+    [95.0, -1.8],
+    [94.9, 6.0],
+  ];
+
+  const gridLines: Array<Array<[number, number]>> = [
+    // Equator & southern latitude bands
+    [
+      [95.0, 0.0],
+      [141.1, 0.0],
+    ],
+    [
+      [98.0, -5.5],
+      [141.1, -5.5],
+    ],
+    // Longitudinal Nusantara bands (WIB / WITA / WIT)
+    [
+      [105.0, -8.4],
+      [105.0, 5.8],
+    ],
+    [
+      [115.0, -9.8],
+      [115.0, 5.6],
+    ],
+    [
+      [125.0, -10.9],
+      [125.0, 5.3],
+    ],
+    [
+      [135.0, -10.1],
+      [135.0, 3.2],
+    ],
+  ];
+
+  return {
+    ring,
+    bounds: [
+      [94.9, -11.1],
+      [141.1, 6.0],
+    ],
+    gridLines,
+  };
+}
+
 /**
  * Deterministically places a farm near its matched regency center when GPS coordinates
  * are not stored directly on the farm row, ensuring markers never stack on top of each other.
