@@ -729,17 +729,17 @@ export function AdminCctvSatgasSection({
       <div className="grid gap-3.5 lg:grid-cols-12 lg:flex-1 lg:min-h-0">
         {/* LEFT PANEL: Tabs (Blok Tanaman | Satgas AI | Perangkat | Aktivitas) */}
         <div className="lg:col-span-4 xl:col-span-4 flex flex-col rounded-[24px] border border-white/95 bg-white p-4 shadow-[0_18px_42px_-18px_rgba(16,44,32,0.16)] lg:min-h-0">
-          {/* Underline Tab Bar matching Reference Image */}
+          {/* Underline Tab Bar — all 4 tabs cleanly visible without clipping */}
           <div
             role="tablist"
-            className="flex items-center gap-1 border-b border-[#E9EFEA] pb-2 shrink-0 overflow-x-auto [scrollbar-width:none]"
+            className="grid grid-cols-4 gap-1 border-b border-[#E9EFEA] pb-2 shrink-0"
           >
             {(
               [
-                { id: 'plant', label: 'Blok Tanaman' },
+                { id: 'plant', label: 'Blok' },
                 {
                   id: 'satgas',
-                  label: `Satgas AI${satgasTasks.length > 0 ? ` (${satgasTasks.length})` : ''}`,
+                  label: `Satgas${satgasTasks.length > 0 ? ` (${satgasTasks.length})` : ''}`,
                 },
                 { id: 'device', label: 'Kamera' },
                 { id: 'activity', label: 'Log' },
@@ -754,7 +754,7 @@ export function AdminCctvSatgasSection({
                   aria-selected={active}
                   onClick={() => setLeftTab(t.id)}
                   className={cn(
-                    'relative shrink-0 px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer rounded-lg',
+                    'relative truncate px-1.5 py-1.5 text-center text-[11.5px] font-semibold transition-colors cursor-pointer rounded-lg',
                     active
                       ? 'text-[#102C20] bg-[#EFF7F2]'
                       : 'text-[#7A8A81] hover:text-[#18231E]'
@@ -1345,9 +1345,9 @@ export function AdminCctvSatgasSection({
             )}
           </AnimatePresence>
 
-          {/* TOP-LEFT HUD: Analytic | CCTV Segmented Pill + Live REC Badge */}
-          <div className="absolute left-3.5 top-3.5 z-20 flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-2xl border border-white/20 bg-black/45 p-1 backdrop-blur-xl shadow-lg">
+          {/* TOP-LEFT HUD: Analytic | CCTV Segmented Pill stacked cleanly above Live REC Badge (never touches right inspector!) */}
+          <div className="absolute left-3.5 top-3.5 z-20 flex flex-col items-start gap-1.5">
+            <div className="inline-flex items-center rounded-2xl border border-white/20 bg-black/48 p-1 backdrop-blur-xl shadow-lg">
               <button
                 type="button"
                 onClick={() => setViewMode('analytic')}
@@ -1374,14 +1374,14 @@ export function AdminCctvSatgasSection({
               </button>
             </div>
 
-            <div className="hidden sm:inline-flex items-center gap-2 rounded-2xl border border-white/18 bg-black/48 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-black/52 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-xl">
               <span className="h-2 w-2 animate-pulse rounded-full bg-red-500 shadow-[0_0_8px_#EF4444]" />
               <span className="font-mono">
                 {cameraSource === 'webcam'
                   ? 'LIVE WEBCAM'
                   : `${cameraSource.toUpperCase()} · SIMULASI`}
               </span>
-              <span className="text-white/50">|</span>
+              <span className="text-white/45">|</span>
               <span className="font-mono text-emerald-200">{clockText}</span>
             </div>
           </div>
