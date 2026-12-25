@@ -75,6 +75,11 @@ interface WeatherPreset {
   wetness: number;
   lampColor: THREE.Color;
   reflSky: THREE.Color;
+  sunDiscOpacity: number;
+  sunVisualY: number;
+  sunHaloColor: THREE.Color;
+  mountainNear: THREE.Color;
+  mountainFar: THREE.Color;
 }
 
 const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
@@ -87,7 +92,7 @@ const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
     cloudTint: new THREE.Color('#FFFFFF'),
     cloudEmissive: new THREE.Color('#EAF4FC'),
     cloudEmissiveIntensity: 0.58,
-    farCloudOpacity: 0.56,
+    farCloudOpacity: 0.42,
     sunColor: new THREE.Color('#FFF0D2'),
     sunIntensity: 1.82,
     sunPos: new THREE.Vector3(5.5, 11.5, 5.2),
@@ -109,6 +114,11 @@ const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
     wetness: 0,
     lampColor: new THREE.Color('#FFF8E6'),
     reflSky: new THREE.Color('#9FD2F2'),
+    sunDiscOpacity: 0.96,
+    sunVisualY: 23,
+    sunHaloColor: new THREE.Color('#FFEFC2'),
+    mountainNear: new THREE.Color('#66997A'),
+    mountainFar: new THREE.Color('#8FB3BC'),
   },
   senja: {
     bg: new THREE.Color('#F2BE8B'),
@@ -119,7 +129,7 @@ const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
     cloudTint: new THREE.Color('#FFD3A8'),
     cloudEmissive: new THREE.Color('#F2A56B'),
     cloudEmissiveIntensity: 0.54,
-    farCloudOpacity: 0.62,
+    farCloudOpacity: 0.48,
     sunColor: new THREE.Color('#FFAE64'),
     sunIntensity: 2.05,
     sunPos: new THREE.Vector3(9.5, 5.2, -3.5),
@@ -141,6 +151,11 @@ const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
     wetness: 0.08,
     lampColor: new THREE.Color('#FFE4A8'),
     reflSky: new THREE.Color('#F5B880'),
+    sunDiscOpacity: 1.0,
+    sunVisualY: 11.5,
+    sunHaloColor: new THREE.Color('#FFB26B'),
+    mountainNear: new THREE.Color('#7A6C5D'),
+    mountainFar: new THREE.Color('#BA8E7B'),
   },
   hujan: {
     bg: new THREE.Color('#78909C'),
@@ -151,7 +166,7 @@ const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
     cloudTint: new THREE.Color('#8DA0AA'),
     cloudEmissive: new THREE.Color('#526470'),
     cloudEmissiveIntensity: 0.36,
-    farCloudOpacity: 0.76,
+    farCloudOpacity: 0.64,
     sunColor: new THREE.Color('#C6DAE8'),
     sunIntensity: 0.74,
     sunPos: new THREE.Vector3(4.0, 12.0, 4.0),
@@ -173,6 +188,11 @@ const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
     wetness: 1.0,
     lampColor: new THREE.Color('#FFE6A8'),
     reflSky: new THREE.Color('#8CB6CE'),
+    sunDiscOpacity: 0.0,
+    sunVisualY: 22,
+    sunHaloColor: new THREE.Color('#B5CCD8'),
+    mountainNear: new THREE.Color('#47625A'),
+    mountainFar: new THREE.Color('#637A84'),
   },
   petir: {
     bg: new THREE.Color('#445664'),
@@ -183,7 +203,7 @@ const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
     cloudTint: new THREE.Color('#5E707D'),
     cloudEmissive: new THREE.Color('#2D3B46'),
     cloudEmissiveIntensity: 0.28,
-    farCloudOpacity: 0.84,
+    farCloudOpacity: 0.74,
     sunColor: new THREE.Color('#9CB5C9'),
     sunIntensity: 0.44,
     sunPos: new THREE.Vector3(3.5, 11.5, 3.0),
@@ -205,6 +225,11 @@ const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
     wetness: 1.0,
     lampColor: new THREE.Color('#FFE099'),
     reflSky: new THREE.Color('#6D93AD'),
+    sunDiscOpacity: 0.0,
+    sunVisualY: 22,
+    sunHaloColor: new THREE.Color('#7FA0B8'),
+    mountainNear: new THREE.Color('#2C3F3C'),
+    mountainFar: new THREE.Color('#3C4F5C'),
   },
 };
 
@@ -428,6 +453,7 @@ export function LeafTunnel3DScene({
     scene.add(tunnel.group);
     const { atmosphere } = tunnel;
     const splashDummy = new THREE.Object3D();
+    const mistDummy = new THREE.Object3D();
     const whiteColor = new THREE.Color('#FFFFFF');
     const wetAisleColor = new THREE.Color('#7C8986');
     const wetFloorColor = new THREE.Color('#707D77');
@@ -441,6 +467,23 @@ export function LeafTunnel3DScene({
     let lightningIntensity = 0;
     let activeBoltIdx = 0;
     let lightningSubPulse = 0;
+
+    // Interactive subtle pointer parallax look-around (works seamlessly while scrolling or paused)
+    const pointerTarget = { x: 0, y: 0 };
+    const pointerSmooth = { x: 0, y: 0 };
+    const onPointerMove = (e: PointerEvent) => {
+      if (reducedMotion || compact) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      pointerTarget.x = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2));
+      pointerTarget.y = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2));
+    };
+    const onPointerLeave = () => {
+      pointerTarget.x = 0;
+      pointerTarget.y = 0;
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
     // First-person hands + phone live in an overlay scene rendered after a depth clear,
     // so they never clip into the plants and never appear in the phone's own camera feed.
@@ -620,12 +663,22 @@ export function LeafTunnel3DScene({
 
       if (!renderer) return;
 
+      // Interactive pointer parallax gaze (gentle head-look without breaking scroll tour)
+      const ptrK = 1 - Math.exp(-dt * 4.5);
+      pointerSmooth.x += (pointerTarget.x - pointerSmooth.x) * ptrK;
+      pointerSmooth.y += (pointerTarget.y - pointerSmooth.y) * ptrK;
+
       camera.position.copy(camPos);
       if (!reducedMotion) {
-        camera.position.y += Math.sin(elapsed * 1.1) * 0.008;
-        camera.position.x += Math.sin(elapsed * 0.7) * 0.006;
+        camera.position.y += Math.sin(elapsed * 1.1) * 0.008 - pointerSmooth.y * 0.045;
+        camera.position.x += Math.sin(elapsed * 0.7) * 0.006 + pointerSmooth.x * 0.085;
       }
-      camera.lookAt(lookAt);
+      tmpVec.copy(lookAt);
+      if (!reducedMotion) {
+        tmpVec.x += pointerSmooth.x * 0.34;
+        tmpVec.y -= pointerSmooth.y * 0.18;
+      }
+      camera.lookAt(tmpVec);
       camera.updateMatrixWorld();
 
       stations.forEach((s, i) => {
@@ -710,6 +763,16 @@ export function LeafTunnel3DScene({
       atmosphere.farCloudMat.color.lerp(preset.cloudTint, lerpK);
       atmosphere.farCloudMat.opacity += (preset.farCloudOpacity - atmosphere.farCloudMat.opacity) * lerpK;
 
+      // Radiant open-sky sun & layered highland mountain silhouettes
+      atmosphere.sunVisualGroup.position.y += (preset.sunVisualY - atmosphere.sunVisualGroup.position.y) * lerpK;
+      atmosphere.sunVisualGroup.lookAt(camera.position);
+      atmosphere.sunDiscMat.opacity += (preset.sunDiscOpacity - atmosphere.sunDiscMat.opacity) * lerpK;
+      atmosphere.sunHaloMat.opacity += (preset.sunDiscOpacity * 0.85 - atmosphere.sunHaloMat.opacity) * lerpK;
+      atmosphere.sunHaloMat.color.lerp(preset.sunHaloColor, lerpK);
+      atmosphere.sunVisualGroup.visible = atmosphere.sunDiscMat.opacity > 0.02;
+      atmosphere.mountainNearMat.color.lerp(preset.mountainNear, lerpK);
+      atmosphere.mountainFarMat.color.lerp(preset.mountainFar, lerpK);
+
       sun.color.lerp(preset.sunColor, lerpK);
       sun.intensity += (preset.sunIntensity - sun.intensity) * lerpK;
       sun.position.lerp(preset.sunPos, lerpK);
@@ -793,22 +856,105 @@ export function LeafTunnel3DScene({
         const ang = (reducedMotion ? 0 : elapsed * b.speed * birdSpeedMul) + b.phase;
         const nx = b.baseX + Math.cos(ang) * b.rx;
         const nz = b.baseZ + Math.sin(ang) * b.rz;
-        const ny = b.baseY + Math.sin(ang * 2.0 + bi) * 0.65 + (wet > 0.5 ? 2.2 : 0);
+        const ny = b.baseY + Math.sin(ang * 2.0 + bi) * 0.55 + (wet > 0.5 ? 1.6 : 0);
         const dx = -Math.sin(ang) * b.rx;
         const dz = Math.cos(ang) * b.rz;
         b.group.position.set(nx, ny, nz);
         b.group.rotation.set(
           Math.sin(ang * 2.0 + bi) * 0.06,
           Math.atan2(dx, dz),
-          -Math.cos(ang) * 0.22
+          -Math.cos(ang) * 0.24
         );
-        // Natural flapping cycles alternating with graceful glides
         const glideCycle = 0.5 + 0.5 * Math.sin(elapsed * 0.65 + b.phase * 2.3);
-        const flapAmp = glideCycle > 0.34 ? 0.54 : 0.1;
+        const flapAmp = glideCycle > 0.34 ? 0.56 : 0.1;
         const flap = reducedMotion ? 0.12 : Math.sin(elapsed * b.flapSpeed + b.phase * 3.0) * flapAmp;
         b.leftWing.rotation.z = flap;
         b.rightWing.rotation.z = -flap;
       });
+
+      // Living exterior world: hillside wind turbines spinning with live wind strength
+      if (!reducedMotion) {
+        const windSpd = atmosphere.windStrength.value;
+        atmosphere.windmills.forEach((wm) => {
+          wm.rotor.rotation.z -= dt * (1.2 + windSpd * 1.15) * wm.speedMul;
+        });
+
+        // Living exterior world: autonomous 3D agricultural patrol drone sweeping the farm perimeter
+        const droneT = elapsed * 0.24;
+        const dX = Math.sin(droneT) * 8.6;
+        const dZ = -23 + Math.sin(droneT * 0.5) * 16.5;
+        const dY = (wet > 0.5 ? 6.1 : 4.75) + Math.sin(elapsed * 1.5) * 0.32;
+        const dVx = Math.cos(droneT) * 8.6;
+        const dVz = Math.cos(droneT * 0.5) * 8.25;
+        atmosphere.drone.group.position.set(dX, dY, dZ);
+        atmosphere.drone.group.rotation.set(
+          0.08,
+          Math.atan2(dVx, dVz),
+          -Math.cos(droneT) * 0.16
+        );
+        atmosphere.drone.rotors.forEach((r, ri) => {
+          r.rotation.y += dt * (ri % 2 === 0 ? 34 : -34);
+        });
+        const beaconOn = Math.sin(elapsed * 5.2) > -0.15;
+        atmosphere.drone.beaconMat.color.setHex(beaconOn ? 0x6bf593 : 0x1e5c35);
+        atmosphere.drone.beamMat.opacity = (1 - wet * 0.4) * (0.11 + 0.05 * Math.sin(elapsed * 3.1));
+
+        // Living exterior world: oscillating agricultural sprinklers on outdoor raised beds
+        const sprinklerDry = Math.max(0, 1 - wet * 1.6);
+        atmosphere.sprinklers.forEach((sp) => {
+          sp.head.rotation.y = Math.sin(elapsed * 0.85 + sp.phase) * 1.45;
+          sp.sprayMat.opacity = sprinklerDry * (0.26 + 0.08 * Math.sin(elapsed * 6.5 + sp.phase));
+          sp.head.visible = true;
+        });
+
+        // Living interior world: 3D butterflies fluttering along the tomato rows (shelter in rain)
+        const dryFactor = Math.max(0, 1 - wet * 2.2);
+        atmosphere.butterflies.forEach((bf) => {
+          bf.group.visible = dryFactor > 0.05;
+          if (!bf.group.visible) return;
+          const bt = elapsed * bf.speed + bf.phase;
+          const bx = bf.baseX + Math.sin(bt) * bf.ampX;
+          const by = bf.baseY + Math.sin(bt * 1.7 + 0.6) * bf.ampY;
+          const bz = bf.baseZ + Math.cos(bt * 0.72) * bf.ampZ;
+          const bVx = Math.cos(bt) * bf.ampX * bf.speed;
+          const bVz = -Math.sin(bt * 0.72) * bf.ampZ * bf.speed * 0.72;
+          bf.group.position.set(bx, by, bz);
+          bf.group.rotation.set(0.12, Math.atan2(bVx, bVz), Math.sin(bt * 2.1) * 0.15);
+          const bFlap = Math.sin(elapsed * bf.flapSpeed + bf.phase * 4.0) * 0.78;
+          bf.leftWing.rotation.z = bFlap;
+          bf.rightWing.rotation.z = -bFlap;
+        });
+
+        // Living interior world: periodic cooling mist plumes drifting down from overhead brass nozzles
+        const mistActive = Math.max(0, 1 - wet * 1.5);
+        atmosphere.mistMat.opacity = mistActive * 0.24;
+        atmosphere.mistMesh.visible = mistActive > 0.04;
+        if (atmosphere.mistMesh.visible) {
+          for (let mi = 0; mi < atmosphere.mistSpecs.length; mi++) {
+            const ms = atmosphere.mistSpecs[mi]!;
+            const mt = (elapsed * ms.speed + ms.phase) % 1;
+            const sc = (0.25 + mt * 1.15) * (1 - Math.max(0, (mt - 0.75) / 0.25));
+            mistDummy.position.set(
+              ms.x + Math.sin(elapsed * 0.8 + ms.phase * 6) * 0.14 * mt,
+              ms.y - mt * 0.85,
+              ms.z
+            );
+            mistDummy.lookAt(camera.position);
+            mistDummy.scale.setScalar(Math.max(0.001, sc));
+            mistDummy.updateMatrix();
+            atmosphere.mistMesh.setMatrixAt(mi, mistDummy.matrix);
+          }
+          atmosphere.mistMesh.instanceMatrix.needsUpdate = true;
+        }
+
+        // Live heartbeat pulse on greenhouse IoT microclimate sensor LEDs
+        const ledPulse = 0.5 + 0.5 * Math.sin(elapsed * 3.4);
+        atmosphere.sensorLedMat.color.setRGB(
+          0.18 + ledPulse * 0.25,
+          0.55 + ledPulse * 0.42,
+          0.28 + ledPulse * 0.26
+        );
+      }
 
       if (!reducedMotion) {
         const windSpeed = atmosphere.windStrength.value;
@@ -1004,6 +1150,8 @@ export function LeafTunnel3DScene({
       rafId = 0;
       syncLoopRef.current = null;
       document.removeEventListener('visibilitychange', syncLoop);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerleave', onPointerLeave);
       resizeObserver.disconnect();
       tunnel.dispose();
       rig.dispose();
