@@ -14,6 +14,10 @@ export interface TunnelAmbientAudioController {
   setWeather: (mode: TunnelWeatherMode) => void;
   unlockFromGesture: () => void;
   triggerThunder: () => void;
+  triggerPhoneFocus: () => void;
+  triggerScanSweep: () => void;
+  triggerLeafFlip: () => void;
+  triggerScanComplete: () => void;
   dispose: () => void;
 }
 
@@ -619,6 +623,134 @@ export function createTunnelAmbientAudio(): TunnelAmbientAudioController {
     rumbleSrc.stop(now + 4.0);
   };
 
+  /** Crisp smartphone autofocus micro-tick + soft optical lock chime when raising phone at a station. */
+  const triggerPhoneFocus = () => {
+    if (!ctx || !masterGain || !shouldSound() || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    // Tiny camera lens focus click
+    const tickOsc = ctx.createOscillator();
+    const tickEnv = ctx.createGain();
+    tickOsc.type = 'triangle';
+    tickOsc.frequency.setValueAtTime(1650, now);
+    tickOsc.frequency.exponentialRampToValueAtTime(520, now + 0.022);
+    tickEnv.gain.setValueAtTime(0.0001, now);
+    tickEnv.gain.linearRampToValueAtTime(0.032, now + 0.004);
+    tickEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+    tickOsc.connect(tickEnv);
+    connectPanned(tickEnv, 0.25, 0.12);
+    tickOsc.start(now);
+    tickOsc.stop(now + 0.035);
+
+    // Subtle soft lock chirp
+    const lockOsc = ctx.createOscillator();
+    const lockEnv = ctx.createGain();
+    lockOsc.type = 'sine';
+    lockOsc.frequency.setValueAtTime(1180, now + 0.055);
+    lockOsc.frequency.exponentialRampToValueAtTime(1560, now + 0.14);
+    lockEnv.gain.setValueAtTime(0.0001, now + 0.055);
+    lockEnv.gain.linearRampToValueAtTime(0.026, now + 0.075);
+    lockEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+    lockOsc.connect(lockEnv);
+    connectPanned(lockEnv, 0.25, 0.24);
+    lockOsc.start(now + 0.055);
+    lockOsc.stop(now + 0.21);
+  };
+
+  /** Smooth optical laser-line scanning shimmer synchronized with the phone's green scan beam. */
+  const triggerScanSweep = () => {
+    if (!ctx || !masterGain || !shouldSound() || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const env = ctx.createGain();
+
+    osc1.type = 'sine';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(620, now);
+    osc1.frequency.exponentialRampToValueAtTime(1240, now + 0.24);
+    osc1.frequency.exponentialRampToValueAtTime(760, now + 0.52);
+
+    osc2.frequency.setValueAtTime(1240, now);
+    osc2.frequency.exponentialRampToValueAtTime(2480, now + 0.24);
+    osc2.frequency.exponentialRampToValueAtTime(1520, now + 0.52);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400, now);
+    filter.Q.value = 2.2;
+
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.22;
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.022, now + 0.08);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.54);
+
+    osc1.connect(filter);
+    osc2.connect(subGain);
+    subGain.connect(filter);
+    filter.connect(env);
+    connectPanned(env, 0.22, 0.3);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.56);
+    osc2.stop(now + 0.56);
+  };
+
+  /** Soft botanical leaf-rustle whoosh when the specimen leaf flips to inspect its underside. */
+  const triggerLeafFlip = () => {
+    if (!ctx || !masterGain || !shouldSound() || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    const buf = createNoiseBuffer(ctx, 'pink', 0.35);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(950, now);
+    filter.frequency.exponentialRampToValueAtTime(2200, now + 0.12);
+    filter.frequency.exponentialRampToValueAtTime(780, now + 0.28);
+    filter.Q.value = 1.6;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.095, now + 0.06);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+
+    src.connect(filter);
+    filter.connect(env);
+    connectPanned(env, 0.0, 0.2);
+    src.start(now);
+    src.stop(now + 0.32);
+  };
+
+  /** Clean Apple-style 2-note crystalline scan confirmation chime when a leaf scan completes. */
+  const triggerScanComplete = () => {
+    if (!ctx || !masterGain || !shouldSound() || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    const notes = [
+      { freq: 1318.5, start: now, dur: 0.16, peak: 0.032 }, // E6
+      { freq: 1975.5, start: now + 0.085, dur: 0.28, peak: 0.036 }, // B6
+    ];
+    notes.forEach((n) => {
+      const osc = ctx!.createOscillator();
+      const env = ctx!.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, n.start);
+      env.gain.setValueAtTime(0.0001, n.start);
+      env.gain.linearRampToValueAtTime(n.peak, n.start + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, n.start + n.dur);
+      osc.connect(env);
+      connectPanned(env, 0.25, 0.32);
+      osc.start(n.start);
+      osc.stop(n.start + n.dur + 0.02);
+    });
+  };
+
   const dispose = () => {
     disposed = true;
     enabled = false;
@@ -651,6 +783,10 @@ export function createTunnelAmbientAudio(): TunnelAmbientAudioController {
     setWeather,
     unlockFromGesture,
     triggerThunder,
+    triggerPhoneFocus,
+    triggerScanSweep,
+    triggerLeafFlip,
+    triggerScanComplete,
     dispose,
   };
 }

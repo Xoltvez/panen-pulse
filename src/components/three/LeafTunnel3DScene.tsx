@@ -517,6 +517,10 @@ export function LeafTunnel3DScene({
     let lightningIntensity = 0;
     let activeBoltIdx = 0;
     let lightningSubPulse = 0;
+    let prevSoundStation: number | null = null;
+    let prevPhoneSweep = 0;
+    let prevScanCompletedFor: number | null = null;
+    let prevFlipPlayedFor: number | null = null;
 
     // Interactive subtle pointer parallax look-around (works seamlessly while scrolling or paused)
     const pointerTarget = { x: 0, y: 0 };
@@ -1121,6 +1125,30 @@ export function LeafTunnel3DScene({
       const [scanTop, scanBottom] = rig.scanRange;
       rig.scanLine.position.y = scanTop + (scanBottom - scanTop) * phoneSweep;
       rig.scanLineMat.opacity = phoneScanFade * 0.95;
+
+      // Synchronized smartphone scanning audio (focus lock, optical scan beam sweep, scan confirm, leaf flip)
+      if (lastHud.mode === 'station' && lastHud.station !== null) {
+        if (prevSoundStation !== lastHud.station) {
+          prevSoundStation = lastHud.station;
+          prevScanCompletedFor = null;
+          prevFlipPlayedFor = null;
+          audioRef.current?.triggerPhoneFocus();
+        }
+        if (phoneScanFade > 0.25 && phoneSweep < prevPhoneSweep) {
+          audioRef.current?.triggerScanSweep();
+        }
+        if (phoneLocal >= PHASE.scanEnd && prevScanCompletedFor !== lastHud.station) {
+          prevScanCompletedFor = lastHud.station;
+          audioRef.current?.triggerScanComplete();
+        }
+        if (phoneLocal >= PHASE.flipStart && prevFlipPlayedFor !== lastHud.station) {
+          prevFlipPlayedFor = lastHud.station;
+          audioRef.current?.triggerLeafFlip();
+        }
+      } else {
+        prevSoundStation = null;
+      }
+      prevPhoneSweep = phoneSweep;
 
       frameCount++;
       // Render phone live viewfinder at smooth 30fps while inspecting (2 frames) and 15fps while walking (4 frames)
