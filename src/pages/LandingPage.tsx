@@ -496,10 +496,10 @@ export function LandingPage() {
               <img
                 ref={heroImgRef}
                 src="/images/tomato-greenhouse-hd.jpg"
-                alt="Tanaman tomat sehat di dalam rumah kaca modern"
+                alt="Lorong rumah kaca tomat modern PANENPULSE"
                 fetchPriority="high"
                 decoding="async"
-                className="pointer-events-none absolute inset-0 h-full w-full origin-[50%_52%] object-cover object-center will-change-transform"
+                className="pointer-events-none absolute inset-0 h-full w-full origin-[50%_54%] object-cover object-center will-change-transform"
               />
               {/* Living atmospheric sunbeam shimmer & floating sunlit dust motes on the landing hero */}
               <div

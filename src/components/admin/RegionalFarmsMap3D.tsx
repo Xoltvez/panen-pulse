@@ -707,22 +707,6 @@ export function RegionalFarmsMap3D({
     });
   }, [overview]);
 
-  const miniBarHeights = useMemo(() => {
-    if (overview && overview.dailyTrend.length > 0) {
-      const slice = overview.dailyTrend.slice(-10);
-      const maxVal = Math.max(1, ...slice.map((d) => d.total));
-      return slice.map((d) => Math.max(18, Math.round((d.total / maxVal) * 100)));
-    }
-    const vals = [
-      riskCounts.sehat,
-      riskCounts.waspada,
-      riskCounts.kritis,
-      riskCounts.belum_dipindai,
-    ];
-    const maxV = Math.max(1, ...vals);
-    return vals.map((v) => (v > 0 ? Math.max(26, Math.round((v / maxV) * 100)) : 14));
-  }, [overview, riskCounts]);
-
   const sparklinePath = useMemo(() => {
     const pts = overview?.dailyTrend.slice(-7) ?? [];
     if (pts.length < 2) {
@@ -1097,6 +1081,7 @@ export function RegionalFarmsMap3D({
     showBoundary,
     showMarkers,
     baseLayer,
+    isOverview,
     stopOrbit,
   ]);
 

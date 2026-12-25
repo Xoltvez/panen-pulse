@@ -117,9 +117,9 @@ export function AdminFarmsSection({
   );
 
   return (
-    <div className="space-y-4">
-      {/* Summary Filter Tiles */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="space-y-3 lg:space-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:gap-3">
+      {/* Compact Sculpted Summary Filter Tiles — fits cleanly in one desktop screen */}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 shrink-0">
         {(
           [
             {
@@ -127,28 +127,28 @@ export function AdminFarmsSection({
               label: 'Total Kebun',
               value: summary.total,
               sub: `${summary.belum} belum dipindai`,
-              dot: '#174C38',
+              orb: 'from-[#34D399] to-[#174C38]',
             },
             {
               id: 'kritis',
               label: 'Prioritas Kritis',
               value: summary.kritis,
               sub: 'Perlu inspeksi segera',
-              dot: '#D94B4B',
+              orb: 'from-[#FB7185] to-[#BE123C]',
             },
             {
               id: 'waspada',
               label: 'Status Waspada',
               value: summary.waspada,
               sub: 'Pantau gejala / lembap',
-              dot: '#E6A23C',
+              orb: 'from-[#FBBF24] to-[#B45309]',
             },
             {
               id: 'sehat',
               label: 'Kondisi Sehat',
               value: summary.sehat,
               sub: 'Bebas temuan gejala',
-              dot: '#229B69',
+              orb: 'from-[#4ADE80] to-[#15803D]',
             },
           ] as const
         ).map((tile) => {
@@ -159,33 +159,40 @@ export function AdminFarmsSection({
               type="button"
               onClick={() => setFarmRiskFilter(tile.id)}
               className={cn(
-                'rounded-[22px] border bg-white p-4 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer',
+                'flex items-center gap-3 rounded-[18px] border bg-white px-3.5 py-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer',
                 active
-                  ? 'border-[#174C38] ring-2 ring-[#174C38]/15 shadow-sm'
-                  : 'border-[#DCE5DA] hover:border-[#174C38]/35'
+                  ? 'border-[#174C38] ring-2 ring-[#174C38]/15 shadow-[0_10px_24px_-12px_rgba(23,76,56,0.28)]'
+                  : 'border-white/90 shadow-[0_8px_22px_-14px_rgba(16,44,32,0.16)] ring-1 ring-[#E4ECE6] hover:ring-[#174C38]/35'
               )}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5E6D64]">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: tile.dot }}
-                  />
-                  {tile.label}
-                </span>
-                <Sprout className="h-4 w-4 text-[#174C38]/70" />
+              <span
+                className={cn(
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm',
+                  tile.orb
+                )}
+              >
+                <Sprout className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11.5px] font-semibold text-[#55665D] truncate">
+                    {tile.label}
+                  </span>
+                  <span className="font-display text-lg font-bold tabular-nums text-[#102C20]">
+                    {tile.value}
+                  </span>
+                </div>
+                <p className="text-[10.5px] text-[#7D8C84] truncate">
+                  {tile.sub}
+                </p>
               </div>
-              <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[#18231E]">
-                {tile.value}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#66766D]">{tile.sub}</p>
             </button>
           );
         })}
       </div>
 
-      {/* Toolbar: Filter Pills + Search + Table/Card View Switcher + Export */}
-      <Card className="p-3.5 sm:p-4">
+      {/* Compact Toolbar: Filter Pills + Search + Table/Card View Switcher + Export */}
+      <Card className="p-2.5 sm:px-3.5 sm:py-2.5 shrink-0 rounded-[18px] border-white/95 shadow-[0_10px_24px_-16px_rgba(16,44,32,0.14)]">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
@@ -294,8 +301,11 @@ export function AdminFarmsSection({
           }
         />
       ) : viewMode === 'table' ? (
-        <Card padded={false} className="overflow-hidden">
-          <div className="overflow-x-auto">
+        <Card
+          padded={false}
+          className="overflow-hidden lg:flex-1 lg:min-h-0 lg:flex lg:flex-col rounded-[22px]"
+        >
+          <div className="overflow-auto flex-1">
             <table className="w-full min-w-[740px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#E5ECE6] bg-[#F7FAF7] text-[11px] font-semibold text-[#5E6D64]">
@@ -371,10 +381,10 @@ export function AdminFarmsSection({
           </div>
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-12 items-start">
-          {/* Left Column: Interactive Farm Directory List (Design #5 Field Operations) */}
-          <Card className="lg:col-span-5 p-4 space-y-2.5 rounded-[24px] border-white/95 bg-white shadow-[0_16px_38px_-16px_rgba(16,44,32,0.14)]">
-            <div className="flex items-center justify-between px-1 pb-1">
+        <div className="grid gap-3.5 lg:grid-cols-12 lg:flex-1 lg:min-h-0 lg:items-stretch">
+          {/* Left Column: Interactive Farm Directory List (internal scroll only, zero page scroll) */}
+          <Card className="lg:col-span-5 p-3.5 flex flex-col min-h-0 rounded-[22px] border-white/95 bg-white shadow-[0_14px_34px_-16px_rgba(16,44,32,0.14)]">
+            <div className="flex items-center justify-between px-1 pb-2 shrink-0">
               <p className="font-display text-sm font-bold text-[#102C20]">
                 Daftar Kebun ({filteredFarms.length})
               </p>
@@ -383,7 +393,7 @@ export function AdminFarmsSection({
               </span>
             </div>
 
-            <div className="space-y-2 max-h-[520px] overflow-y-auto pr-0.5">
+            <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-0.5">
               {filteredFarms.map((farm) => {
                 const risk = getFarmRiskMeta(farm.riskLevel);
                 const isSelected = activeShowcaseFarm?.id === farm.id;
@@ -393,7 +403,7 @@ export function AdminFarmsSection({
                     type="button"
                     onClick={() => setFocusedCardId(farm.id)}
                     className={cn(
-                      'w-full flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all duration-200 cursor-pointer',
+                      'w-full flex items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-all duration-200 cursor-pointer',
                       isSelected
                         ? 'border-[#174C38]/40 bg-gradient-to-r from-[#EEF7F2] to-[#F7FBF8] shadow-[0_10px_24px_-14px_rgba(23,76,56,0.3)]'
                         : 'border-[#E6ECE7] bg-[#FBFDFB] hover:border-[#174C38]/25 hover:bg-white'
@@ -401,7 +411,7 @@ export function AdminFarmsSection({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
                         style={{
                           background:
                             farm.riskLevel === 'kritis'
@@ -411,10 +421,10 @@ export function AdminFarmsSection({
                                 : 'linear-gradient(135deg,#34D399,#174C38)',
                         }}
                       >
-                        <Sprout className="h-4.5 w-4.5" />
+                        <Sprout className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate font-display text-sm font-bold text-[#102C20]">
+                        <p className="truncate font-display text-[13.5px] font-bold text-[#102C20]">
                           {farm.name}
                         </p>
                         <p className="truncate text-[11px] text-[#66766D]">
@@ -431,7 +441,7 @@ export function AdminFarmsSection({
             </div>
           </Card>
 
-          {/* Right Column: Rich Expanded Farm Profile Showcase Card (Design #5) */}
+          {/* Right Column: Fixed-Viewport Expanded Farm Profile Showcase Card (fits 100% cleanly on desktop) */}
           {activeShowcaseFarm && (() => {
             const farm = activeShowcaseFarm;
             const risk = getFarmRiskMeta(farm.riskLevel);
@@ -442,18 +452,18 @@ export function AdminFarmsSection({
             return (
               <Card
                 padded={false}
-                className="lg:col-span-7 overflow-hidden rounded-[26px] border-white/95 bg-white shadow-[0_20px_46px_-18px_rgba(16,44,32,0.18)]"
+                className="lg:col-span-7 overflow-hidden rounded-[22px] border-white/95 bg-white shadow-[0_18px_42px_-18px_rgba(16,44,32,0.16)] flex flex-col min-h-0"
               >
-                <div className="grid sm:grid-cols-12">
+                <div className="grid sm:grid-cols-12 flex-1 min-h-0">
                   {/* Greenhouse Photo Visual */}
-                  <div className="relative h-52 sm:h-auto sm:col-span-5 bg-[#102C20]">
+                  <div className="relative h-44 sm:h-full sm:col-span-5 bg-[#102C20]">
                     <img
                       src="/images/greenhouse-card.webp"
                       alt={farm.name}
                       className="h-full w-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0A1F17]/75 via-transparent to-transparent" />
-                    <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 text-white">
+                    <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-white">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[10.5px] font-semibold backdrop-blur-md">
                         <MapPin className="h-3 w-3 text-[#B8E986]" />
                         {farm.location.split(',')[0]}
@@ -467,11 +477,11 @@ export function AdminFarmsSection({
                   </div>
 
                   {/* Farm Executive Info */}
-                  <div className="sm:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
-                    <div className="space-y-4">
+                  <div className="sm:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-0 overflow-y-auto">
+                    <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#102C20]">
+                          <h3 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#102C20] leading-snug">
                             {farm.name}
                           </h3>
                           <p className="mt-0.5 text-xs text-[#66766D]">
@@ -483,21 +493,21 @@ export function AdminFarmsSection({
                         </Badge>
                       </div>
 
-                      <div className="divide-y divide-[#EDF2ED] rounded-2xl border border-[#E7EEE8] bg-[#F8FAF8] px-4 py-1 text-xs">
-                        <div className="flex items-center justify-between py-2.5">
+                      <div className="divide-y divide-[#EDF2ED] rounded-2xl border border-[#E7EEE8] bg-[#F8FAF8] px-3.5 py-0.5 text-xs">
+                        <div className="flex items-center justify-between py-2">
                           <span className="text-[#66766D]">Pemilik Kebun</span>
                           <span className="font-semibold text-[#102C20]">
                             {farm.ownerName}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-2.5">
+                        <div className="flex items-center justify-between py-2">
                           <span className="text-[#66766D]">Total Pemindaian</span>
                           <span className="font-semibold tabular-nums text-[#102C20]">
                             {farm.totalScans} scan ({farm.healthyScans} sehat ·{' '}
                             {farm.diseasedScans} gejala)
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-2.5">
+                        <div className="flex items-center justify-between py-2">
                           <span className="text-[#66766D]">Gejala Dominan</span>
                           <span className="font-semibold text-[#102C20]">
                             {farm.dominantDisease
@@ -506,9 +516,9 @@ export function AdminFarmsSection({
                               : 'Tidak ada temuan'}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-2.5">
+                        <div className="flex items-center justify-between py-2">
                           <span className="text-[#66766D]">Cuaca Terakhir</span>
-                          <span className="inline-flex items-center gap-2 font-semibold text-[#102C20]">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#102C20]">
                             {farm.latestTemperatureC !== null &&
                             farm.latestHumidity !== null ? (
                               <>
@@ -525,7 +535,7 @@ export function AdminFarmsSection({
                       </div>
 
                       <div>
-                        <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                        <div className="mb-1 flex items-center justify-between text-[11px]">
                           <span className="font-semibold text-[#5E6D64]">
                             Rasio Kesehatan Daun
                           </span>
@@ -533,7 +543,7 @@ export function AdminFarmsSection({
                             {healthyPct !== null ? `${healthyPct}%` : 'Belum dipindai'}
                           </span>
                         </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5ECE6]">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5ECE6]">
                           <div
                             className={cn(
                               'h-full rounded-full transition-all duration-500',
@@ -545,7 +555,7 @@ export function AdminFarmsSection({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-1 shrink-0">
                       <Button
                         type="button"
                         size="sm"
@@ -559,7 +569,7 @@ export function AdminFarmsSection({
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="rounded-full bg-white px-4"
+                          className="rounded-full bg-white px-3.5"
                           leftIcon={<MapIcon className="h-3.5 w-3.5 text-[#174C38]" />}
                         >
                           Fokus Peta Satelit 3D

@@ -179,6 +179,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const isSettingsActive = isAdminRouteMatch(pathname, '/admin/settings');
   const isMapActive = isAdminRouteMatch(pathname, '/admin/map');
+  const isFarmsActive = isAdminRouteMatch(pathname, '/admin/farms');
 
   const activeRouteMeta = useMemo(
     () =>
@@ -606,7 +607,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <main
             className={cn(
               'min-w-0',
-              isMapActive ? 'pb-24 lg:pb-0' : 'pb-28 lg:pb-10'
+              isMapActive
+                ? 'pb-24 lg:pb-0'
+                : isFarmsActive
+                  ? 'pb-28 lg:pb-0 lg:h-[calc(100dvh-62px)] lg:overflow-hidden'
+                  : 'pb-28 lg:pb-10'
             )}
           >
             <div
@@ -614,7 +619,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 'mx-auto w-full',
                 isMapActive
                   ? 'max-w-none p-2.5 sm:p-3 lg:p-4'
-                  : 'max-w-[1380px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6'
+                  : isFarmsActive
+                    ? 'max-w-[1380px] px-4 py-4 sm:px-6 lg:px-7 lg:py-4 lg:h-full lg:flex lg:flex-col'
+                    : 'max-w-[1380px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6'
               )}
             >
               {children}

@@ -510,21 +510,37 @@ export function AdminPage({ section }: { section: AdminSection }) {
   const meta = SECTION_META[section];
 
   return (
-    <div className="space-y-5 min-w-0">
+    <div
+      className={cn(
+        'min-w-0',
+        section === 'farms'
+          ? 'space-y-3.5 lg:space-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:gap-3.5 lg:overflow-hidden'
+          : 'space-y-5'
+      )}
+    >
       {/* Clean Swiss Editorial Sub-Section Header directly on the canvas (zero bulky flat box or recycled farmer banner) */}
       {section !== 'overview' && section !== 'map' && (
-        <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-2.5 shrink-0 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1D8A55]">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[#229B69]" />
               <span>Wilayah Kerja · {effectiveRegion}</span>
             </div>
-            <h1 className="mt-1 font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#102C20]">
+            <h1
+              className={cn(
+                'mt-0.5 font-display font-bold tracking-tight text-[#102C20]',
+                section === 'farms'
+                  ? 'text-xl sm:text-2xl'
+                  : 'text-2xl sm:text-[28px]'
+              )}
+            >
               {meta.title}
             </h1>
-            <p className="mt-1 max-w-2xl text-xs sm:text-[13.5px] leading-relaxed text-[#5B6C63]">
-              {meta.subtitle}
-            </p>
+            {section !== 'farms' && (
+              <p className="mt-1 max-w-2xl text-xs sm:text-[13.5px] leading-relaxed text-[#5B6C63]">
+                {meta.subtitle}
+              </p>
+            )}
           </div>
 
           {section === 'farms' && (
@@ -532,7 +548,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
               <Button
                 type="button"
                 size="sm"
-                className="rounded-full px-4.5 shadow-[0_12px_28px_-10px_rgba(23,76,56,0.5)]"
+                className="rounded-full px-4 shadow-[0_10px_24px_-8px_rgba(23,76,56,0.48)]"
                 leftIcon={<MapIcon className="h-3.5 w-3.5" />}
               >
                 Buka Peta Satelit 3D
