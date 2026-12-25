@@ -85,10 +85,10 @@ export function PublicNavbar() {
                 end={link.to === '/'}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-full px-3.5 py-1.5 transition-colors',
+                    'px-3.5 py-1.5 transition-colors',
                     isActive
-                      ? 'bg-[#EAF3EC] text-[#174C38] font-semibold'
-                      : 'text-[#5E6D64] hover:bg-[#F3F5F0] hover:text-[#18231D]'
+                      ? 'text-[#167A49]'
+                      : 'text-[#5E6D64] hover:text-[#18231D]'
                   )
                 }
               >
@@ -184,8 +184,9 @@ export function PublicNavbar() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.22, ease: 'easeOut' }}
                 onClick={() => setMobileOpen(false)}
-                className="fixed inset-0 z-[-1] lg:hidden bg-[#174C38]/12 backdrop-blur-[2px]"
+                className="absolute inset-x-0 top-full h-dvh lg:hidden bg-[#174C38]/12"
               />
+              {/* Floats below the bar: in flow it would stretch the white header, which then lingers on close */}
               <motion.div
                 key="mobile-nav-dropdown"
                 style={{ transformOrigin: 'top right' }}
@@ -198,7 +199,7 @@ export function PublicNavbar() {
                   damping: 30,
                   mass: 0.85,
                 }}
-                className="lg:hidden mb-3 overflow-hidden rounded-3xl border border-[#E4E7E0] bg-white p-3 shadow-[0_18px_40px_-10px_rgba(16,36,26,0.18)]"
+                className="absolute inset-x-4 top-full mt-2 max-h-[calc(100dvh-5.5rem)] overflow-y-auto sm:inset-x-6 lg:hidden rounded-3xl border border-[#E4E7E0] bg-white p-3 shadow-[0_18px_40px_-10px_rgba(16,36,26,0.18)]"
               >
                 <motion.nav
                   variants={mobileNavListVariants}
@@ -214,10 +215,8 @@ export function PublicNavbar() {
                         onClick={() => setMobileOpen(false)}
                         className={({ isActive }) =>
                           cn(
-                            'block rounded-2xl px-4 py-2.5 text-sm transition-colors',
-                            isActive
-                              ? 'bg-[#EAF3EC] font-semibold text-[#174C38]'
-                              : 'font-medium text-[#18231D] hover:bg-[#F3F5F0]'
+                            'block px-4 py-2.5 text-sm font-medium transition-colors',
+                            isActive ? 'text-[#167A49]' : 'text-[#18231D]'
                           )
                         }
                       >
