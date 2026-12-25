@@ -8,9 +8,13 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  CloudLightning,
+  CloudRain,
   Eye,
   MousePointer2,
   ScanLine,
+  Sun,
+  Sunset,
 } from 'lucide-react';
 import { buildFirstPersonPhoneRig } from './buildFirstPersonPhoneRig';
 import {
@@ -18,6 +22,7 @@ import {
   PHONE_ONLY_LAYER,
   shortDiseaseLabel,
   TUNNEL_Z_ENTRANCE,
+  type TunnelWeatherMode,
 } from './buildLeafTunnel';
 import {
   buildLeafTunnelTour,
@@ -38,6 +43,181 @@ interface HudState {
   station: number | null;
   passed: number;
 }
+
+interface WeatherPreset {
+  bg: THREE.Color;
+  fog: THREE.Color;
+  fogNear: number;
+  fogFar: number;
+  skyTint: THREE.Color;
+  cloudTint: THREE.Color;
+  cloudEmissive: THREE.Color;
+  cloudEmissiveIntensity: number;
+  farCloudOpacity: number;
+  sunColor: THREE.Color;
+  sunIntensity: number;
+  sunPos: THREE.Vector3;
+  hemiSky: THREE.Color;
+  hemiGround: THREE.Color;
+  hemiIntensity: number;
+  rimColor: THREE.Color;
+  rimIntensity: number;
+  envIntensity: number;
+  exposure: number;
+  shaftOpacity: number;
+  shaftColor: THREE.Color;
+  dustOpacity: number;
+  dustColor: THREE.Color;
+  glintOpacity: number;
+  glintColor: THREE.Color;
+  wind: number;
+  rain: number;
+  wetness: number;
+  lampColor: THREE.Color;
+  reflSky: THREE.Color;
+}
+
+const WEATHER_PRESETS: Record<TunnelWeatherMode, WeatherPreset> = {
+  cerah: {
+    bg: new THREE.Color('#BFE3FA'),
+    fog: new THREE.Color('#C8E5F8'),
+    fogNear: 58,
+    fogFar: 195,
+    skyTint: new THREE.Color('#FFFFFF'),
+    cloudTint: new THREE.Color('#FFFFFF'),
+    cloudEmissive: new THREE.Color('#EAF4FC'),
+    cloudEmissiveIntensity: 0.58,
+    farCloudOpacity: 0.56,
+    sunColor: new THREE.Color('#FFF0D2'),
+    sunIntensity: 1.82,
+    sunPos: new THREE.Vector3(5.5, 11.5, 5.2),
+    hemiSky: new THREE.Color('#EAF7FF'),
+    hemiGround: new THREE.Color('#4C6B42'),
+    hemiIntensity: 1.3,
+    rimColor: new THREE.Color('#D9EFD6'),
+    rimIntensity: 0.48,
+    envIntensity: 0.48,
+    exposure: 1.07,
+    shaftOpacity: 1.0,
+    shaftColor: new THREE.Color('#FFF3CF'),
+    dustOpacity: 0.78,
+    dustColor: new THREE.Color('#FFFDF0'),
+    glintOpacity: 0.82,
+    glintColor: new THREE.Color('#FFF9DF'),
+    wind: 1.05,
+    rain: 0,
+    wetness: 0,
+    lampColor: new THREE.Color('#FFF8E6'),
+    reflSky: new THREE.Color('#9FD2F2'),
+  },
+  senja: {
+    bg: new THREE.Color('#F2BE8B'),
+    fog: new THREE.Color('#EDB88A'),
+    fogNear: 44,
+    fogFar: 165,
+    skyTint: new THREE.Color('#F5B98A'),
+    cloudTint: new THREE.Color('#FFD3A8'),
+    cloudEmissive: new THREE.Color('#F2A56B'),
+    cloudEmissiveIntensity: 0.54,
+    farCloudOpacity: 0.62,
+    sunColor: new THREE.Color('#FFAE64'),
+    sunIntensity: 2.05,
+    sunPos: new THREE.Vector3(9.5, 5.2, -3.5),
+    hemiSky: new THREE.Color('#FFD7AD'),
+    hemiGround: new THREE.Color('#4A3F32'),
+    hemiIntensity: 1.08,
+    rimColor: new THREE.Color('#F7A96D'),
+    rimIntensity: 0.62,
+    envIntensity: 0.44,
+    exposure: 1.03,
+    shaftOpacity: 1.48,
+    shaftColor: new THREE.Color('#FFCB88'),
+    dustOpacity: 0.9,
+    dustColor: new THREE.Color('#FFE4B2'),
+    glintOpacity: 0.96,
+    glintColor: new THREE.Color('#FFE3A3'),
+    wind: 0.9,
+    rain: 0,
+    wetness: 0.08,
+    lampColor: new THREE.Color('#FFE4A8'),
+    reflSky: new THREE.Color('#F5B880'),
+  },
+  hujan: {
+    bg: new THREE.Color('#78909C'),
+    fog: new THREE.Color('#7D95A1'),
+    fogNear: 28,
+    fogFar: 135,
+    skyTint: new THREE.Color('#7A8F9B'),
+    cloudTint: new THREE.Color('#8DA0AA'),
+    cloudEmissive: new THREE.Color('#526470'),
+    cloudEmissiveIntensity: 0.36,
+    farCloudOpacity: 0.76,
+    sunColor: new THREE.Color('#C6DAE8'),
+    sunIntensity: 0.74,
+    sunPos: new THREE.Vector3(4.0, 12.0, 4.0),
+    hemiSky: new THREE.Color('#A7C0CF'),
+    hemiGround: new THREE.Color('#2E4634'),
+    hemiIntensity: 1.04,
+    rimColor: new THREE.Color('#92B4C8'),
+    rimIntensity: 0.54,
+    envIntensity: 0.76,
+    exposure: 0.96,
+    shaftOpacity: 0.0,
+    shaftColor: new THREE.Color('#C8DEEA'),
+    dustOpacity: 0.36,
+    dustColor: new THREE.Color('#D8EEFF'),
+    glintOpacity: 0.56,
+    glintColor: new THREE.Color('#DDF4FF'),
+    wind: 1.85,
+    rain: 0.88,
+    wetness: 1.0,
+    lampColor: new THREE.Color('#FFE6A8'),
+    reflSky: new THREE.Color('#8CB6CE'),
+  },
+  petir: {
+    bg: new THREE.Color('#445664'),
+    fog: new THREE.Color('#4B5E6C'),
+    fogNear: 22,
+    fogFar: 118,
+    skyTint: new THREE.Color('#4B5D6B'),
+    cloudTint: new THREE.Color('#5E707D'),
+    cloudEmissive: new THREE.Color('#2D3B46'),
+    cloudEmissiveIntensity: 0.28,
+    farCloudOpacity: 0.84,
+    sunColor: new THREE.Color('#9CB5C9'),
+    sunIntensity: 0.44,
+    sunPos: new THREE.Vector3(3.5, 11.5, 3.0),
+    hemiSky: new THREE.Color('#7892A6'),
+    hemiGround: new THREE.Color('#1F3326'),
+    hemiIntensity: 0.88,
+    rimColor: new THREE.Color('#769AB2'),
+    rimIntensity: 0.5,
+    envIntensity: 0.82,
+    exposure: 0.93,
+    shaftOpacity: 0.0,
+    shaftColor: new THREE.Color('#B5D6F2'),
+    dustOpacity: 0.28,
+    dustColor: new THREE.Color('#CDE8FF'),
+    glintOpacity: 0.64,
+    glintColor: new THREE.Color('#CFEAFF'),
+    wind: 2.65,
+    rain: 1.0,
+    wetness: 1.0,
+    lampColor: new THREE.Color('#FFE099'),
+    reflSky: new THREE.Color('#6D93AD'),
+  },
+};
+
+const WEATHER_OPTIONS: Array<{
+  id: TunnelWeatherMode;
+  label: string;
+  icon: typeof Sun;
+}> = [
+  { id: 'cerah', label: 'Cerah', icon: Sun },
+  { id: 'senja', label: 'Senja', icon: Sunset },
+  { id: 'hujan', label: 'Hujan', icon: CloudRain },
+  { id: 'petir', label: 'Petir', icon: CloudLightning },
+];
 
 const SEVERITY_CHIP = {
   healthy: { label: 'Sehat', className: 'bg-[#E6F5EC] text-[#1F7A50]' },
@@ -106,8 +286,19 @@ export function LeafTunnel3DScene({
   const activeRef = useRef(activeSignalRef ? activeSignalRef.current : active);
   const syncLoopRef = useRef<(() => void) | null>(null);
   const [hud, setHud] = useState<HudState>({ mode: 'intro', station: null, passed: 0 });
+  const [weather, setWeather] = useState<TunnelWeatherMode>('cerah');
+  const weatherRef = useRef<TunnelWeatherMode>('cerah');
+  const stormTriggerRef = useRef(false);
   const [webglUnsupported, setWebglUnsupported] = useState(false);
   const dwellRangesRef = useRef<Array<[number, number]>>([]);
+
+  const handleWeatherChange = useCallback((next: TunnelWeatherMode) => {
+    setWeather(next);
+    weatherRef.current = next;
+    if (next === 'petir') {
+      stormTriggerRef.current = true;
+    }
+  }, []);
 
   // Jump to a station: land just after its dwell starts, so the camera arrives smoothly at the leaf.
   const seekStation = useCallback(
@@ -219,18 +410,37 @@ export function LeafTunnel3DScene({
       ? Math.min(16, renderer.capabilities.getMaxAnisotropy())
       : 8;
 
-    scene.add(new THREE.HemisphereLight(0xeaf7ff, 0x4c6b42, 1.28));
-    const sun = new THREE.DirectionalLight(0xfff0d2, 1.75);
+    const hemi = new THREE.HemisphereLight(0xeaf7ff, 0x4c6b42, 1.3);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff0d2, 1.82);
     sun.position.set(5.5, 11.5, 5.2);
     scene.add(sun);
-    const rimFill = new THREE.DirectionalLight(0xd9efd6, 0.45);
+    const rimFill = new THREE.DirectionalLight(0xd9efd6, 0.48);
     rimFill.position.set(-6, 4.5, -4);
     scene.add(rimFill);
     const focusLight = new THREE.PointLight(0xf0ffd8, 0, 4.2, 2);
     scene.add(focusLight);
+    const lightningLight = new THREE.DirectionalLight(0xd2ebff, 0);
+    lightningLight.position.set(-4, 14, -18);
+    scene.add(lightningLight);
 
     const tunnel = buildLeafTunnel({ compact, maxAnisotropy });
     scene.add(tunnel.group);
+    const { atmosphere } = tunnel;
+    const splashDummy = new THREE.Object3D();
+    const whiteColor = new THREE.Color('#FFFFFF');
+    const wetAisleColor = new THREE.Color('#7C8986');
+    const wetFloorColor = new THREE.Color('#707D77');
+    const wetSoilColor = new THREE.Color('#6F6358');
+    const fogRef = scene.fog as THREE.Fog;
+    let curShaftOpacity = WEATHER_PRESETS.cerah.shaftOpacity;
+    let curEnvIntensity = WEATHER_PRESETS.cerah.envIntensity;
+    let curExposure = WEATHER_PRESETS.cerah.exposure;
+    let cloudYaw = 0;
+    let lightningTimer = 1.6;
+    let lightningIntensity = 0;
+    let activeBoltIdx = 0;
+    let lightningSubPulse = 0;
 
     // First-person hands + phone live in an overlay scene rendered after a depth clear,
     // so they never clip into the plants and never appear in the phone's own camera feed.
@@ -451,10 +661,169 @@ export function LeafTunnel3DScene({
         focusLight.intensity = 0;
       }
 
+      // ---------- Cinematic weather, wind gusts, clouds, birds, sunbeams, wet reflections & storm lightning ----------
+      const preset = WEATHER_PRESETS[weatherRef.current];
+      const lerpK = 1 - Math.exp(-dt * 2.8);
+
+      // Storm lightning flash generator (multi-pulse authentic flash in Petir mode)
+      if (weatherRef.current === 'petir' && !reducedMotion) {
+        if (stormTriggerRef.current) {
+          stormTriggerRef.current = false;
+          lightningTimer = 0.35;
+        }
+        lightningTimer -= dt;
+        if (lightningTimer <= 0) {
+          lightningIntensity = 1.0;
+          lightningSubPulse = 0.22;
+          activeBoltIdx = (activeBoltIdx + 1 + Math.floor(Math.random() * 2)) % atmosphere.lightningBolts.length;
+          lightningTimer = 3.2 + Math.random() * 2.8;
+        } else if (lightningSubPulse > 0) {
+          lightningSubPulse -= dt;
+          if (lightningSubPulse <= 0 && lightningIntensity < 0.45) {
+            lightningIntensity = 0.78;
+          }
+        }
+      } else {
+        lightningSubPulse = 0;
+      }
+      lightningIntensity = Math.max(0, lightningIntensity - dt * 5.2);
+      atmosphere.lightningFlash.value = lightningIntensity;
+
+      atmosphere.lightningBolts.forEach((b, bi) => {
+        const boltAmt = bi === activeBoltIdx ? lightningIntensity : 0;
+        b.coreMat.opacity = boltAmt > 0.04 ? Math.min(1, boltAmt * 1.15) : 0;
+        b.haloMat.opacity = boltAmt > 0.04 ? Math.min(0.68, boltAmt * 0.72) : 0;
+      });
+      lightningLight.intensity = lightningIntensity * 4.8;
+
+      // Smooth atmospheric lighting, sky dome, clouds & fog interpolation
+      skyColor.lerp(preset.bg, lerpK);
+      fogRef.color.lerp(preset.fog, lerpK);
+      fogRef.near += (preset.fogNear - fogRef.near) * lerpK;
+      fogRef.far += (preset.fogFar - fogRef.far) * lerpK;
+      atmosphere.skyMat.color.lerp(preset.skyTint, lerpK);
+      atmosphere.cloudLobeMat.color.lerp(preset.cloudTint, lerpK);
+      atmosphere.cloudLobeMat.emissive.lerp(preset.cloudEmissive, lerpK);
+      atmosphere.cloudLobeMat.emissiveIntensity +=
+        (preset.cloudEmissiveIntensity + lightningIntensity * 0.65 - atmosphere.cloudLobeMat.emissiveIntensity) *
+        Math.min(1, lerpK * 2.2);
+      atmosphere.farCloudMat.color.lerp(preset.cloudTint, lerpK);
+      atmosphere.farCloudMat.opacity += (preset.farCloudOpacity - atmosphere.farCloudMat.opacity) * lerpK;
+
+      sun.color.lerp(preset.sunColor, lerpK);
+      sun.intensity += (preset.sunIntensity - sun.intensity) * lerpK;
+      sun.position.lerp(preset.sunPos, lerpK);
+      hemi.color.lerp(preset.hemiSky, lerpK);
+      hemi.groundColor.lerp(preset.hemiGround, lerpK);
+      hemi.intensity += (preset.hemiIntensity + lightningIntensity * 1.4 - hemi.intensity) * Math.min(1, lerpK * 2.5);
+      rimFill.color.lerp(preset.rimColor, lerpK);
+      rimFill.intensity += (preset.rimIntensity - rimFill.intensity) * lerpK;
+      curEnvIntensity += (preset.envIntensity - curEnvIntensity) * lerpK;
+      scene.environmentIntensity = curEnvIntensity + lightningIntensity * 0.85;
+      curExposure += (preset.exposure - curExposure) * lerpK;
+      renderer.toneMappingExposure = curExposure + lightningIntensity * 0.24;
+
+      // Dynamic wind gusts + rain + wetness PBR transition
+      const gustPulse = reducedMotion ? 1 : 1 + 0.18 * Math.sin(elapsed * 0.85) + 0.1 * Math.sin(elapsed * 2.1);
+      atmosphere.windStrength.value += (preset.wind * gustPulse - atmosphere.windStrength.value) * lerpK;
+      atmosphere.rainOpacity.value += (preset.rain - atmosphere.rainOpacity.value) * lerpK;
+      atmosphere.wetness.value += (preset.wetness - atmosphere.wetness.value) * lerpK;
+      const wet = atmosphere.wetness.value;
+
+      // Wet ground, soil, walkway stone & greenhouse polycarbonate glossy reflection response
+      atmosphere.aisleMat.roughness = 0.86 - wet * 0.66;
+      atmosphere.aisleMat.metalness = 0.04 + wet * 0.2;
+      atmosphere.aisleMat.envMapIntensity = 1.0 + wet * 1.5;
+      atmosphere.aisleMat.color.copy(whiteColor).lerp(wetAisleColor, wet * 0.55);
+
+      atmosphere.floorMat.roughness = 0.96 - wet * 0.58;
+      atmosphere.floorMat.envMapIntensity = 1.0 + wet * 1.1;
+      atmosphere.floorMat.color.copy(whiteColor).lerp(wetFloorColor, wet * 0.5);
+
+      atmosphere.soilMat.roughness = 0.96 - wet * 0.44;
+      atmosphere.soilMat.color.copy(whiteColor).lerp(wetSoilColor, wet * 0.42);
+
+      atmosphere.mulchMat.roughness = 0.42 - wet * 0.3;
+      atmosphere.mulchMat.envMapIntensity = 1.0 + wet * 1.4;
+
+      atmosphere.skinMat.roughness = 0.12 - wet * 0.08;
+      atmosphere.skinMat.opacity = 0.075 + wet * 0.075;
+      atmosphere.skinMat.envMapIntensity = 1.0 + wet * 1.6;
+
+      atmosphere.lampMat.color.lerp(preset.lampColor, lerpK);
+      atmosphere.puddleMat.opacity = wet * 0.72;
+      (atmosphere.reflectionMat.uniforms.uSkyColor!.value as THREE.Color).lerp(preset.reflSky, lerpK);
+      (atmosphere.reflectionMat.uniforms.uLampColor!.value as THREE.Color).lerp(preset.lampColor, lerpK);
+
+      // Dust bokeh & specular light glints ("kilatan cahaya")
+      atmosphere.dustMat.color.lerp(preset.dustColor, lerpK);
+      atmosphere.dustMat.opacity += (preset.dustOpacity - atmosphere.dustMat.opacity) * lerpK;
+      atmosphere.glintMat.color.lerp(preset.glintColor, lerpK);
+      atmosphere.glintMat.opacity += (preset.glintOpacity - atmosphere.glintMat.opacity) * lerpK;
+
+      // Volumetric sunbeams / god rays breathing gently through the glass arches
+      curShaftOpacity += (preset.shaftOpacity - curShaftOpacity) * lerpK;
+      atmosphere.sunShafts.forEach((shaft) => {
+        const shimmer = reducedMotion ? 1 : 0.78 + 0.22 * Math.sin(elapsed * 0.75 + shaft.phase);
+        shaft.mat.color.lerp(preset.shaftColor, lerpK);
+        shaft.mat.opacity = shaft.baseOpacity * curShaftOpacity * shimmer;
+        shaft.mesh.visible = shaft.mat.opacity > 0.004;
+      });
+
+      // Raindrop splash ripples expanding organically across the wet walkway puddles
+      atmosphere.splashMat.opacity = wet * 0.58;
+      atmosphere.splashMesh.visible = wet > 0.03;
+      if (wet > 0.03) {
+        for (let si = 0; si < atmosphere.splashSpecs.length; si++) {
+          const sp = atmosphere.splashSpecs[si]!;
+          const t = (elapsed * sp.speed + sp.phase) % 1;
+          const sc = (0.14 + t * 0.86) * sp.maxScale * (1 - Math.max(0, (t - 0.82) / 0.18));
+          splashDummy.position.set(sp.x, 0.016, sp.z);
+          splashDummy.rotation.set(0, sp.phase * 6.28, 0);
+          splashDummy.scale.setScalar(Math.max(0.001, sc));
+          splashDummy.updateMatrix();
+          atmosphere.splashMesh.setMatrixAt(si, splashDummy.matrix);
+        }
+        atmosphere.splashMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // Soaring 3D highland birds gliding & flapping overhead across the open sky
+      const birdSpeedMul = weatherRef.current === 'petir' ? 1.55 : weatherRef.current === 'hujan' ? 1.28 : 1.0;
+      atmosphere.birds.forEach((b, bi) => {
+        const ang = (reducedMotion ? 0 : elapsed * b.speed * birdSpeedMul) + b.phase;
+        const nx = b.baseX + Math.cos(ang) * b.rx;
+        const nz = b.baseZ + Math.sin(ang) * b.rz;
+        const ny = b.baseY + Math.sin(ang * 2.0 + bi) * 0.65 + (wet > 0.5 ? 2.2 : 0);
+        const dx = -Math.sin(ang) * b.rx;
+        const dz = Math.cos(ang) * b.rz;
+        b.group.position.set(nx, ny, nz);
+        b.group.rotation.set(
+          Math.sin(ang * 2.0 + bi) * 0.06,
+          Math.atan2(dx, dz),
+          -Math.cos(ang) * 0.22
+        );
+        // Natural flapping cycles alternating with graceful glides
+        const glideCycle = 0.5 + 0.5 * Math.sin(elapsed * 0.65 + b.phase * 2.3);
+        const flapAmp = glideCycle > 0.34 ? 0.54 : 0.1;
+        const flap = reducedMotion ? 0.12 : Math.sin(elapsed * b.flapSpeed + b.phase * 3.0) * flapAmp;
+        b.leftWing.rotation.z = flap;
+        b.rightWing.rotation.z = -flap;
+      });
+
       if (!reducedMotion) {
+        const windSpeed = atmosphere.windStrength.value;
         tunnel.windTime.value = elapsed;
-        tunnel.clouds.rotation.y = elapsed * 0.012;
-        tunnel.clouds.position.x = Math.sin(elapsed * 0.06) * 2.2;
+        cloudYaw += dt * (0.013 + windSpeed * 0.009);
+        tunnel.clouds.rotation.y = cloudYaw;
+        tunnel.clouds.position.x = Math.sin(elapsed * 0.075) * (2.4 + windSpeed * 0.6);
+
+        // Specimen leaves also react subtly to stronger storm breezes
+        stations.forEach((s, i) => {
+          const wAmp = Math.min(2.2, 0.75 + windSpeed * 0.45);
+          s.swayer.rotation.z = 0.1 + Math.sin(elapsed * (0.95 + windSpeed * 0.2) + i) * 0.025 * wAmp;
+          s.swayer.rotation.y = Math.sin(elapsed * 1.35 + i * 1.7) * 0.035 * wAmp;
+          s.swayer.rotation.x = Math.sin(elapsed * 1.75 + i) * 0.03 * wAmp;
+        });
       }
 
       // ---------- First-person hands & phone ----------
@@ -670,9 +1039,23 @@ export function LeafTunnel3DScene({
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-b from-transparent to-[#F3F4F1]" />
       </div>
 
-      {/* Legibility veils */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#F3F4F1]/65 via-[#F3F4F1]/20 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#F3F4F1]/30 to-transparent" />
+      {/* Legibility veils — subtle & adaptive to weather mood */}
+      <div
+        className={cn(
+          'pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b to-transparent transition-colors duration-500',
+          weather === 'petir' || weather === 'hujan'
+            ? 'from-[#14232B]/40 via-[#14232B]/12'
+            : 'from-[#F3F4F1]/60 via-[#F3F4F1]/18'
+        )}
+      />
+      <div
+        className={cn(
+          'pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t to-transparent transition-colors duration-500',
+          weather === 'petir' || weather === 'hujan'
+            ? 'from-[#122026]/30'
+            : 'from-[#F3F4F1]/28'
+        )}
+      />
 
       {/* Header: title, station stepper (desktop + mobile arrows), overall progress, skip */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pt-3.5 sm:px-6 sm:pt-5 lg:px-8">
@@ -800,6 +1183,44 @@ export function LeafTunnel3DScene({
             style={{ transform: 'scaleX(0)' }}
             className="h-full w-full origin-left will-change-transform rounded-full bg-gradient-to-r from-[#174C38] via-[#1D9A5C] to-[#B8E986]"
           />
+        </div>
+
+        {/* Cinematic Atmosphere & Weather Switcher (Cerah / Senja / Hujan / Petir) */}
+        <div className="mx-auto mt-2.5 flex max-w-7xl items-center justify-end">
+          <div
+            role="group"
+            aria-label="Simulasi suasana cuaca lorong 3D"
+            className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full border border-[#DDE5D8]/90 bg-white/90 p-1 shadow-[0_8px_24px_-10px_rgba(16,36,28,0.28)] backdrop-blur-md"
+          >
+            {WEATHER_OPTIONS.map((opt) => {
+              const Icon = opt.icon;
+              const isSelected = weather === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleWeatherChange(opt.id)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9A5C]/50',
+                    isSelected
+                      ? 'bg-[#174C38] text-white shadow-sm'
+                      : 'text-[#4B5B53] hover:bg-[#EEF3EA] hover:text-[#174C38]'
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      'h-3.5 w-3.5',
+                      isSelected ? 'text-[#B8E986]' : 'text-[#5E6E65]'
+                    )}
+                  />
+                  <span className={cn(isSelected ? 'inline' : 'hidden sm:inline')}>
+                    {opt.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
