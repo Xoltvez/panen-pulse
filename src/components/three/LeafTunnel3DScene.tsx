@@ -137,7 +137,7 @@ export function LeafTunnel3DScene({
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !compact,
+        antialias: true,
         powerPreference: 'high-performance',
       });
     } catch {
@@ -145,23 +145,30 @@ export function LeafTunnel3DScene({
     }
 
     const scene = new THREE.Scene();
-    const skyColor = new THREE.Color('#DCE9DA');
+    const skyColor = new THREE.Color('#CBE0E8');
     scene.background = skyColor;
-    scene.fog = new THREE.Fog(skyColor, 20, 96);
+    scene.fog = new THREE.Fog(skyColor, 46, 175);
 
     const camera = new THREE.PerspectiveCamera(
       fovForAspect(container.clientWidth / Math.max(1, container.clientHeight)),
       container.clientWidth / Math.max(1, container.clientHeight),
       0.05,
-      260
+      300
     );
+
+    // Crisp HiDPI + subtle supersampling (min 1.5x desktop / 1.25x compact, capped at 2x)
+    // so alpha-tested tomato leaflets, veins, and greenhouse pipes stay razor-sharp.
+    const maxPixelRatio = () =>
+      Math.min(Math.max(window.devicePixelRatio || 1, compact ? 1.25 : 1.5), 2);
+    const minPixelRatio = () => Math.max(1, Math.min(window.devicePixelRatio || 1, 1.25));
+    let pixelRatio = maxPixelRatio();
 
     let envTarget: THREE.WebGLRenderTarget | null = null;
     if (renderer) {
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1 : 1.25));
+      renderer.setPixelRatio(pixelRatio);
       renderer.setSize(container.clientWidth, Math.max(1, container.clientHeight), false);
       renderer.toneMapping = THREE.NeutralToneMapping;
-      renderer.toneMappingExposure = 1.04;
+      renderer.toneMappingExposure = 1.06;
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
       renderer.domElement.style.display = 'block';
@@ -171,10 +178,20 @@ export function LeafTunnel3DScene({
       const roomEnv = new RoomEnvironment();
       envTarget = pmrem.fromScene(roomEnv, 0.04);
       scene.environment = envTarget.texture;
-      scene.environmentIntensity = 0.38;
+      scene.environmentIntensity = 0.44;
       roomEnv.dispose();
       pmrem.dispose();
     }
+
+    const maxAnisotropy = renderer
+      ? Math.min(16, renderer.capabilities.getMaxAnisotropy())
+      : 8;
+    const supportsFloatMsaa =
+      Boolean(renderer?.capabilities.isWebGL2) &&
+      Boolean(
+        renderer?.extensions.has('EXT_color_buffer_float') ||
+          renderer?.extensions.has('EXT_color_buffer_half_float')
+      );
 
     scene.add(new THREE.HemisphereLight(0xeaf7ff, 0x4c6b42, 1.28));
     const sun = new THREE.DirectionalLight(0xfff0d2, 1.75);
@@ -186,7 +203,7 @@ export function LeafTunnel3DScene({
     const focusLight = new THREE.PointLight(0xf0ffd8, 0, 4.2, 2);
     scene.add(focusLight);
 
-    const tunnel = buildLeafTunnel({ compact });
+    const tunnel = buildLeafTunnel({ compact, maxAnisotropy });
     scene.add(tunnel.group);
 
     // First-person hands + phone live in an overlay scene rendered after a depth clear,
@@ -199,25 +216,14 @@ export function LeafTunnel3DScene({
     viewScene.add(new THREE.HemisphereLight(0xf6fbf2, 0x55674c, 1.25));
     const viewKey = new THREE.DirectionalLight(0xfff1dc, 1.6);
     viewScene.add(viewKey, viewKey.target);
-    const rig = buildFirstPersonPhoneRig({ compact });
+    const rig = buildFirstPersonPhoneRig({
+      compact,
+      maxAnisotropy,
+      msaaSamples: supportsFloatMsaa ? (compact ? 2 : 4) : 0,
+    });
     rig.phoneCam.layers.enable(PHONE_ONLY_LAYER);
     viewScene.add(rig.root);
     const { stations } = tunnel;
-
-    // The 2.6 m entrance sign is wider than a portrait phone's view at the tunnel mouth:
-    // shrink it so it stays fully on screen with some margin instead of being cropped.
-    const fitBanner = () => {
-      const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-      const visibleWidth = 2 * 3.6 * tanH;
-      tunnel.banner.scale.setScalar(Math.min(1, (visibleWidth * 0.6) / 2.6));
-    };
-    fitBanner();
-
-    // The entrance sign is for the player's eyes only: keep it off the handheld phone's
-    // camera feed so the phone screen shows just the tunnel and leaves.
-    const EYE_ONLY_LAYER = 1;
-    tunnel.banner.layers.set(EYE_ONLY_LAYER);
-    camera.layers.enable(EYE_ONLY_LAYER);
     const lastIdx = stations.length - 1;
 
     const makeTour = (): LeafTunnelTour =>
@@ -245,17 +251,16 @@ export function LeafTunnel3DScene({
     let walkPhase = 0;
     let frameCount = 0;
 
-    // Adaptive resolution: if the device cannot hold ~40 fps, step the render scale down
-    // (never back up, to avoid oscillating) so the walk stays fluid instead of stuttering.
-    const maxPixelRatio = () => Math.min(window.devicePixelRatio || 1, compact ? 1 : 1.25);
-    let pixelRatio = maxPixelRatio();
+    // Adaptive resolution: gently step down only under sustained heavy load,
+    // never dropping below native resolution so the 3D scene stays crisp HD.
     let slowFrames = 0;
     const governQuality = (ms: number) => {
       if (!renderer || ms <= 0 || ms > 200) return;
-      if (ms > 25) slowFrames++;
+      if (ms > 42) slowFrames++;
       else slowFrames = Math.max(0, slowFrames - 2);
-      if (slowFrames > 40 && pixelRatio > 0.7) {
-        pixelRatio = Math.max(0.7, pixelRatio - 0.2);
+      const floor = minPixelRatio();
+      if (slowFrames > 80 && pixelRatio > floor) {
+        pixelRatio = Math.max(floor, pixelRatio - 0.15);
         renderer.setPixelRatio(pixelRatio);
         slowFrames = 0;
       }
@@ -390,7 +395,8 @@ export function LeafTunnel3DScene({
 
       if (!reducedMotion) {
         tunnel.windTime.value = elapsed;
-        tunnel.clouds.rotation.y = elapsed * 0.008;
+        tunnel.clouds.rotation.y = elapsed * 0.012;
+        tunnel.clouds.position.x = Math.sin(elapsed * 0.06) * 2.2;
         const base = tunnel.dustBase;
         for (let i = 0; i < dustArr.length; i += 3) {
           const seed = i * 0.37;
@@ -479,7 +485,7 @@ export function LeafTunnel3DScene({
       rig.scanLineMat.opacity = phoneScanFade * 0.95;
 
       frameCount++;
-      const phoneEvery = raise > 0.05 ? (compact || pixelRatio < maxPixelRatio() ? 2 : 1) : 4;
+      const phoneEvery = raise > 0.05 ? 1 : compact ? 3 : 2;
       if (frameCount % phoneEvery === 0) {
         renderer.setRenderTarget(rig.renderTarget);
         renderer.render(scene, rig.phoneCam);
@@ -550,14 +556,15 @@ export function LeafTunnel3DScene({
       camera.aspect = w / h;
       camera.fov = fovForAspect(camera.aspect);
       camera.updateProjectionMatrix();
-      fitBanner();
-      renderer?.setSize(w, h, false);
       const nextCompact = isCompactViewport(w, h);
       if (nextCompact !== compact) {
         compact = nextCompact;
         tour = makeTour();
         dwellRangesRef.current = tour.dwellRanges;
       }
+      pixelRatio = Math.min(Math.max(pixelRatio, minPixelRatio()), maxPixelRatio());
+      renderer?.setPixelRatio(pixelRatio);
+      renderer?.setSize(w, h, false);
       if (ready && !activeRef.current) frame(performance.now());
     });
     resizeObserver.observe(container);
@@ -604,8 +611,8 @@ export function LeafTunnel3DScene({
       </div>
 
       {/* Legibility veils */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#F3F4F1]/85 via-[#F3F4F1]/35 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#F3F4F1]/40 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#F3F4F1]/65 via-[#F3F4F1]/20 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#F3F4F1]/30 to-transparent" />
 
       {/* Header: title, station stepper, overall progress, skip */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-6 sm:pt-5 lg:px-8">
@@ -683,10 +690,7 @@ export function LeafTunnel3DScene({
           >
             <div className="mx-auto max-w-7xl">
               <div className="max-w-md rounded-[24px] border border-white/80 bg-white/88 p-6 shadow-[0_18px_46px_-14px_rgba(20,38,28,0.28)] backdrop-blur-xl sm:p-7">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1D9A5C]">
-                  Simulasi 3D · Gulir untuk berjalan
-                </p>
-                <h2 className="mt-2 font-display text-2xl font-semibold leading-tight tracking-tight text-[#18231D] sm:text-[28px]">
+                <h2 className="font-display text-2xl font-semibold leading-tight tracking-tight text-[#18231D] sm:text-[28px]">
                   Susuri lorong kebun, periksa daun satu per satu.
                 </h2>
                 <p className="mt-2.5 text-sm leading-relaxed text-[#5E6D64]">

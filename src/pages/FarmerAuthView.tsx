@@ -12,6 +12,7 @@ import {
   Home,
   Lock,
   Mail,
+  MapPin,
   ScanLine,
   Sprout,
   User,
@@ -20,6 +21,7 @@ import { BrandLogo } from '@/components/layout/BrandLogo';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
+import { INDONESIA_AGRICULTURE_REGIONS } from '@/data/regions';
 import { useAuth } from '@/hooks/useAuth';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
 import {
@@ -94,7 +96,15 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
   const [searchParams] = useSearchParams();
   const explicitRedirect = searchParams.get('redirect');
   const redirectTarget = resolveSafeRedirectPath(explicitRedirect);
-  const { user, isAdmin, isSuperAdmin, isLoading, signInAsDemo, signInAsDemoAdmin } = useAuth();
+  const {
+    user,
+    isAdmin,
+    isSuperAdmin,
+    isLoading,
+    signInAsDemo,
+    signInAsDemoAdmin,
+    signInAsDemoSuperAdmin,
+  } = useAuth();
   const [rememberMe, setRememberMe] = useState(
     () => readRememberedEmailSync().rememberMe
   );
@@ -104,6 +114,10 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState<string>(
+    INDONESIA_AGRICULTURE_REGIONS[0]?.label ?? 'Banyumas, Jawa Tengah'
+  );
+  const [customRegion, setCustomRegion] = useState('');
   const [demoOpen, setDemoOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -111,6 +125,7 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     fullName?: string;
+    region?: string;
     email?: string;
     password?: string;
   }>({});
@@ -258,12 +273,21 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
 
     const nextErrors: {
       fullName?: string;
+      region?: string;
       email?: string;
       password?: string;
     } = {};
 
+    const resolvedRegion =
+      selectedRegion === '__custom__'
+        ? customRegion.trim()
+        : selectedRegion.trim();
+
     if (mode === 'register' && !fullName.trim()) {
       nextErrors.fullName = 'Nama lengkap belum diisi.';
+    }
+    if (mode === 'register' && !resolvedRegion) {
+      nextErrors.region = 'Pilih atau ketik wilayah kebun Anda.';
     }
 
     const trimmedEmail = email.trim();
@@ -341,12 +365,15 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           email: email.trim(),
           password,
           options: {
-            data: { full_name: fullName.trim() },
+            data: {
+              full_name: fullName.trim(),
+              default_location: resolvedRegion,
+            },
           },
         });
         if (error) throw error;
         setSuccessMsg(
-          'Pendaftaran berhasil. Silakan periksa email Anda untuk verifikasi akun sebelum masuk.'
+          `Pendaftaran berhasil untuk wilayah ${resolvedRegion}. Silakan periksa email Anda untuk verifikasi akun sebelum masuk.`
         );
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(
@@ -522,12 +549,12 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -6, scale: 0.98 }}
                       transition={{ duration: 0.18, ease: 'easeOut' }}
-                      className="mt-2 rounded-2xl border border-[#CBEAD6] bg-[#F4FAF6] p-3 shadow-[0_10px_26px_rgba(16,40,28,0.12)] lg:absolute lg:right-0 lg:top-full lg:z-20 lg:w-72"
+                      className="mt-2 rounded-2xl border border-[#CBEAD6] bg-[#F4FAF6] p-3 shadow-[0_10px_26px_rgba(16,40,28,0.12)] lg:absolute lg:right-0 lg:top-full lg:z-20 lg:w-80"
                     >
                       <p className="text-[11px] leading-snug text-[#4E6357]">
-                        Coba instan tanpa daftar akun:
+                        Coba instan tanpa daftar akun (3 Portal):
                       </p>
-                      <div className="mt-2.5 grid grid-cols-2 gap-2">
+                      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <Button
                           type="button"
                           variant="outline"
@@ -542,14 +569,26 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
                         </Button>
                         <Button
                           type="button"
+                          variant="outline"
                           size="sm"
-                          className="w-full whitespace-nowrap rounded-xl bg-[#174C38] font-semibold text-white hover:bg-[#123D2D]"
+                          className="w-full whitespace-nowrap rounded-xl border-[#174C38]/30 bg-white font-semibold text-[#174C38] hover:bg-[#E8F5EE]"
                           onClick={() => {
                             signInAsDemoAdmin();
                             navigate('/admin', { replace: true });
                           }}
                         >
-                          Demo Admin
+                          Demo Dinas / PPL
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="w-full whitespace-nowrap rounded-xl bg-[#174C38] font-semibold text-white hover:bg-[#123D2D] sm:col-span-2"
+                          onClick={() => {
+                            signInAsDemoSuperAdmin();
+                            navigate('/super-admin', { replace: true });
+                          }}
+                        >
+                          Demo Super Admin
                         </Button>
                       </div>
                     </motion.div>
@@ -621,21 +660,81 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
 
           <form noValidate onSubmit={handleSubmit} className="mt-3.5 lg:mt-5 space-y-2.5 lg:space-y-3.5">
             {mode === 'register' && (
-              <Input
-                type="text"
-                required
-                aria-label="Nama Lengkap"
-                placeholder="Nama lengkap"
-                leftElement={<User className="h-4 w-4" />}
-                value={fullName}
-                error={fieldErrors.fullName}
-                onChange={(e) => {
-                  setFullName(e.target.value);
-                  if (fieldErrors.fullName) {
-                    setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
-                  }
-                }}
-              />
+              <>
+                <Input
+                  type="text"
+                  required
+                  aria-label="Nama Lengkap"
+                  placeholder="Nama lengkap"
+                  leftElement={<User className="h-4 w-4" />}
+                  value={fullName}
+                  error={fieldErrors.fullName}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (fieldErrors.fullName) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        fullName: undefined,
+                      }));
+                    }
+                  }}
+                />
+
+                <div>
+                  <div className="relative flex items-center">
+                    <MapPin className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#718078]" />
+                    <select
+                      aria-label="Wilayah / Kabupaten Kebun"
+                      value={selectedRegion}
+                      onChange={(e) => {
+                        setSelectedRegion(e.target.value);
+                        if (fieldErrors.region) {
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            region: undefined,
+                          }));
+                        }
+                      }}
+                      className="h-11 w-full rounded-xl border border-[#DCE4DA] bg-[#F8FAF7] pl-10 pr-3.5 text-sm text-[#18231D] focus:border-[#174C38] focus:bg-white focus:outline-none"
+                    >
+                      {INDONESIA_AGRICULTURE_REGIONS.map((region) => (
+                        <option key={region.id} value={region.label}>
+                          {region.label}
+                        </option>
+                      ))}
+                      <option value="__custom__">
+                        Wilayah Lainnya (ketik manual)
+                      </option>
+                    </select>
+                  </div>
+                  {selectedRegion === '__custom__' && (
+                    <div className="mt-2">
+                      <Input
+                        type="text"
+                        aria-label="Ketik Kabupaten / Kota & Provinsi"
+                        placeholder="Contoh: Temanggung, Jawa Tengah"
+                        leftElement={<MapPin className="h-4 w-4" />}
+                        value={customRegion}
+                        error={fieldErrors.region}
+                        onChange={(e) => {
+                          setCustomRegion(e.target.value);
+                          if (fieldErrors.region) {
+                            setFieldErrors((prev) => ({
+                              ...prev,
+                              region: undefined,
+                            }));
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
+                  {selectedRegion !== '__custom__' && fieldErrors.region && (
+                    <p className="mt-1 text-xs text-[#C6423F]">
+                      {fieldErrors.region}
+                    </p>
+                  )}
+                </div>
+              </>
             )}
 
             <Input
@@ -799,17 +898,35 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           )}
 
           {/* Switch mode */}
-          <div className="mt-4 lg:mt-5 text-center text-xs text-[#66766D]">
+          <div className="mt-4 lg:mt-5 space-y-1.5 text-center text-xs text-[#66766D]">
             {mode === 'login' && (
-              <p>
-                Belum punya akun?{' '}
-                <Link
-                  to="/register"
-                  className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
-                >
-                  Daftar Sekarang
-                </Link>
-              </p>
+              <>
+                <p>
+                  Belum punya akun?{' '}
+                  <Link
+                    to="/register"
+                    className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
+                  >
+                    Daftar Sekarang
+                  </Link>
+                </p>
+                <p className="text-[11px] text-[#7D8D84]">
+                  Login portal lain:{' '}
+                  <Link
+                    to="/admin/login"
+                    className="font-semibold text-[#174C38] hover:underline"
+                  >
+                    Dinas / PPL
+                  </Link>{' '}
+                  ·{' '}
+                  <Link
+                    to="/super-admin/login"
+                    className="font-semibold text-[#174C38] hover:underline"
+                  >
+                    Super Admin
+                  </Link>
+                </p>
+              </>
             )}
             {mode === 'register' && (
               <p>

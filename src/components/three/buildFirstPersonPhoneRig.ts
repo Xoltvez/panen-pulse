@@ -60,7 +60,7 @@ function roundedRectShape(w: number, h: number, r: number): THREE.Shape {
 
 /** Rounded-rect screen geometry with UVs normalised to 0..1 across its bounds. */
 function createScreenGeometry(): THREE.ShapeGeometry {
-  const geo = new THREE.ShapeGeometry(roundedRectShape(SCREEN_W, SCREEN_H, 0.0072), 6);
+  const geo = new THREE.ShapeGeometry(roundedRectShape(SCREEN_W, SCREEN_H, 0.0072), 10);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
@@ -252,8 +252,12 @@ function buildGripHand(
   return hand;
 }
 
-export function buildFirstPersonPhoneRig(opts: { compact: boolean }): FirstPersonPhoneRig {
-  const { compact } = opts;
+export function buildFirstPersonPhoneRig(opts: {
+  compact: boolean;
+  maxAnisotropy?: number;
+  msaaSamples?: number;
+}): FirstPersonPhoneRig {
+  const { compact, maxAnisotropy = 8, msaaSamples = 0 } = opts;
   const root = new THREE.Group();
   const textures: THREE.Texture[] = [];
 
@@ -272,11 +276,11 @@ export function buildFirstPersonPhoneRig(opts: { compact: boolean }): FirstPerso
     metalness: 0.9,
   });
   const frame = new THREE.Mesh(
-    new RoundedBoxGeometry(PHONE_W + 0.0016, PHONE_H + 0.0016, PHONE_D * 0.62, 3, 0.0095),
+    new RoundedBoxGeometry(PHONE_W + 0.0016, PHONE_H + 0.0016, PHONE_D * 0.62, 4, 0.0095),
     frameMat
   );
   const body = new THREE.Mesh(
-    new RoundedBoxGeometry(PHONE_W, PHONE_H, PHONE_D, 3, 0.009),
+    new RoundedBoxGeometry(PHONE_W, PHONE_H, PHONE_D, 4, 0.009),
     chassisMat
   );
   phone.add(frame, body);
@@ -300,15 +304,19 @@ export function buildFirstPersonPhoneRig(opts: { compact: boolean }): FirstPerso
   lens.position.set(-0.016, PHONE_H / 2 - 0.022, -PHONE_D / 2 - 0.004);
   phone.add(lens);
 
-  // ---------- Live screen ----------
-  const rtW = compact ? 200 : 280;
+  // ---------- Live screen (HD + optional MSAA) ----------
+  const rtW = compact ? 440 : 680;
   const rtH = Math.round((rtW * SCREEN_H) / SCREEN_W);
   const renderTarget = new THREE.WebGLRenderTarget(rtW, rtH, {
     type: THREE.HalfFloatType,
+    samples: msaaSamples,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
   });
   renderTarget.texture.colorSpace = THREE.LinearSRGBColorSpace;
+  renderTarget.texture.anisotropy = maxAnisotropy;
 
-  const phoneCam = new THREE.PerspectiveCamera(74, SCREEN_W / SCREEN_H, 0.03, 40);
+  const phoneCam = new THREE.PerspectiveCamera(74, SCREEN_W / SCREEN_H, 0.03, 280);
 
   const screenGeo = createScreenGeometry();
   const screenMat = new THREE.MeshBasicMaterial({ map: renderTarget.texture });
@@ -316,13 +324,18 @@ export function buildFirstPersonPhoneRig(opts: { compact: boolean }): FirstPerso
   screen.position.z = PHONE_D / 2 + 0.0003;
   phone.add(screen);
 
+  // 2x Retina backing canvas for razor-sharp phone viewfinder HUD & typography
+  const uiScale = 2;
   const uiCanvas = document.createElement('canvas');
-  uiCanvas.width = UI_CANVAS_W;
-  uiCanvas.height = UI_CANVAS_H;
+  uiCanvas.width = UI_CANVAS_W * uiScale;
+  uiCanvas.height = UI_CANVAS_H * uiScale;
   const uiCtx = uiCanvas.getContext('2d');
+  uiCtx?.scale(uiScale, uiScale);
   const uiTex = new THREE.CanvasTexture(uiCanvas);
   uiTex.colorSpace = THREE.SRGBColorSpace;
-  uiTex.anisotropy = 4;
+  uiTex.anisotropy = maxAnisotropy;
+  uiTex.minFilter = THREE.LinearMipmapLinearFilter;
+  uiTex.magFilter = THREE.LinearFilter;
   textures.push(uiTex);
   const ui = new THREE.Mesh(
     screenGeo,
@@ -382,14 +395,14 @@ export function buildFirstPersonPhoneRig(opts: { compact: boolean }): FirstPerso
     scanGlowMat.opacity = scanLineMat.opacity * 0.45;
   };
 
-  // Glass sheen
+  // Glass sheen (subtle so HD screen stays crisp without haze)
   const glass = new THREE.Mesh(
     screenGeo,
     new THREE.MeshPhysicalMaterial({
       color: '#FFFFFF',
       transparent: true,
-      opacity: 0.06,
-      roughness: 0.05,
+      opacity: 0.03,
+      roughness: 0.06,
       metalness: 0,
       clearcoat: 1,
       depthWrite: false,

@@ -90,11 +90,13 @@ function createWeedmatTexture(): THREE.CanvasTexture {
  * Generates warm timber plank grain texture for raised bed frames.
  */
 export function createWoodGrainTexture(): THREE.CanvasTexture {
+  const scale = 2;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 256 * scale;
+  canvas.height = 256 * scale;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(scale, scale);
     ctx.fillStyle = '#8d6b48';
     ctx.fillRect(0, 0, 256, 256);
 
@@ -112,6 +114,7 @@ export function createWoodGrainTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(3, 1);
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -119,11 +122,13 @@ export function createWoodGrainTexture(): THREE.CanvasTexture {
  * Generates dark volcanic humus soil texture (Andosol) for cultivation beds.
  */
 export function createSoilTexture(): THREE.CanvasTexture {
+  const scale = 2;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 256 * scale;
+  canvas.height = 256 * scale;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(scale, scale);
     ctx.fillStyle = '#38261b';
     ctx.fillRect(0, 0, 256, 256);
 
@@ -142,6 +147,7 @@ export function createSoilTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(2, 6);
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -1113,12 +1119,14 @@ export function buildPlantingTent(
  * shading so per-instance color multiplication preserves disease & chlorophyll hues cleanly.
  */
 export function createTomatoLeafletTexture(): THREE.CanvasTexture {
+  const scale = 2;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 160;
+  canvas.width = 256 * scale;
+  canvas.height = 160 * scale;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
+    ctx.scale(scale, scale);
     ctx.clearRect(0, 0, 256, 160);
     ctx.save();
     ctx.beginPath();
@@ -1185,6 +1193,9 @@ export function createTomatoLeafletTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
@@ -1240,7 +1251,7 @@ export function createCurvedTomatoLeafGeometry(
   length = 0.29,
   width = 0.175
 ): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(length, width, 5, 3);
+  const geo = new THREE.PlaneGeometry(length, width, 8, 5);
   geo.translate(length / 2, 0, 0);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {

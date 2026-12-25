@@ -76,8 +76,6 @@ export interface TunnelStation {
 export interface LeafTunnelAssets {
   group: THREE.Group;
   stations: TunnelStation[];
-  /** Entrance sign; scaled by the scene so it always fits narrow portrait screens. */
-  banner: THREE.Mesh;
   zExit: number;
   /** Seconds fed to the foliage wind shader; the scene advances it every frame. */
   windTime: { value: number };
@@ -119,16 +117,23 @@ export function shortDiseaseLabel(disease: TomatoDiseaseClass): string {
 function createLabelTexture(
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
   w: number,
-  h: number
+  h: number,
+  hdScale = 2
 ): THREE.CanvasTexture {
+  const scale = Math.max(1, Math.min(hdScale, 2048 / Math.max(w, h)));
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext('2d');
-  if (ctx) draw(ctx, w, h);
+  if (ctx) {
+    ctx.scale(scale, scale);
+    draw(ctx, w, h);
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
@@ -181,26 +186,6 @@ function createStationTagTexture(index: number, disease: TomatoDiseaseClass) {
     },
     512,
     176
-  );
-}
-
-function createBannerTexture() {
-  return createLabelTexture(
-    (ctx, w, h) => {
-      roundRect(ctx, 4, 4, w - 8, h - 8, 44);
-      ctx.fillStyle = '#10241A';
-      ctx.fill();
-      ctx.fillStyle = '#B8E986';
-      ctx.beginPath();
-      ctx.arc(80, h / 2, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = `700 54px ${FONT_STACK}`;
-      ctx.textBaseline = 'middle';
-      ctx.fillText('LORONG INSPEKSI DAUN', 124, h / 2 + 2);
-    },
-    1024,
-    150
   );
 }
 
@@ -489,43 +474,43 @@ function createGravelTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Sunlit highland morning sky gradient dome texture with feathered cumulus clouds. */
+/** Crisp sunlit highland morning sky gradient dome texture (rich azure-cerulean contrast for 3D clouds). */
 function createSkyDomeTexture(): THREE.CanvasTexture {
   return createLabelTexture(
     (ctx, w, h) => {
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0.0, '#6CA9D9');
-      grad.addColorStop(0.22, '#9ECBE8');
-      grad.addColorStop(0.4, '#CBE3ED');
-      grad.addColorStop(0.5, '#E7F0E3');
-      grad.addColorStop(0.58, '#CEDFC4');
+      grad.addColorStop(0.0, '#3B84CC');
+      grad.addColorStop(0.2, '#62A8E0');
+      grad.addColorStop(0.38, '#9CCCEE');
+      grad.addColorStop(0.49, '#D3E8F2');
+      grad.addColorStop(0.55, '#DCEAD9');
       grad.addColorStop(1.0, '#8BA977');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Soft morning sun disc & atmospheric scatter halo
-      const sx = w * 0.63;
-      const sy = h * 0.3;
-      const sunHalo = ctx.createRadialGradient(sx, sy, 4, sx, sy, w * 0.25);
-      sunHalo.addColorStop(0, 'rgba(255, 252, 232, 0.92)');
-      sunHalo.addColorStop(0.18, 'rgba(255, 245, 206, 0.5)');
-      sunHalo.addColorStop(0.55, 'rgba(255, 242, 198, 0.14)');
-      sunHalo.addColorStop(1, 'rgba(255, 242, 198, 0)');
+      // Warm golden morning sun disc & atmospheric scatter halo
+      const sx = w * 0.62;
+      const sy = h * 0.28;
+      const sunHalo = ctx.createRadialGradient(sx, sy, 4, sx, sy, w * 0.24);
+      sunHalo.addColorStop(0, 'rgba(255, 253, 236, 0.96)');
+      sunHalo.addColorStop(0.16, 'rgba(255, 246, 212, 0.52)');
+      sunHalo.addColorStop(0.52, 'rgba(255, 244, 206, 0.14)');
+      sunHalo.addColorStop(1, 'rgba(255, 244, 206, 0)');
       ctx.fillStyle = sunHalo;
       ctx.fillRect(0, 0, w, h);
 
-      // Wispy morning cirrus & soft highland cumulus bands along upper sky
+      // Delicate high-altitude wispy cirrus streaks
       const rand = mulberry32(3197);
-      for (let i = 0; i < 42; i++) {
+      for (let i = 0; i < 28; i++) {
         const cx = rand() * w;
-        const cy = h * (0.14 + rand() * 0.29);
-        const rx = 28 + rand() * 88;
-        const ry = 6 + rand() * 18;
-        const alpha = 0.08 + rand() * 0.22;
-        const cg = ctx.createRadialGradient(cx, cy - ry * 0.15, 2, cx, cy, rx);
-        cg.addColorStop(0, `rgba(255,255,252,${alpha})`);
-        cg.addColorStop(0.6, `rgba(244,249,246,${alpha * 0.55})`);
-        cg.addColorStop(1, 'rgba(244,249,246,0)');
+        const cy = h * (0.1 + rand() * 0.24);
+        const rx = 34 + rand() * 96;
+        const ry = 4 + rand() * 11;
+        const alpha = 0.08 + rand() * 0.16;
+        const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+        cg.addColorStop(0, `rgba(255,255,255,${alpha})`);
+        cg.addColorStop(0.65, `rgba(242,248,255,${alpha * 0.45})`);
+        cg.addColorStop(1, 'rgba(242,248,255,0)');
         ctx.save();
         ctx.translate(cx, cy);
         ctx.scale(1, ry / rx);
@@ -539,6 +524,191 @@ function createSkyDomeTexture(): THREE.CanvasTexture {
     1024,
     512
   );
+}
+
+/** Micro-textured mottled leaf surface for 3D volumetric tree crowns so lobes read richly leafy. */
+function createCanopySurfaceTexture(): THREE.CanvasTexture {
+  const tex = createLabelTexture(
+    (ctx, w, h) => {
+      ctx.fillStyle = '#4B8640';
+      ctx.fillRect(0, 0, w, h);
+      const rand = mulberry32(5519);
+      const greens = ['#2C5A2B', '#3A7034', '#4B883F', '#5E9E4A', '#76B657', '#89C563'];
+      for (let i = 0; i < 720; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const rx = 5 + rand() * 11;
+        const ry = 3 + rand() * 6;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rand() * Math.PI);
+        ctx.fillStyle = greens[Math.floor(rand() * greens.length)]!;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    },
+    256,
+    256
+  );
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+/** Smoothly sculpted 3D fluffy cumulus puff lobe (indexed SphereGeometry for zero faceting). */
+function createSculptedCloudLobeGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(1, 18, 12);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
+  const topCol = new THREE.Color('#FFFFFF');
+  const midCol = new THREE.Color('#F8FBFF');
+  const botCol = new THREE.Color('#DCEBF7');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const ox = pos.getX(i);
+    const oy = pos.getY(i);
+    const oz = pos.getZ(i);
+
+    // Smooth continuous billow displacement based on unit sphere coords (keeps UV seam seamless)
+    const billow =
+      1 +
+      0.085 * Math.sin(ox * 3.0 + oy * 2.4) +
+      0.06 * Math.cos(oz * 3.4 - ox * 2.0);
+    const x = ox * billow * 1.15;
+    const z = oz * billow * 1.05;
+    const y = (oy < 0 ? oy * 0.52 : oy * 0.84) * billow;
+    pos.setXYZ(i, x, y, z);
+
+    const hNorm = Math.min(1, Math.max(0, (oy + 0.85) / 1.75));
+    if (hNorm > 0.45) {
+      tmp.copy(midCol).lerp(topCol, (hNorm - 0.45) / 0.55);
+    } else {
+      tmp.copy(botCol).lerp(midCol, hNorm / 0.45);
+    }
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Gently curved tapered organic tree trunk with flared root buttress. */
+function createOrganicTrunkGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.CylinderGeometry(0.11, 0.24, 3.2, 10, 6, false);
+  geo.translate(0, 1.6, 0);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const t = Math.min(1, Math.max(0, y / 3.2));
+    // Flared organic root collar at bottom
+    const flare = t < 0.22 ? 1 + (1 - t / 0.22) * (1 - t / 0.22) * 0.52 : 1;
+    // Slight living bend in trunk posture
+    const bendX = Math.sin(t * Math.PI * 0.85) * 0.14;
+    const bendZ = Math.cos(t * Math.PI * 0.6) * 0.06 - 0.06;
+    pos.setXYZ(i, x * flare + bendX, y, z * flare + bendZ);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Smoothly sculpted 3D foliage crown lobe (indexed SphereGeometry for zero triangular facets). */
+function createOrganicCanopyLobeGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(1, 16, 12);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
+  const lowCol = new THREE.Color('#4B7D42');
+  const midCol = new THREE.Color('#97CC75');
+  const highCol = new THREE.Color('#EEFABF');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const ox = pos.getX(i);
+    const oy = pos.getY(i);
+    const oz = pos.getZ(i);
+
+    // Smooth organic canopy undulation (continuous across the sphere seam)
+    const ruffle =
+      1 +
+      0.11 * Math.sin(ox * 3.8 + oz * 3.1) +
+      0.08 * Math.cos(oy * 4.2 - ox * 2.6);
+    const x = ox * ruffle * 1.14;
+    const z = oz * ruffle * 1.14;
+    const y = oy * ruffle * (oy < 0 ? 0.72 : 0.94);
+    pos.setXYZ(i, x, y, z);
+
+    // Sunlit crown gradient baked into vertex colors (multiplies cleanly with per-instance tree color)
+    const shadeT = Math.min(1, Math.max(0, (oy + 0.9) / 1.8 + ox * 0.12));
+    if (shadeT > 0.52) {
+      tmp.copy(midCol).lerp(highCol, (shadeT - 0.52) / 0.48);
+    } else {
+      tmp.copy(lowCol).lerp(midCol, shadeT / 0.52);
+    }
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Smooth scalloped drooping 3D evergreen pine/cemara tier geometry for Indonesian highland silhouette. */
+function createPineTierGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.ConeGeometry(1.18, 1.55, 18, 4, false);
+  geo.translate(0, 0.775, 0);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
+  const lowCol = new THREE.Color('#477848');
+  const highCol = new THREE.Color('#DCF2BA');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    const t = Math.min(1, Math.max(0, y / 1.55));
+    const ang = Math.atan2(z, x);
+    // Softly scalloped drooping bough fringe near bottom rim
+    const scallop = 1 + (1 - t) * 0.14 * Math.sin(ang * 7.0);
+    const droop = (1 - t) * (1 - t) * 0.14 * Math.cos(ang * 5.0);
+    x *= scallop;
+    z *= scallop;
+    y -= Math.max(0, droop);
+    pos.setXYZ(i, x, y, z);
+
+    tmp.copy(lowCol).lerp(highCol, Math.min(1, t * 0.9 + 0.14));
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Gently cupped 3D bough spray geometry for leafy outer silhouettes around tree crowns. */
+function createCurvedBoughCardGeometry(size: number): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(size, size, 3, 3);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const r2 = (x * x + y * y) / (size * size * 0.5);
+    pos.setZ(i, -r2 * size * 0.16);
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /** Rich tileable tropical highland meadow grass texture. */
@@ -773,6 +943,76 @@ function createSoilMoundGeometry(width: number, height: number, length: number):
   return geo;
 }
 
+/** Terraced highland meadow & forested hillside texture (Lembang/Dieng style contours & tree clusters). */
+function createHillSlopeTexture(): THREE.CanvasTexture {
+  const tex = createLabelTexture(
+    (ctx, w, h) => {
+      // Base sunlit highland chlorophyll gradient (valley deep emerald -> sunlit warm ridge)
+      const bg = ctx.createLinearGradient(0, h, 0, 0);
+      bg.addColorStop(0.0, '#4F7A44');
+      bg.addColorStop(0.45, '#6A9A52');
+      bg.addColorStop(0.85, '#86B664');
+      bg.addColorStop(1.0, '#97C472');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const rand = mulberry32(4921);
+
+      // Gentle contoured agricultural terraces sweeping across the hillside
+      for (let t = 0; t < 18; t++) {
+        const ty = h * (0.12 + (t / 18) * 0.84);
+        ctx.strokeStyle =
+          t % 2 === 0 ? 'rgba(42, 78, 36, 0.22)' : 'rgba(196, 232, 146, 0.22)';
+        ctx.lineWidth = 2.5 + rand() * 3.5;
+        ctx.beginPath();
+        ctx.moveTo(0, ty);
+        for (let sx = 1; sx <= 8; sx++) {
+          const px = (sx / 8) * w;
+          const wave = Math.sin((sx / 8) * Math.PI * 2 + t * 0.65) * (6 + rand() * 7);
+          ctx.lineTo(px, ty + wave);
+        }
+        ctx.stroke();
+      }
+
+      // Organic sunlit meadow patches & shaded forest groves across slopes
+      const patches = [
+        'rgba(34, 72, 34, 0.28)',
+        'rgba(48, 92, 42, 0.25)',
+        'rgba(112, 162, 68, 0.24)',
+        'rgba(154, 196, 94, 0.2)',
+        'rgba(38, 82, 44, 0.24)',
+      ];
+      for (let i = 0; i < 420; i++) {
+        const cx = rand() * w;
+        const cy = rand() * h;
+        const rx = 10 + rand() * 32;
+        const ry = 5 + rand() * 14;
+        ctx.fillStyle = patches[Math.floor(rand() * patches.length)]!;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, (rand() - 0.5) * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Fine dappled hillside tree-canopy stippling for crisp HD detail
+      for (let i = 0; i < 900; i++) {
+        const cx = rand() * w;
+        const cy = rand() * h;
+        const r = 1.8 + rand() * 4.5;
+        ctx.fillStyle =
+          rand() > 0.45 ? 'rgba(30, 66, 30, 0.26)' : 'rgba(176, 214, 114, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+    512,
+    256
+  );
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
 /** Builds a smooth undulating elliptical highland hill/mountain silhouette ring surrounding the farm valley. */
 function createHighlandRidgeRing(opts: {
   innerRadiusX: number;
@@ -785,6 +1025,7 @@ function createHighlandRidgeRing(opts: {
   radialSegs: number;
   colorLow: string;
   colorHigh: string;
+  uvRepeatU?: number;
 }): THREE.BufferGeometry {
   const {
     innerRadiusX,
@@ -797,12 +1038,14 @@ function createHighlandRidgeRing(opts: {
     radialSegs,
     colorLow,
     colorHigh,
+    uvRepeatU = 8,
   } = opts;
   const geo = new THREE.BufferGeometry();
   const positions: number[] = [];
+  const uvs: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
-  const rings = 4;
+  const rings = 8;
 
   const cLow = new THREE.Color(colorLow);
   const cHigh = new THREE.Color(colorHigh);
@@ -812,25 +1055,33 @@ function createHighlandRidgeRing(opts: {
     const rt = r / rings;
     const radX = innerRadiusX + (outerRadiusX - innerRadiusX) * rt;
     const radZ = innerRadiusZ + (outerRadiusZ - innerRadiusZ) * rt;
-    // Arch profile: rises from ground inside to crest around rt=0.68, dips softly behind
+    // Smooth grounded S-curve profile: sinks slightly underground at rt=0 -> rounded highland crest -> gentle back slope
     const profile =
-      rt === 0 ? 0 : rt < 0.72 ? Math.sin((rt / 0.72) * (Math.PI / 2)) : 0.92 - (rt - 0.72) * 0.5;
+      rt === 0
+        ? 0
+        : rt <= 0.72
+          ? Math.pow(Math.sin((rt / 0.72) * (Math.PI / 2)), 1.15)
+          : 1 - Math.pow((rt - 0.72) / 0.28, 1.6) * 0.32;
 
     for (let s = 0; s <= radialSegs; s++) {
-      const ang = (s / radialSegs) * Math.PI * 2;
+      const u = s / radialSegs;
+      const ang = u * Math.PI * 2;
       const harmonic =
-        0.5 +
+        0.48 +
         0.24 * Math.sin(ang * 3 + seed) +
         0.16 * Math.cos(ang * 5 + seed * 1.7) +
-        0.12 * Math.sin(ang * 9 + seed * 2.3) +
-        0.06 * Math.cos(ang * 14 + seed * 0.8);
-      const y = -0.35 + profile * (baseHeight + peakAmp * harmonic);
+        0.11 * Math.sin(ang * 9 + seed * 2.3) +
+        0.05 * Math.cos(ang * 14 + seed * 0.8);
+      const y = -0.65 + profile * (baseHeight + peakAmp * harmonic);
       const x = Math.cos(ang) * radX;
       const z = Math.sin(ang) * radZ;
       positions.push(x, y, z);
+      uvs.push(u * uvRepeatU, rt);
 
-      const heightNorm = Math.min(1, Math.max(0, y / (baseHeight + peakAmp * 1.05)));
-      cTmp.copy(cLow).lerp(cHigh, heightNorm * 0.85 + 0.08 * Math.sin(ang * 6 + seed));
+      const heightNorm = Math.min(1, Math.max(0, (y + 0.65) / (baseHeight + peakAmp * 1.05)));
+      cTmp
+        .copy(cLow)
+        .lerp(cHigh, Math.min(1, Math.max(0, heightNorm * 0.9 + 0.06 * Math.sin(ang * 6 + seed))));
       colors.push(cTmp.r, cTmp.g, cTmp.b);
     }
   }
@@ -842,11 +1093,137 @@ function createHighlandRidgeRing(opts: {
       const b = a + 1;
       const c = (r + 1) * stride + s;
       const d = c + 1;
-      indices.push(a, c, b, b, c, d);
+      // Inward & upward facing normals toward the valley viewer
+      indices.push(a, b, c, b, d, c);
     }
   }
 
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a rich, sculpted multi-peak scenic highland mountain/hill range facing +Z
+ * behind the greenhouse exit, grounded cleanly below the meadow with curved valley wings.
+ */
+function createScenicHillRange(opts: {
+  width: number;
+  depth: number;
+  zFront: number;
+  curveForward: number;
+  segX: number;
+  segZ: number;
+  peaks: Array<{ xNorm: number; height: number; spread: number }>;
+  baseHeight: number;
+  ridgeNoiseAmp: number;
+  seed: number;
+  colorValley: string;
+  colorMid: string;
+  colorCrest: string;
+  uvRepeatU?: number;
+}): THREE.BufferGeometry {
+  const {
+    width,
+    depth,
+    zFront,
+    curveForward,
+    segX,
+    segZ,
+    peaks,
+    baseHeight,
+    ridgeNoiseAmp,
+    seed,
+    colorValley,
+    colorMid,
+    colorCrest,
+    uvRepeatU = 4,
+  } = opts;
+
+  const geo = new THREE.BufferGeometry();
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  const cVal = new THREE.Color(colorValley);
+  const cMid = new THREE.Color(colorMid);
+  const cCrest = new THREE.Color(colorCrest);
+  const cTmp = new THREE.Color();
+
+  // Compute maximum expected elevation for consistent vertical shading
+  const peakMax = peaks.reduce((m, p) => Math.max(m, p.height), 0) + baseHeight + ridgeNoiseAmp;
+
+  for (let r = 0; r <= segZ; r++) {
+    const v = r / segZ;
+    // Grounded front foot (-0.75) -> smooth rolling hill dome crest at v=0.68 -> gentle back slope
+    const slopeProfile =
+      v === 0
+        ? 0
+        : v <= 0.68
+          ? Math.pow(Math.sin((v / 0.68) * (Math.PI / 2)), 1.2)
+          : 1 - Math.pow((v - 0.68) / 0.32, 1.7) * 0.35;
+
+    for (let s = 0; s <= segX; s++) {
+      const u = s / segX;
+      const xNorm = (u - 0.5) * 2; // -1 .. +1
+      const x = xNorm * (width * 0.5);
+      // Gentle crescent curve embracing the rear valley so side transitions blend organically
+      const z = zFront - v * depth + xNorm * xNorm * curveForward;
+
+      // Soft edge fade only at extreme outer ends so range merges into surrounding hills seamlessly
+      const edgeFade = Math.max(0.28, 1 - Math.pow(Math.abs(xNorm), 3.6) * 0.72);
+
+      let ridgeH = baseHeight;
+      for (const pk of peaks) {
+        const dx = (xNorm - pk.xNorm) / pk.spread;
+        ridgeH += pk.height * Math.exp(-dx * dx);
+      }
+      // Natural undulating ridge sub-hills & gullies
+      const undulation =
+        ridgeNoiseAmp *
+        (0.5 * Math.sin(xNorm * 5.2 + seed) +
+          0.32 * Math.cos(xNorm * 9.8 + seed * 1.6) +
+          0.18 * Math.sin(xNorm * 16.5 + seed * 2.4 + v * 2.2));
+
+      // Subtle valley gullies carved along the front slope for crisp 3D light-and-shadow relief
+      const gully = Math.sin(xNorm * 13 + seed) * Math.sin(v * Math.PI) * (ridgeNoiseAmp * 0.45);
+      const targetH = Math.max(1.2, (ridgeH + undulation) * edgeFade + gully);
+      const y = -0.75 + slopeProfile * targetH;
+
+      positions.push(x, y, z);
+      uvs.push(u * uvRepeatU, v);
+
+      const hNorm = Math.min(1, Math.max(0, (y + 0.75) / Math.max(1, peakMax)));
+      if (hNorm < 0.48) {
+        cTmp.copy(cVal).lerp(cMid, hNorm / 0.48);
+      } else {
+        cTmp.copy(cMid).lerp(cCrest, (hNorm - 0.48) / 0.52);
+      }
+      // Subtle sunlit east-facing highlight (sun sits at +X) so hills have sculpted 3D depth
+      const sunTint = Math.sin(xNorm * 7 + seed) * 0.04;
+      cTmp.offsetHSL(0, 0, sunTint);
+      colors.push(cTmp.r, cTmp.g, cTmp.b);
+    }
+  }
+
+  const stride = segX + 1;
+  for (let r = 0; r < segZ; r++) {
+    for (let s = 0; s < segX; s++) {
+      const a = r * stride + s;
+      const b = a + 1;
+      const c = (r + 1) * stride + s;
+      const d = c + 1;
+      // Upward (+Y) and forward (+Z) facing triangles
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
@@ -861,8 +1238,11 @@ function leafLocalPoint(cx: number, cy: number, size: number): THREE.Vector3 {
   return new THREE.Vector3(u * size - size / 2, y, archZ + cupZ + 0.014);
 }
 
-export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
-  const { compact } = opts;
+export function buildLeafTunnel(opts: {
+  compact: boolean;
+  maxAnisotropy?: number;
+}): LeafTunnelAssets {
+  const { compact, maxAnisotropy = 8 } = opts;
   const rand = mulberry32(20261222);
   const group = new THREE.Group();
   const textures: THREE.Texture[] = [];
@@ -878,7 +1258,7 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
   const skyTex = createSkyDomeTexture();
   textures.push(skyTex);
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(128, 32, 20),
+    new THREE.SphereGeometry(165, 36, 24),
     new THREE.MeshBasicMaterial({
       map: skyTex,
       side: THREE.BackSide,
@@ -889,96 +1269,324 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
   skyDome.position.set(0, -3, tunnelMidZ);
   group.add(skyDome);
 
-  // Soft sunlit cumulus cloud billboards drifting high above the distant volcanic ridges
-  const cloudTex = createCloudPuffTexture();
-  textures.push(cloudTex);
+  // ---------- Smooth, bright sunlit 3D cumulus clouds drifting across open azure sky ----------
   const clouds = new THREE.Group();
   clouds.position.set(0, 0, tunnelMidZ);
-  const cloudMat = new THREE.MeshBasicMaterial({
+  const cloudLobeGeo = createSculptedCloudLobeGeometry();
+  const cloudLobeMat = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    emissive: new THREE.Color('#EAF4FC'),
+    emissiveIntensity: 0.58,
+    transparent: true,
+    opacity: 0.9,
+    fog: false,
+  });
+
+  interface CloudClusterSpec {
+    x: number;
+    y: number;
+    z: number;
+    scale: number;
+    puffs: number;
+  }
+  const cloudSpecs: CloudClusterSpec[] = [];
+
+  // Ring 1: Airy sunlit cumulus clouds circling the valley with generous open azure sky between them
+  const ringCloudCount = compact ? 12 : 18;
+  for (let i = 0; i < ringCloudCount; i++) {
+    const ang = (i / ringCloudCount) * Math.PI * 2 + (rand() - 0.5) * 0.16;
+    const radX = 34 + rand() * 28;
+    const radZ = 42 + rand() * 34;
+    cloudSpecs.push({
+      x: Math.cos(ang) * radX,
+      y: 13.5 + rand() * 8.5,
+      z: Math.sin(ang) * radZ,
+      scale: 1.35 + rand() * 1.15,
+      puffs: 5 + Math.floor(rand() * 3),
+    });
+  }
+
+  // Ring 2: Sparse high sky-arch clouds drifting softly overhead (never crowding the blue roof view)
+  const overheadCloudCount = compact ? 5 : 8;
+  for (let i = 0; i < overheadCloudCount; i++) {
+    const zPos = -tunnelLength * 0.55 + (i / overheadCloudCount) * (tunnelLength * 1.05) + (rand() - 0.5) * 5;
+    const xPos = (i % 2 === 0 ? -1 : 1) * (8 + rand() * 14);
+    cloudSpecs.push({
+      x: xPos,
+      y: 16.5 + rand() * 7.0,
+      z: zPos,
+      scale: 1.2 + rand() * 0.9,
+      puffs: 5 + Math.floor(rand() * 2),
+    });
+  }
+
+  // Ring 3: Hero scenic fair-weather clouds nicely framed above the distant valley, treeline & rear volcanic peaks
+  const rearCloudBaseZ = zExit - tunnelMidZ;
+  [
+    { x: -16.5, y: 14.2, z: -28, scale: 1.55, puffs: 6 },
+    { x: 17.5, y: 13.8, z: -32, scale: 1.6, puffs: 6 },
+    { x: -5.5, y: 16.4, z: -44, scale: 1.8, puffs: 7 },
+    { x: 11.5, y: 17.5, z: -52, scale: 1.9, puffs: 7 },
+    // Scenic clouds floating right above the rear mountain silhouette (visible through exit arch at Titik 05 & 06)
+    { x: -14.0, y: 20.5, z: rearCloudBaseZ - 52, scale: 2.0, puffs: 6 },
+    { x: 4.5, y: 23.2, z: rearCloudBaseZ - 64, scale: 2.2, puffs: 7 },
+    { x: 19.5, y: 19.8, z: rearCloudBaseZ - 56, scale: 1.9, puffs: 6 },
+  ].forEach((heroCloud) => cloudSpecs.push(heroCloud));
+
+  const totalCloudPuffs = cloudSpecs.reduce((sum, c) => sum + c.puffs, 0);
+  const cloudMeshes = new THREE.InstancedMesh(cloudLobeGeo, cloudLobeMat, totalCloudPuffs);
+  const cloudDummy = new THREE.Object3D();
+  let cPuffIdx = 0;
+  cloudSpecs.forEach((c) => {
+    const yaw = rand() * Math.PI;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    for (let p = 0; p < c.puffs; p++) {
+      // Fair-weather stretched cumulus profile: wide flat base + gentle sunlit crest
+      const frac = c.puffs === 1 ? 0 : p / (c.puffs - 1) - 0.5;
+      const lx = frac * 3.2 * c.scale + (rand() - 0.5) * 0.4 * c.scale;
+      const lz = (rand() - 0.5) * 1.2 * c.scale;
+      const dome = Math.max(0, 1 - Math.abs(frac) * 1.75);
+      const ly = dome * 0.62 * c.scale + (rand() - 0.35) * 0.2 * c.scale;
+
+      const rx = (1.05 + dome * 0.55 + rand() * 0.3) * c.scale;
+      const ry = (0.52 + dome * 0.42 + rand() * 0.16) * c.scale;
+      const rz = (0.85 + dome * 0.4 + rand() * 0.25) * c.scale;
+
+      cloudDummy.position.set(
+        c.x + lx * cosY - lz * sinY,
+        c.y + ly,
+        c.z + lx * sinY + lz * cosY
+      );
+      cloudDummy.rotation.set(
+        (rand() - 0.5) * 0.15,
+        rand() * Math.PI * 2,
+        (rand() - 0.5) * 0.12
+      );
+      cloudDummy.scale.set(rx, ry, rz);
+      cloudDummy.updateMatrix();
+      cloudMeshes.setMatrixAt(cPuffIdx++, cloudDummy.matrix);
+    }
+  });
+  cloudMeshes.count = cPuffIdx;
+  cloudMeshes.frustumCulled = false;
+  clouds.add(cloudMeshes);
+  group.add(clouds);
+
+  // Also add soft distant background cloud billboards far near the mountain horizon for depth
+  const cloudTex = createCloudPuffTexture();
+  textures.push(cloudTex);
+  const farCloudMat = new THREE.MeshBasicMaterial({
     map: cloudTex,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.45,
     fog: false,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const cloudCardGeo = new THREE.PlaneGeometry(24, 12);
-  const cloudCount = compact ? 7 : 12;
-  for (let i = 0; i < cloudCount; i++) {
-    const cloud = new THREE.Mesh(cloudCardGeo, cloudMat);
-    const ang = (i / cloudCount) * Math.PI * 2 + rand() * 0.4;
-    const radX = 56 + rand() * 22;
-    const radZ = 78 + rand() * 24;
-    const sc = 0.85 + rand() * 0.75;
-    cloud.position.set(
-      Math.cos(ang) * radX,
-      25 + rand() * 14,
-      Math.sin(ang) * radZ
+  const farCloudGeo = new THREE.PlaneGeometry(34, 15);
+  const farCloudCount = compact ? 6 : 10;
+  for (let i = 0; i < farCloudCount; i++) {
+    const fc = new THREE.Mesh(farCloudGeo, farCloudMat);
+    const ang = (i / farCloudCount) * Math.PI * 2 + 0.25;
+    fc.position.set(
+      Math.cos(ang) * (76 + rand() * 14),
+      19 + rand() * 10,
+      Math.sin(ang) * (94 + rand() * 16)
     );
-    cloud.scale.set(sc * 1.15, sc * 0.88, 1);
-    cloud.lookAt(0, cloud.position.y * 0.7, 0);
-    clouds.add(cloud);
+    fc.lookAt(0, fc.position.y * 0.8, 0);
+    clouds.add(fc);
   }
-  group.add(clouds);
 
   // Layered elliptical highland hills & distant misty volcanic mountain ridges enclosing the valley
+  const hillSlopeTex = createHillSlopeTexture();
+  textures.push(hillSlopeTex);
+
   const nearHillGeo = createHighlandRidgeRing({
-    innerRadiusX: 28,
-    innerRadiusZ: 46,
-    outerRadiusX: 54,
-    outerRadiusZ: 76,
-    baseHeight: 4.8,
-    peakAmp: 8.6,
+    innerRadiusX: 30,
+    innerRadiusZ: 64,
+    outerRadiusX: 58,
+    outerRadiusZ: 98,
+    baseHeight: 5.5,
+    peakAmp: 9.2,
     seed: 1.4,
-    radialSegs: compact ? 52 : 84,
-    colorLow: '#4B763A',
-    colorHigh: '#7CA35F',
+    radialSegs: compact ? 64 : 96,
+    colorLow: '#568544',
+    colorHigh: '#98C472',
+    uvRepeatU: 10,
   });
   const nearHills = new THREE.Mesh(
     nearHillGeo,
     new THREE.MeshStandardMaterial({
+      map: hillSlopeTex,
       vertexColors: true,
-      roughness: 0.96,
+      roughness: 0.94,
       metalness: 0,
+      side: THREE.DoubleSide,
     })
   );
   nearHills.position.set(0, 0, tunnelMidZ);
   group.add(nearHills);
 
   const farMountainGeo = createHighlandRidgeRing({
-    innerRadiusX: 50,
-    innerRadiusZ: 70,
-    outerRadiusX: 88,
-    outerRadiusZ: 112,
-    baseHeight: 11.5,
-    peakAmp: 17.0,
+    innerRadiusX: 60,
+    innerRadiusZ: 98,
+    outerRadiusX: 104,
+    outerRadiusZ: 146,
+    baseHeight: 12.0,
+    peakAmp: 17.5,
     seed: 3.7,
-    radialSegs: compact ? 56 : 92,
-    colorLow: '#A8C2BA',
-    colorHigh: '#DCEAE7',
+    radialSegs: compact ? 64 : 96,
+    colorLow: '#64929E',
+    colorHigh: '#B6D5DE',
+    uvRepeatU: 8,
   });
   const farMountains = new THREE.Mesh(
     farMountainGeo,
     new THREE.MeshBasicMaterial({
       vertexColors: true,
-      transparent: true,
-      opacity: 0.65,
       fog: false,
+      side: THREE.DoubleSide,
     })
   );
   farMountains.position.set(0, 0, tunnelMidZ);
   group.add(farMountains);
 
-  // High-detail meadow grass terrain outside the greenhouse
+  // ---------- Dedicated 3-Layer Scenic Highland Vista directly behind the greenhouse exit ----------
+  // Carefully graduated in distance & central valley saddle height so Entrance AND Titik 05/06
+  // all frame terraced green foothills -> emerald forested ridges -> blue volcanic peaks -> sky & clouds.
+
+  // Layer 1: Sunlit terraced foothills cradling the open rear meadow with a welcoming central valley dip
+  const rearFoothillsGeo = createScenicHillRange({
+    width: 112,
+    depth: 26,
+    zFront: zExit - 17,
+    curveForward: 14,
+    segX: compact ? 48 : 80,
+    segZ: compact ? 10 : 16,
+    peaks: [
+      { xNorm: -0.56, height: 9.2, spread: 0.3 },
+      { xNorm: -0.24, height: 6.4, spread: 0.2 },
+      { xNorm: 0.28, height: 7.4, spread: 0.22 },
+      { xNorm: 0.64, height: 9.6, spread: 0.3 },
+    ],
+    baseHeight: 2.4,
+    ridgeNoiseAmp: 1.05,
+    seed: 2.1,
+    colorValley: '#487B3B',
+    colorMid: '#6DA64F',
+    colorCrest: '#9CD16E',
+    uvRepeatU: 5,
+  });
+  const rearFoothills = new THREE.Mesh(
+    rearFoothillsGeo,
+    new THREE.MeshStandardMaterial({
+      map: hillSlopeTex,
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0,
+      side: THREE.DoubleSide,
+    })
+  );
+  group.add(rearFoothills);
+
+  // Layer 2: Lush forested highland emerald ridge rising smoothly above the foothills
+  const rearMidRidgeGeo = createScenicHillRange({
+    width: 152,
+    depth: 30,
+    zFront: zExit - 36,
+    curveForward: 16,
+    segX: compact ? 52 : 84,
+    segZ: compact ? 10 : 16,
+    peaks: [
+      { xNorm: -0.54, height: 15.8, spread: 0.32 },
+      { xNorm: -0.22, height: 13.6, spread: 0.21 },
+      { xNorm: 0.26, height: 14.4, spread: 0.23 },
+      { xNorm: 0.58, height: 17.0, spread: 0.32 },
+    ],
+    baseHeight: 4.8,
+    ridgeNoiseAmp: 1.65,
+    seed: 5.4,
+    colorValley: '#3B7249',
+    colorMid: '#589461',
+    colorCrest: '#86BE7E',
+    uvRepeatU: 6,
+  });
+  const rearMidRidge = new THREE.Mesh(
+    rearMidRidgeGeo,
+    new THREE.MeshStandardMaterial({
+      map: hillSlopeTex,
+      vertexColors: true,
+      roughness: 0.94,
+      metalness: 0,
+      fog: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  group.add(rearMidRidge);
+
+  // Layer 3: Iconic Javanese blue-teal volcanic mountain peaks rising cleanly through the valley saddle into the azure sky
+  const rearVolcanoGeo = createScenicHillRange({
+    width: 210,
+    depth: 40,
+    zFront: zExit - 56,
+    curveForward: 20,
+    segX: compact ? 56 : 88,
+    segZ: compact ? 10 : 16,
+    peaks: [
+      { xNorm: -0.36, height: 22.0, spread: 0.24 },
+      { xNorm: 0.02, height: 27.5, spread: 0.19 },
+      { xNorm: 0.44, height: 22.5, spread: 0.25 },
+    ],
+    baseHeight: 6.5,
+    ridgeNoiseAmp: 2.1,
+    seed: 8.7,
+    colorValley: '#528396',
+    colorMid: '#76A9BC',
+    colorCrest: '#C8E3EE',
+    uvRepeatU: 4,
+  });
+  const rearVolcanoes = new THREE.Mesh(
+    rearVolcanoGeo,
+    new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      emissive: new THREE.Color('#74A5B7'),
+      emissiveIntensity: 0.36,
+      fog: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  group.add(rearVolcanoes);
+
+  // Delicate morning valley mist ribbons floating in the saddle between green hills & blue volcanic peaks
+  const valleyMistMat = new THREE.MeshBasicMaterial({
+    map: cloudTex,
+    transparent: true,
+    opacity: 0.22,
+    fog: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  [
+    { x: -18, y: 7.5, z: zExit - 46, w: 48, h: 9.5 },
+    { x: 16, y: 8.0, z: zExit - 52, w: 54, h: 10.5 },
+    { x: 0, y: 6.2, z: zExit - 40, w: 36, h: 7.5 },
+  ].forEach((m) => {
+    const mist = new THREE.Mesh(new THREE.PlaneGeometry(m.w, m.h), valleyMistMat);
+    mist.position.set(m.x, m.y, m.z);
+    group.add(mist);
+  });
+
+  // High-detail meadow grass terrain outside the greenhouse (extended cleanly past the rear hills)
   const meadowTex = createMeadowGrassTexture();
-  meadowTex.repeat.set(36, 40);
+  meadowTex.repeat.set(44, 54);
   textures.push(meadowTex);
   const outerGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 200),
+    new THREE.PlaneGeometry(240, 280),
     new THREE.MeshStandardMaterial({ map: meadowTex, roughness: 0.98 })
   );
   outerGround.rotation.x = -Math.PI / 2;
-  outerGround.position.set(0, -0.02, tunnelMidZ);
+  outerGround.position.set(0, -0.02, tunnelMidZ - 20);
   group.add(outerGround);
 
   // Compacted volcanic gravel farm apron & stepping stones in front of the entrance
@@ -1406,71 +2014,282 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
   yardRack.add(basket);
   group.add(yardRack);
 
-  // ---------- Organic multi-layered highland trees (bark trunks + alpha-tested leafy sprays) ----------
-  const treeCount = compact ? 32 : 58;
-  const trunkGeo = new THREE.CylinderGeometry(0.11, 0.26, 3.0, 8);
-  trunkGeo.translate(0, 1.5, 0);
+  // ---------- Living 3D Botanical Highland Trees (sculpted trunks, branches, 3D leafy crowns & pines) ----------
+  const canopySurfTex = createCanopySurfaceTexture();
+  textures.push(canopySurfTex);
+
+  // Wind sway shader helper so all 3D tree crowns, pine tiers, and outer leaf boughs breathe naturally
+  const attachTreeWind = (mat: THREE.MeshStandardMaterial, cacheKey: string, amp: number) => {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = windTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uWindTime;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vec3 tipPos = instanceMatrix[3].xyz;
+            float wave = sin(uWindTime * 0.85 + tipPos.x * 0.22 + tipPos.z * 0.16)
+              + 0.42 * sin(uWindTime * 1.9 + tipPos.x * 0.55 - tipPos.z * 0.4);
+            float hWeight = clamp((position.y + 1.0) * 0.55, 0.0, 1.35);
+            transformed.x += wave * ${amp.toFixed(4)} * hWeight;
+            transformed.z += wave * ${(amp * 0.55).toFixed(4)} * hWeight;
+          #endif`
+        );
+    };
+    mat.customProgramCacheKey = () => cacheKey;
+  };
+
+  const trunkGeo = createOrganicTrunkGeometry();
   const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94 });
-  const treeCardGeo = new THREE.PlaneGeometry(3.2, 2.9);
-  const cardsPerTree = 5;
-  const extTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
-  const extCanopies = new THREE.InstancedMesh(
-    treeCardGeo,
-    foliageCardMat,
-    treeCount * cardsPerTree
+  const branchGeo = new THREE.CylinderGeometry(0.038, 0.095, 1.75, 6);
+  branchGeo.translate(0, 0.875, 0);
+
+  const canopyLobeGeo = createOrganicCanopyLobeGeometry();
+  const canopyVolMat = new THREE.MeshStandardMaterial({
+    map: canopySurfTex,
+    vertexColors: true,
+    roughness: 0.78,
+    metalness: 0.02,
+    emissive: new THREE.Color('#224B1D'),
+    emissiveIntensity: 0.22,
+  });
+  attachTreeWind(canopyVolMat, 'tree-vol-wind', 0.09);
+
+  const treeBoughGeo = createCurvedBoughCardGeometry(2.55);
+  const treeBoughMat = new THREE.MeshStandardMaterial({
+    map: foliageClusterTex,
+    alphaTest: 0.4,
+    side: THREE.DoubleSide,
+    roughness: 0.68,
+    metalness: 0.02,
+    emissive: new THREE.Color('#214D1D'),
+    emissiveIntensity: 0.22,
+  });
+  attachTreeWind(treeBoughMat, 'tree-bough-wind', 0.115);
+
+  const pineTierGeo = createPineTierGeometry();
+  const pineMat = new THREE.MeshStandardMaterial({
+    map: canopySurfTex,
+    vertexColors: true,
+    roughness: 0.8,
+    metalness: 0.02,
+    emissive: new THREE.Color('#1B4223'),
+    emissiveIntensity: 0.2,
+  });
+  attachTreeWind(pineMat, 'tree-pine-wind', 0.075);
+
+  const sideBroadleafCount = compact ? 24 : 44;
+  const rearBroadleafCount = compact ? 6 : 12;
+  const broadleafCount = sideBroadleafCount + rearBroadleafCount;
+  const sidePineCount = compact ? 14 : 26;
+  const rearPineCount = compact ? 6 : 12;
+  const pineCount = sidePineCount + rearPineCount;
+  const totalTrees = broadleafCount + pineCount;
+  const lobesPerBroadleaf = compact ? 5 : 6;
+  const boughsPerBroadleaf = compact ? 6 : 8;
+  const branchesPerBroadleaf = 3;
+  const tiersPerPine = 4;
+
+  const extTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, totalTrees);
+  const extBranches = new THREE.InstancedMesh(
+    branchGeo,
+    trunkMat,
+    broadleafCount * branchesPerBroadleaf
   );
-  const extTreePalette = ['#3D7D3B', '#4F9146', '#61A252', '#356D35', '#55964C', '#6EA85B'].map(
+  const extCanopyVolumes = new THREE.InstancedMesh(
+    canopyLobeGeo,
+    canopyVolMat,
+    broadleafCount * lobesPerBroadleaf
+  );
+  const extCanopies = new THREE.InstancedMesh(
+    treeBoughGeo,
+    treeBoughMat,
+    broadleafCount * boughsPerBroadleaf
+  );
+  const extPineTiers = new THREE.InstancedMesh(
+    pineTierGeo,
+    pineMat,
+    pineCount * tiersPerPine
+  );
+
+  const broadleafPalette = ['#41873E', '#529A48', '#66AA53', '#39783A', '#579F4D', '#73B45A'].map(
     (c) => new THREE.Color(c)
   );
+  const pinePalette = ['#2F6E42', '#3A7D4A', '#458A52', '#2A633C'].map((c) => new THREE.Color(c));
+
   const treeDummy = new THREE.Object3D();
-  let tCardIdx = 0;
-  for (let i = 0; i < treeCount; i++) {
+  let trunkIdx = 0;
+  let branchIdx = 0;
+  let volIdx = 0;
+  let boughIdx = 0;
+  let pineIdx = 0;
+
+  // Deterministic placement of broadleaf tropical shade trees (flanking entrance, outer treeline & rear valley)
+  for (let i = 0; i < broadleafCount; i++) {
+    const isRearVista = i >= sideBroadleafCount;
     const side = i % 2 === 0 ? -1 : 1;
-    // Keep trees beyond the neighboring greenhouses or behind the entrance flanks so they frame naturally
-    const inBackZone = i % 3 === 0;
-    const tx = inBackZone
-      ? side * (16.5 + rand() * 11)
-      : side * (14.8 + rand() * 10);
-    const tz = TUNNEL_Z_ENTRANCE + 7 - rand() * (tunnelLength + 20);
-    const sc = 1.0 + rand() * 1.15;
+    // First 4 trees frame the entrance valley clearly beside the neighboring greenhouses
+    const isHeroFlank = !isRearVista && i < 4;
+    let tx: number;
+    let tz: number;
+    let sc: number;
+    if (isRearVista) {
+      const ri = i - sideBroadleafCount;
+      // Frame the rear valley meadow naturally while keeping the central exit mountain panorama open
+      const rSide = ri % 2 === 0 ? -1 : 1;
+      const spreadX = 5.4 + (ri / Math.max(1, rearBroadleafCount)) * 22 + (rand() - 0.5) * 3.0;
+      tx = rSide * spreadX;
+      tz = zExit - 5.5 - rand() * 14.5;
+      sc = 1.0 + rand() * 0.72;
+    } else {
+      tx = isHeroFlank
+        ? side * (14.4 + (i < 2 ? 0.2 : 2.1))
+        : side * (14.2 + rand() * 11.5);
+      tz = isHeroFlank
+        ? TUNNEL_Z_ENTRANCE - (i < 2 ? 3.5 : 10.5)
+        : TUNNEL_Z_ENTRANCE + 6 - rand() * (tunnelLength + 20);
+      sc = isHeroFlank ? 1.45 + rand() * 0.32 : 1.05 + rand() * 1.1;
+    }
+    const trunkH = 3.2 * sc * (0.92 + rand() * 0.28);
 
-    treeDummy.position.set(tx, -0.02, tz);
-    treeDummy.rotation.set((rand() - 0.5) * 0.08, rand() * Math.PI * 2, (rand() - 0.5) * 0.08);
-    treeDummy.scale.set(sc * 0.9, sc * (0.9 + rand() * 0.45), sc * 0.9);
+    // Sculpted bark trunk with root flare
+    treeDummy.position.set(tx, -0.04, tz);
+    treeDummy.rotation.set((rand() - 0.5) * 0.06, rand() * Math.PI * 2, (rand() - 0.5) * 0.06);
+    treeDummy.scale.set(sc * 0.96, trunkH / 3.2, sc * 0.96);
     treeDummy.updateMatrix();
-    extTrunks.setMatrixAt(i, treeDummy.matrix);
+    extTrunks.setMatrixAt(trunkIdx++, treeDummy.matrix);
 
-    const crownY = 3.0 * sc;
-    const baseCol = extTreePalette[Math.floor(rand() * extTreePalette.length)]!;
-    // 5 multi-angle intersecting foliage spray planes form an airy, painterly realistic crown
-    for (let c = 0; c < cardsPerTree; c++) {
-      const ang = (c / cardsPerTree) * Math.PI + rand() * 0.35;
-      const lift = c >= 3 ? 0.55 * sc : (rand() - 0.4) * 0.45 * sc;
-      const shiftR = (rand() - 0.5) * 0.65 * sc;
-      treeDummy.position.set(
-        tx + Math.cos(ang) * shiftR,
-        crownY + lift,
-        tz + Math.sin(ang) * shiftR
-      );
-      treeDummy.rotation.set(
-        c >= 3 ? 0.45 + (rand() - 0.5) * 0.25 : (rand() - 0.5) * 0.22,
-        ang,
-        (rand() - 0.5) * 0.18
-      );
-      const cSc = sc * (c >= 3 ? 0.88 : 1.05 + rand() * 0.25);
-      treeDummy.scale.set(cSc, cSc * 0.92, cSc);
+    const forkY = trunkH * 0.72;
+    const baseCol = broadleafPalette[Math.floor(rand() * broadleafPalette.length)]!;
+
+    // 3 angled woody limbs forking out evenly around the trunk into the 3D crown
+    treeDummy.rotation.order = 'YXZ';
+    for (let br = 0; br < branchesPerBroadleaf; br++) {
+      const bAng = (br / branchesPerBroadleaf) * Math.PI * 2 + rand() * 0.55;
+      treeDummy.position.set(tx, forkY, tz);
+      treeDummy.rotation.set(0.5 + rand() * 0.28, bAng, (rand() - 0.5) * 0.16);
+      treeDummy.scale.set(sc * 0.82, sc * (0.85 + rand() * 0.35), sc * 0.82);
       treeDummy.updateMatrix();
-      extCanopies.setMatrixAt(tCardIdx, treeDummy.matrix);
-      const col = baseCol.clone().offsetHSL(0, (rand() - 0.5) * 0.06, c >= 3 ? 0.06 : -0.02);
-      extCanopies.setColorAt(tCardIdx, col);
-      tCardIdx++;
+      extBranches.setMatrixAt(branchIdx++, treeDummy.matrix);
+    }
+    treeDummy.rotation.order = 'XYZ';
+
+    // 5-6 overlapping sculpted 3D ruffled foliage crown lobes (real volume + sunlit crest)
+    for (let l = 0; l < lobesPerBroadleaf; l++) {
+      const isCrownApex = l === 0;
+      const lAng = ((l - 1) / Math.max(1, lobesPerBroadleaf - 1)) * Math.PI * 2 + rand() * 0.45;
+      const rad = isCrownApex ? 0.15 * sc : (0.78 + rand() * 0.52) * sc;
+      const ly = isCrownApex
+        ? trunkH + 1.08 * sc
+        : trunkH + (0.28 + (l % 2) * 0.42 + (rand() - 0.4) * 0.22) * sc;
+      const lobeSc = (isCrownApex ? 1.28 : 0.95 + rand() * 0.42) * sc;
+
+      treeDummy.position.set(tx + Math.cos(lAng) * rad, ly, tz + Math.sin(lAng) * rad);
+      treeDummy.rotation.set(
+        (rand() - 0.5) * 0.3,
+        rand() * Math.PI * 2,
+        (rand() - 0.5) * 0.3
+      );
+      treeDummy.scale.set(lobeSc * 1.08, lobeSc * 0.88, lobeSc * 1.08);
+      treeDummy.updateMatrix();
+      extCanopyVolumes.setMatrixAt(volIdx, treeDummy.matrix);
+      const col = baseCol
+        .clone()
+        .offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.08, isCrownApex ? 0.08 : (rand() - 0.5) * 0.05);
+      extCanopyVolumes.setColorAt(volIdx, col);
+      volIdx++;
+    }
+
+    // Outer cupped leafy bough sprays wrapping the crown for crisp leaf-by-leaf silhouettes
+    for (let c = 0; c < boughsPerBroadleaf; c++) {
+      const ang = (c / boughsPerBroadleaf) * Math.PI * 2 + rand() * 0.4;
+      const rOut = (1.05 + rand() * 0.45) * sc;
+      const by = trunkH + (0.45 + (c % 2) * 0.55 + (rand() - 0.5) * 0.25) * sc;
+      treeDummy.position.set(tx + Math.cos(ang) * rOut, by, tz + Math.sin(ang) * rOut);
+      treeDummy.rotation.set(0.28 + (rand() - 0.5) * 0.3, ang + Math.PI / 2, (rand() - 0.5) * 0.25);
+      const bSc = sc * (0.92 + rand() * 0.36);
+      treeDummy.scale.set(bSc, bSc * 0.9, bSc);
+      treeDummy.updateMatrix();
+      extCanopies.setMatrixAt(boughIdx, treeDummy.matrix);
+      const col = baseCol.clone().offsetHSL(0, (rand() - 0.5) * 0.06, 0.05);
+      extCanopies.setColorAt(boughIdx, col);
+      boughIdx++;
     }
   }
-  extTrunks.frustumCulled = false;
-  extCanopies.frustumCulled = false;
-  extCanopies.count = tCardIdx;
-  if (extCanopies.instanceColor) extCanopies.instanceColor.needsUpdate = true;
-  group.add(extTrunks, extCanopies);
+
+  // Tall Indonesian highland pine / cemara gunung spires adding vertical architectural variety & rear foothills grove
+  for (let i = 0; i < pineCount; i++) {
+    const isRearPine = i >= sidePineCount;
+    const side = i % 2 === 0 ? -1 : 1;
+    let px: number;
+    let pz: number;
+    let pSc: number;
+    if (isRearPine) {
+      const pi = i - sidePineCount;
+      const pSide = pi % 2 === 0 ? -1 : 1;
+      // Dot the rear hillside edges & gentle valley flank with cemara silhouettes
+      px = pSide * (6.2 + (pi / Math.max(1, rearPineCount)) * 25 + (rand() - 0.5) * 3.5);
+      pz = zExit - 7.5 - rand() * 17.5;
+      pSc = 1.0 + rand() * 0.85;
+    } else {
+      px = side * (15.0 + rand() * 12.5);
+      pz = TUNNEL_Z_ENTRANCE + 4 - rand() * (tunnelLength + 22);
+      pSc = 1.15 + rand() * 1.05;
+    }
+    const pTrunkH = 2.6 * pSc;
+
+    treeDummy.position.set(px, -0.04, pz);
+    treeDummy.rotation.set((rand() - 0.5) * 0.04, rand() * Math.PI * 2, (rand() - 0.5) * 0.04);
+    treeDummy.scale.set(pSc * 0.72, pTrunkH / 3.2, pSc * 0.72);
+    treeDummy.updateMatrix();
+    extTrunks.setMatrixAt(trunkIdx++, treeDummy.matrix);
+
+    const pineBaseCol = pinePalette[Math.floor(rand() * pinePalette.length)]!;
+    for (let t = 0; t < tiersPerPine; t++) {
+      const frac = t / (tiersPerPine - 1);
+      const tierY = pTrunkH * 0.55 + t * (1.12 * pSc);
+      const tierRad = (1.18 - frac * 0.52) * pSc;
+      const tierH = (1.15 - frac * 0.16) * pSc;
+      treeDummy.position.set(px, tierY, pz);
+      treeDummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      treeDummy.scale.set(tierRad, tierH, tierRad);
+      treeDummy.updateMatrix();
+      extPineTiers.setMatrixAt(pineIdx, treeDummy.matrix);
+      const tCol = pineBaseCol.clone().offsetHSL(0, 0.04 * frac, 0.06 * frac);
+      extPineTiers.setColorAt(pineIdx, tCol);
+      pineIdx++;
+    }
+  }
+
+  // Lush 3D perimeter flowering hedgerow bushes along the outer fence line
+  const bushCount = compact ? 22 : 44;
+  const extBushes = new THREE.InstancedMesh(canopyLobeGeo, canopyVolMat, bushCount);
+  const bushPalette = ['#3D7D39', '#4E9244', '#5CA24D', '#336C32'].map((c) => new THREE.Color(c));
+  for (let i = 0; i < bushCount; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const bx = side * (8.05 + (rand() - 0.5) * 0.45);
+    const bz = TUNNEL_Z_ENTRANCE + 3.5 - (i / bushCount) * (tunnelLength + 10);
+    const bSc = 0.48 + rand() * 0.36;
+    treeDummy.position.set(bx, bSc * 0.45, bz);
+    treeDummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    treeDummy.scale.set(bSc * 1.15, bSc * 0.78, bSc * 1.35);
+    treeDummy.updateMatrix();
+    extBushes.setMatrixAt(i, treeDummy.matrix);
+    extBushes.setColorAt(i, bushPalette[Math.floor(rand() * bushPalette.length)]!);
+  }
+
+  extTrunks.count = trunkIdx;
+  extBranches.count = branchIdx;
+  extCanopyVolumes.count = volIdx;
+  extCanopies.count = boughIdx;
+  extPineTiers.count = pineIdx;
+  [extTrunks, extBranches, extCanopyVolumes, extCanopies, extPineTiers, extBushes].forEach((m) => {
+    m.frustumCulled = false;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  });
+  group.add(extTrunks, extBranches, extCanopyVolumes, extCanopies, extPineTiers, extBushes);
 
   // ---------- Wild wind-swaying grass tufts grounding greenhouse skirts & fence posts ----------
   const grassGeo = new THREE.PlaneGeometry(0.55, 0.38);
@@ -1663,8 +2482,8 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
   });
 
   // ---------- Hoop-house frame (instanced) ----------
-  const hoopGeo = new THREE.TorusGeometry(TUNNEL_RADIUS, 0.03, 6, 44, Math.PI);
-  const legGeo = new THREE.CylinderGeometry(0.03, 0.03, TUNNEL_WALL, 6);
+  const hoopGeo = new THREE.TorusGeometry(TUNNEL_RADIUS, 0.03, 12, 64, Math.PI);
+  const legGeo = new THREE.CylinderGeometry(0.03, 0.03, TUNNEL_WALL, 10);
   const hoopSpacing = 2.4;
   const hoopCount = Math.floor(tunnelLength / hoopSpacing) + 1;
   const hoops = new THREE.InstancedMesh(hoopGeo, frameMat, hoopCount);
@@ -1688,7 +2507,7 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
   group.add(hoops, legs);
 
   // Longitudinal purlins along the roof
-  const purlinGeo = new THREE.CylinderGeometry(0.018, 0.018, tunnelLength, 6);
+  const purlinGeo = new THREE.CylinderGeometry(0.018, 0.018, tunnelLength, 8);
   purlinGeo.rotateX(Math.PI / 2);
   [Math.PI / 2, Math.PI / 4, (Math.PI * 3) / 4].forEach((ang) => {
     const purlin = new THREE.Mesh(purlinGeo, frameMat);
@@ -1707,7 +2526,7 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
     roughness: 0.12,
     metalness: 0.04,
     transparent: true,
-    opacity: 0.1,
+    opacity: 0.075,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -2084,7 +2903,7 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
       );
   };
   leafMat.customProgramCacheKey = () => 'leaf-tunnel-wind';
-  const stemGeo = new THREE.CylinderGeometry(0.014, 0.022, 1, 5);
+  const stemGeo = new THREE.CylinderGeometry(0.014, 0.022, 1, 8);
   stemGeo.translate(0, 0.5, 0);
   const stemMat = new THREE.MeshStandardMaterial({ color: '#2f6b3a', roughness: 0.72 });
   const fruitGeo = createTomatoFruitGeometry();
@@ -2104,7 +2923,7 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
   const plantTotal = plantsPerRow * 2;
 
   const stems = new THREE.InstancedMesh(stemGeo, stemMat, plantTotal);
-  const stakeGeo = new THREE.CylinderGeometry(0.011, 0.014, 1, 5);
+  const stakeGeo = new THREE.CylinderGeometry(0.011, 0.014, 1, 8);
   stakeGeo.translate(0, 0.5, 0);
   const stakeMat = new THREE.MeshStandardMaterial({ color: '#9E855B', roughness: 0.88 });
   const stakes = new THREE.InstancedMesh(stakeGeo, stakeMat, plantTotal);
@@ -2318,37 +3137,22 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
   );
   group.add(twine);
 
-  // ---------- Entrance banner (tucked neatly inside arch, clear of sticky top nav pills) ----------
-  const bannerTex = createBannerTexture();
-  textures.push(bannerTex);
-  const banner = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.88, 0.275),
-    new THREE.MeshBasicMaterial({ map: bannerTex, transparent: true, alphaTest: 0.5 })
+  // ---------- Open sunlit rear exit threshold (leading smoothly into the valley meadow & hills) ----------
+  const exitThreshold = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.2, 4.4),
+    new THREE.MeshStandardMaterial({ map: apronGravelTex, roughness: 0.96 })
   );
-  banner.position.set(0, 2.16, TUNNEL_Z_ENTRANCE + 0.04);
-  group.add(banner);
-  // Subtle suspension rods connecting banner up to the entrance hoop
-  [-0.72, 0.72].forEach((bx) => {
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.3, 6), frameMat);
-    rod.position.set(bx, 2.94, TUNNEL_Z_ENTRANCE + 0.04);
-    group.add(rod);
-  });
+  exitThreshold.rotation.x = -Math.PI / 2;
+  exitThreshold.position.set(0, -0.008, zExit - 2.2);
+  group.add(exitThreshold);
 
-  const exitMat = new THREE.MeshBasicMaterial({
-    color: '#F4FAF0',
-    transparent: true,
-    opacity: 0.56,
-    fog: false,
-    depthWrite: false,
-  });
-  const exitArch = new THREE.Mesh(new THREE.CircleGeometry(TUNNEL_RADIUS, 40, 0, Math.PI), exitMat);
-  exitArch.position.set(0, TUNNEL_WALL, zExit);
-  const exitWall = new THREE.Mesh(
-    new THREE.PlaneGeometry(TUNNEL_RADIUS * 2, TUNNEL_WALL),
-    exitMat
-  );
-  exitWall.position.set(0, TUNNEL_WALL / 2, zExit);
-  group.add(exitArch, exitWall);
+  // Two stepping slabs continuing out of the rear doorway into the valley meadow
+  for (let si = 0; si < 3; si++) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.03, 0.54), stoneSlabMat);
+    slab.position.set(si % 2 === 0 ? 0.03 : -0.03, 0.004, zExit - 0.9 - si * 0.92);
+    slab.rotation.y = (rand() - 0.5) * 0.05;
+    group.add(slab);
+  }
 
   // ---------- Specimen stations ----------
   const glowTex = createGlowTexture();
@@ -2539,8 +3343,13 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
       lampBars,
       lampHousings,
       mistNozzles,
+      cloudMeshes,
       extTrunks,
+      extBranches,
+      extCanopyVolumes,
       extCanopies,
+      extPineTiers,
+      extBushes,
       extCropFoliage,
       extRowStakes,
       fencePosts,
@@ -2548,5 +3357,13 @@ export function buildLeafTunnel(opts: { compact: boolean }): LeafTunnelAssets {
     ].forEach((m) => m.dispose());
   };
 
-  return { group, stations, banner, zExit, windTime, clouds, dust, dustBase, dispose };
+  // Apply maximum GPU anisotropic filtering & crisp trilinear mipmaps across every texture
+  textures.forEach((tex) => {
+    tex.anisotropy = maxAnisotropy;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+  });
+
+  return { group, stations, zExit, windTime, clouds, dust, dustBase, dispose };
 }

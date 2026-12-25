@@ -816,18 +816,20 @@ export function buildDripAndSplashRig(): {
 }
 
 /**
- * Generates an anatomical 512x512 serrated tomato leaf texture with accurate visual symptoms.
+ * Generates an anatomical 1024x1024 HD serrated tomato leaf texture with accurate visual symptoms.
  */
 export function createSymptomLeafTexture(
   disease: TomatoDiseaseClass,
   isUnderside: boolean
 ): THREE.CanvasTexture {
   const size = 512;
+  const scale = 2;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = size * scale;
+  canvas.height = size * scale;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(scale, scale);
     ctx.clearRect(0, 0, size, size);
 
     // Draw serrated tomato leaflet silhouette along X (petiole at x=24, tip at x=492)
@@ -994,7 +996,9 @@ export function createSymptomLeafTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
