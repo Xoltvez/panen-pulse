@@ -476,17 +476,17 @@ function createGravelTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Crisp sunlit highland morning sky gradient dome texture (rich azure-cerulean contrast for 3D clouds). */
+/** Crisp sunlit morning sky gradient dome texture (vibrant clear blue sky contrasting fluffy white 3D clouds). */
 function createSkyDomeTexture(): THREE.CanvasTexture {
   return createLabelTexture(
     (ctx, w, h) => {
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0.0, '#3B84CC');
-      grad.addColorStop(0.2, '#62A8E0');
-      grad.addColorStop(0.38, '#9CCCEE');
-      grad.addColorStop(0.49, '#D3E8F2');
-      grad.addColorStop(0.55, '#DCEAD9');
-      grad.addColorStop(1.0, '#8BA977');
+      grad.addColorStop(0.0, '#2678CC');
+      grad.addColorStop(0.22, '#4CA0E6');
+      grad.addColorStop(0.4, '#82C4F2');
+      grad.addColorStop(0.5, '#BFE3FA');
+      grad.addColorStop(0.55, '#CBE6F7');
+      grad.addColorStop(1.0, '#7EA86A');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
@@ -945,293 +945,6 @@ function createSoilMoundGeometry(width: number, height: number, length: number):
   return geo;
 }
 
-/** Terraced highland meadow & forested hillside texture (Lembang/Dieng style contours & tree clusters). */
-function createHillSlopeTexture(): THREE.CanvasTexture {
-  const tex = createLabelTexture(
-    (ctx, w, h) => {
-      // Base sunlit highland chlorophyll gradient (valley deep emerald -> sunlit warm ridge)
-      const bg = ctx.createLinearGradient(0, h, 0, 0);
-      bg.addColorStop(0.0, '#4F7A44');
-      bg.addColorStop(0.45, '#6A9A52');
-      bg.addColorStop(0.85, '#86B664');
-      bg.addColorStop(1.0, '#97C472');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-
-      const rand = mulberry32(4921);
-
-      // Gentle contoured agricultural terraces sweeping across the hillside
-      for (let t = 0; t < 18; t++) {
-        const ty = h * (0.12 + (t / 18) * 0.84);
-        ctx.strokeStyle =
-          t % 2 === 0 ? 'rgba(42, 78, 36, 0.22)' : 'rgba(196, 232, 146, 0.22)';
-        ctx.lineWidth = 2.5 + rand() * 3.5;
-        ctx.beginPath();
-        ctx.moveTo(0, ty);
-        for (let sx = 1; sx <= 8; sx++) {
-          const px = (sx / 8) * w;
-          const wave = Math.sin((sx / 8) * Math.PI * 2 + t * 0.65) * (6 + rand() * 7);
-          ctx.lineTo(px, ty + wave);
-        }
-        ctx.stroke();
-      }
-
-      // Organic sunlit meadow patches & shaded forest groves across slopes
-      const patches = [
-        'rgba(34, 72, 34, 0.28)',
-        'rgba(48, 92, 42, 0.25)',
-        'rgba(112, 162, 68, 0.24)',
-        'rgba(154, 196, 94, 0.2)',
-        'rgba(38, 82, 44, 0.24)',
-      ];
-      for (let i = 0; i < 420; i++) {
-        const cx = rand() * w;
-        const cy = rand() * h;
-        const rx = 10 + rand() * 32;
-        const ry = 5 + rand() * 14;
-        ctx.fillStyle = patches[Math.floor(rand() * patches.length)]!;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, rx, ry, (rand() - 0.5) * 0.45, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Fine dappled hillside tree-canopy stippling for crisp HD detail
-      for (let i = 0; i < 900; i++) {
-        const cx = rand() * w;
-        const cy = rand() * h;
-        const r = 1.8 + rand() * 4.5;
-        ctx.fillStyle =
-          rand() > 0.45 ? 'rgba(30, 66, 30, 0.26)' : 'rgba(176, 214, 114, 0.22)';
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    },
-    512,
-    256
-  );
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  return tex;
-}
-
-/** Builds a smooth undulating elliptical highland hill/mountain silhouette ring surrounding the farm valley. */
-function createHighlandRidgeRing(opts: {
-  innerRadiusX: number;
-  innerRadiusZ: number;
-  outerRadiusX: number;
-  outerRadiusZ: number;
-  baseHeight: number;
-  peakAmp: number;
-  seed: number;
-  radialSegs: number;
-  colorLow: string;
-  colorHigh: string;
-  uvRepeatU?: number;
-}): THREE.BufferGeometry {
-  const {
-    innerRadiusX,
-    innerRadiusZ,
-    outerRadiusX,
-    outerRadiusZ,
-    baseHeight,
-    peakAmp,
-    seed,
-    radialSegs,
-    colorLow,
-    colorHigh,
-    uvRepeatU = 8,
-  } = opts;
-  const geo = new THREE.BufferGeometry();
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-  const rings = 8;
-
-  const cLow = new THREE.Color(colorLow);
-  const cHigh = new THREE.Color(colorHigh);
-  const cTmp = new THREE.Color();
-
-  for (let r = 0; r <= rings; r++) {
-    const rt = r / rings;
-    const radX = innerRadiusX + (outerRadiusX - innerRadiusX) * rt;
-    const radZ = innerRadiusZ + (outerRadiusZ - innerRadiusZ) * rt;
-    // Smooth grounded S-curve profile: sinks slightly underground at rt=0 -> rounded highland crest -> gentle back slope
-    const profile =
-      rt === 0
-        ? 0
-        : rt <= 0.72
-          ? Math.pow(Math.sin((rt / 0.72) * (Math.PI / 2)), 1.15)
-          : 1 - Math.pow((rt - 0.72) / 0.28, 1.6) * 0.32;
-
-    for (let s = 0; s <= radialSegs; s++) {
-      const u = s / radialSegs;
-      const ang = u * Math.PI * 2;
-      const harmonic =
-        0.48 +
-        0.24 * Math.sin(ang * 3 + seed) +
-        0.16 * Math.cos(ang * 5 + seed * 1.7) +
-        0.11 * Math.sin(ang * 9 + seed * 2.3) +
-        0.05 * Math.cos(ang * 14 + seed * 0.8);
-      const y = -0.65 + profile * (baseHeight + peakAmp * harmonic);
-      const x = Math.cos(ang) * radX;
-      const z = Math.sin(ang) * radZ;
-      positions.push(x, y, z);
-      uvs.push(u * uvRepeatU, rt);
-
-      const heightNorm = Math.min(1, Math.max(0, (y + 0.65) / (baseHeight + peakAmp * 1.05)));
-      cTmp
-        .copy(cLow)
-        .lerp(cHigh, Math.min(1, Math.max(0, heightNorm * 0.9 + 0.06 * Math.sin(ang * 6 + seed))));
-      colors.push(cTmp.r, cTmp.g, cTmp.b);
-    }
-  }
-
-  const stride = radialSegs + 1;
-  for (let r = 0; r < rings; r++) {
-    for (let s = 0; s < radialSegs; s++) {
-      const a = r * stride + s;
-      const b = a + 1;
-      const c = (r + 1) * stride + s;
-      const d = c + 1;
-      // Inward & upward facing normals toward the valley viewer
-      indices.push(a, b, c, b, d, c);
-    }
-  }
-
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/**
- * Builds a rich, sculpted multi-peak scenic highland mountain/hill range facing +Z
- * behind the greenhouse exit, grounded cleanly below the meadow with curved valley wings.
- */
-function createScenicHillRange(opts: {
-  width: number;
-  depth: number;
-  zFront: number;
-  curveForward: number;
-  segX: number;
-  segZ: number;
-  peaks: Array<{ xNorm: number; height: number; spread: number }>;
-  baseHeight: number;
-  ridgeNoiseAmp: number;
-  seed: number;
-  colorValley: string;
-  colorMid: string;
-  colorCrest: string;
-  uvRepeatU?: number;
-}): THREE.BufferGeometry {
-  const {
-    width,
-    depth,
-    zFront,
-    curveForward,
-    segX,
-    segZ,
-    peaks,
-    baseHeight,
-    ridgeNoiseAmp,
-    seed,
-    colorValley,
-    colorMid,
-    colorCrest,
-    uvRepeatU = 4,
-  } = opts;
-
-  const geo = new THREE.BufferGeometry();
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-
-  const cVal = new THREE.Color(colorValley);
-  const cMid = new THREE.Color(colorMid);
-  const cCrest = new THREE.Color(colorCrest);
-  const cTmp = new THREE.Color();
-
-  // Compute maximum expected elevation for consistent vertical shading
-  const peakMax = peaks.reduce((m, p) => Math.max(m, p.height), 0) + baseHeight + ridgeNoiseAmp;
-
-  for (let r = 0; r <= segZ; r++) {
-    const v = r / segZ;
-    // Grounded front foot (-0.75) -> smooth rolling hill dome crest at v=0.68 -> gentle back slope
-    const slopeProfile =
-      v === 0
-        ? 0
-        : v <= 0.68
-          ? Math.pow(Math.sin((v / 0.68) * (Math.PI / 2)), 1.2)
-          : 1 - Math.pow((v - 0.68) / 0.32, 1.7) * 0.35;
-
-    for (let s = 0; s <= segX; s++) {
-      const u = s / segX;
-      const xNorm = (u - 0.5) * 2; // -1 .. +1
-      const x = xNorm * (width * 0.5);
-      // Gentle crescent curve embracing the rear valley so side transitions blend organically
-      const z = zFront - v * depth + xNorm * xNorm * curveForward;
-
-      // Soft edge fade only at extreme outer ends so range merges into surrounding hills seamlessly
-      const edgeFade = Math.max(0.28, 1 - Math.pow(Math.abs(xNorm), 3.6) * 0.72);
-
-      let ridgeH = baseHeight;
-      for (const pk of peaks) {
-        const dx = (xNorm - pk.xNorm) / pk.spread;
-        ridgeH += pk.height * Math.exp(-dx * dx);
-      }
-      // Natural undulating ridge sub-hills & gullies
-      const undulation =
-        ridgeNoiseAmp *
-        (0.5 * Math.sin(xNorm * 5.2 + seed) +
-          0.32 * Math.cos(xNorm * 9.8 + seed * 1.6) +
-          0.18 * Math.sin(xNorm * 16.5 + seed * 2.4 + v * 2.2));
-
-      // Subtle valley gullies carved along the front slope for crisp 3D light-and-shadow relief
-      const gully = Math.sin(xNorm * 13 + seed) * Math.sin(v * Math.PI) * (ridgeNoiseAmp * 0.45);
-      const targetH = Math.max(1.2, (ridgeH + undulation) * edgeFade + gully);
-      const y = -0.75 + slopeProfile * targetH;
-
-      positions.push(x, y, z);
-      uvs.push(u * uvRepeatU, v);
-
-      const hNorm = Math.min(1, Math.max(0, (y + 0.75) / Math.max(1, peakMax)));
-      if (hNorm < 0.48) {
-        cTmp.copy(cVal).lerp(cMid, hNorm / 0.48);
-      } else {
-        cTmp.copy(cMid).lerp(cCrest, (hNorm - 0.48) / 0.52);
-      }
-      // Subtle sunlit east-facing highlight (sun sits at +X) so hills have sculpted 3D depth
-      const sunTint = Math.sin(xNorm * 7 + seed) * 0.04;
-      cTmp.offsetHSL(0, 0, sunTint);
-      colors.push(cTmp.r, cTmp.g, cTmp.b);
-    }
-  }
-
-  const stride = segX + 1;
-  for (let r = 0; r < segZ; r++) {
-    for (let s = 0; s < segX; s++) {
-      const a = r * stride + s;
-      const b = a + 1;
-      const c = (r + 1) * stride + s;
-      const d = c + 1;
-      // Upward (+Y) and forward (+Z) facing triangles
-      indices.push(a, b, c, b, d, c);
-    }
-  }
-
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 function leafLocalPoint(cx: number, cy: number, size: number): THREE.Vector3 {
   const u = cx / 512;
   const y = (0.5 - cy / 512) * size;
@@ -1322,17 +1035,22 @@ export function buildLeafTunnel(opts: {
     });
   }
 
-  // Ring 3: Hero scenic fair-weather clouds nicely framed above the distant valley, treeline & rear volcanic peaks
+  // Ring 3: Hero scenic fair-weather clouds floating across the open blue sky & rear horizon
   const rearCloudBaseZ = zExit - tunnelMidZ;
   [
     { x: -16.5, y: 14.2, z: -28, scale: 1.55, puffs: 6 },
     { x: 17.5, y: 13.8, z: -32, scale: 1.6, puffs: 6 },
     { x: -5.5, y: 16.4, z: -44, scale: 1.8, puffs: 7 },
     { x: 11.5, y: 17.5, z: -52, scale: 1.9, puffs: 7 },
-    // Scenic clouds floating right above the rear mountain silhouette (visible through exit arch at Titik 05 & 06)
-    { x: -14.0, y: 20.5, z: rearCloudBaseZ - 52, scale: 2.0, puffs: 6 },
-    { x: 4.5, y: 23.2, z: rearCloudBaseZ - 64, scale: 2.2, puffs: 7 },
-    { x: 19.5, y: 19.8, z: rearCloudBaseZ - 56, scale: 1.9, puffs: 6 },
+    // Scenic layered cumulus cloud banks clearly visible straight out the rear archway in clear blue sky
+    { x: -24.0, y: 9.8, z: rearCloudBaseZ - 38, scale: 1.9, puffs: 6 },
+    { x: -10.5, y: 6.4, z: rearCloudBaseZ - 48, scale: 1.8, puffs: 6 },
+    { x: -1.5, y: 5.4, z: rearCloudBaseZ - 58, scale: 2.0, puffs: 7 },
+    { x: 9.5, y: 6.8, z: rearCloudBaseZ - 52, scale: 1.95, puffs: 6 },
+    { x: 22.0, y: 8.6, z: rearCloudBaseZ - 42, scale: 1.85, puffs: 6 },
+    { x: -15.0, y: 14.8, z: rearCloudBaseZ - 58, scale: 2.2, puffs: 7 },
+    { x: 2.5, y: 13.6, z: rearCloudBaseZ - 66, scale: 2.35, puffs: 7 },
+    { x: 18.5, y: 15.2, z: rearCloudBaseZ - 62, scale: 2.1, puffs: 7 },
   ].forEach((heroCloud) => cloudSpecs.push(heroCloud));
 
   const totalCloudPuffs = cloudSpecs.reduce((sum, c) => sum + c.puffs, 0);
@@ -1375,216 +1093,37 @@ export function buildLeafTunnel(opts: {
   clouds.add(cloudMeshes);
   group.add(clouds);
 
-  // Also add soft distant background cloud billboards far near the mountain horizon for depth
+  // Soft distant background cloud billboards hovering around the blue sky horizon for airy depth
   const cloudTex = createCloudPuffTexture();
   textures.push(cloudTex);
   const farCloudMat = new THREE.MeshBasicMaterial({
     map: cloudTex,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.56,
     fog: false,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const farCloudGeo = new THREE.PlaneGeometry(34, 15);
-  const farCloudCount = compact ? 6 : 10;
+  const farCloudGeo = new THREE.PlaneGeometry(38, 16);
+  const farCloudCount = compact ? 8 : 12;
   for (let i = 0; i < farCloudCount; i++) {
     const fc = new THREE.Mesh(farCloudGeo, farCloudMat);
-    const ang = (i / farCloudCount) * Math.PI * 2 + 0.25;
+    const ang = (i / farCloudCount) * Math.PI * 2 + 0.18;
     fc.position.set(
-      Math.cos(ang) * (76 + rand() * 14),
-      19 + rand() * 10,
-      Math.sin(ang) * (94 + rand() * 16)
+      Math.cos(ang) * (74 + rand() * 16),
+      11 + rand() * 11,
+      Math.sin(ang) * (92 + rand() * 18)
     );
-    fc.lookAt(0, fc.position.y * 0.8, 0);
+    fc.lookAt(0, fc.position.y * 0.75, 0);
     clouds.add(fc);
   }
 
-  // Layered elliptical highland hills & distant misty volcanic mountain ridges enclosing the valley
-  const hillSlopeTex = createHillSlopeTexture();
-  textures.push(hillSlopeTex);
-
-  const nearHillGeo = createHighlandRidgeRing({
-    innerRadiusX: 30,
-    innerRadiusZ: 64,
-    outerRadiusX: 58,
-    outerRadiusZ: 98,
-    baseHeight: 5.5,
-    peakAmp: 9.2,
-    seed: 1.4,
-    radialSegs: compact ? 64 : 96,
-    colorLow: '#568544',
-    colorHigh: '#98C472',
-    uvRepeatU: 10,
-  });
-  const nearHills = new THREE.Mesh(
-    nearHillGeo,
-    new THREE.MeshStandardMaterial({
-      map: hillSlopeTex,
-      vertexColors: true,
-      roughness: 0.94,
-      metalness: 0,
-      side: THREE.DoubleSide,
-    })
-  );
-  nearHills.position.set(0, 0, tunnelMidZ);
-  group.add(nearHills);
-
-  const farMountainGeo = createHighlandRidgeRing({
-    innerRadiusX: 60,
-    innerRadiusZ: 98,
-    outerRadiusX: 104,
-    outerRadiusZ: 146,
-    baseHeight: 12.0,
-    peakAmp: 17.5,
-    seed: 3.7,
-    radialSegs: compact ? 64 : 96,
-    colorLow: '#64929E',
-    colorHigh: '#B6D5DE',
-    uvRepeatU: 8,
-  });
-  const farMountains = new THREE.Mesh(
-    farMountainGeo,
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      fog: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  farMountains.position.set(0, 0, tunnelMidZ);
-  group.add(farMountains);
-
-  // ---------- Dedicated 3-Layer Scenic Highland Vista directly behind the greenhouse exit ----------
-  // Carefully graduated in distance & central valley saddle height so Entrance AND Titik 05/06
-  // all frame terraced green foothills -> emerald forested ridges -> blue volcanic peaks -> sky & clouds.
-
-  // Layer 1: Sunlit terraced foothills cradling the open rear meadow with a welcoming central valley dip
-  const rearFoothillsGeo = createScenicHillRange({
-    width: 112,
-    depth: 26,
-    zFront: zExit - 17,
-    curveForward: 14,
-    segX: compact ? 48 : 80,
-    segZ: compact ? 10 : 16,
-    peaks: [
-      { xNorm: -0.56, height: 9.2, spread: 0.3 },
-      { xNorm: -0.24, height: 6.4, spread: 0.2 },
-      { xNorm: 0.28, height: 7.4, spread: 0.22 },
-      { xNorm: 0.64, height: 9.6, spread: 0.3 },
-    ],
-    baseHeight: 2.4,
-    ridgeNoiseAmp: 1.05,
-    seed: 2.1,
-    colorValley: '#487B3B',
-    colorMid: '#6DA64F',
-    colorCrest: '#9CD16E',
-    uvRepeatU: 5,
-  });
-  const rearFoothills = new THREE.Mesh(
-    rearFoothillsGeo,
-    new THREE.MeshStandardMaterial({
-      map: hillSlopeTex,
-      vertexColors: true,
-      roughness: 0.92,
-      metalness: 0,
-      side: THREE.DoubleSide,
-    })
-  );
-  group.add(rearFoothills);
-
-  // Layer 2: Lush forested highland emerald ridge rising smoothly above the foothills
-  const rearMidRidgeGeo = createScenicHillRange({
-    width: 152,
-    depth: 30,
-    zFront: zExit - 36,
-    curveForward: 16,
-    segX: compact ? 52 : 84,
-    segZ: compact ? 10 : 16,
-    peaks: [
-      { xNorm: -0.54, height: 15.8, spread: 0.32 },
-      { xNorm: -0.22, height: 13.6, spread: 0.21 },
-      { xNorm: 0.26, height: 14.4, spread: 0.23 },
-      { xNorm: 0.58, height: 17.0, spread: 0.32 },
-    ],
-    baseHeight: 4.8,
-    ridgeNoiseAmp: 1.65,
-    seed: 5.4,
-    colorValley: '#3B7249',
-    colorMid: '#589461',
-    colorCrest: '#86BE7E',
-    uvRepeatU: 6,
-  });
-  const rearMidRidge = new THREE.Mesh(
-    rearMidRidgeGeo,
-    new THREE.MeshStandardMaterial({
-      map: hillSlopeTex,
-      vertexColors: true,
-      roughness: 0.94,
-      metalness: 0,
-      fog: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  group.add(rearMidRidge);
-
-  // Layer 3: Iconic Javanese blue-teal volcanic mountain peaks rising cleanly through the valley saddle into the azure sky
-  const rearVolcanoGeo = createScenicHillRange({
-    width: 210,
-    depth: 40,
-    zFront: zExit - 56,
-    curveForward: 20,
-    segX: compact ? 56 : 88,
-    segZ: compact ? 10 : 16,
-    peaks: [
-      { xNorm: -0.36, height: 22.0, spread: 0.24 },
-      { xNorm: 0.02, height: 27.5, spread: 0.19 },
-      { xNorm: 0.44, height: 22.5, spread: 0.25 },
-    ],
-    baseHeight: 6.5,
-    ridgeNoiseAmp: 2.1,
-    seed: 8.7,
-    colorValley: '#528396',
-    colorMid: '#76A9BC',
-    colorCrest: '#C8E3EE',
-    uvRepeatU: 4,
-  });
-  const rearVolcanoes = new THREE.Mesh(
-    rearVolcanoGeo,
-    new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      emissive: new THREE.Color('#74A5B7'),
-      emissiveIntensity: 0.36,
-      fog: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  group.add(rearVolcanoes);
-
-  // Delicate morning valley mist ribbons floating in the saddle between green hills & blue volcanic peaks
-  const valleyMistMat = new THREE.MeshBasicMaterial({
-    map: cloudTex,
-    transparent: true,
-    opacity: 0.22,
-    fog: false,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  [
-    { x: -18, y: 7.5, z: zExit - 46, w: 48, h: 9.5 },
-    { x: 16, y: 8.0, z: zExit - 52, w: 54, h: 10.5 },
-    { x: 0, y: 6.2, z: zExit - 40, w: 36, h: 7.5 },
-  ].forEach((m) => {
-    const mist = new THREE.Mesh(new THREE.PlaneGeometry(m.w, m.h), valleyMistMat);
-    mist.position.set(m.x, m.y, m.z);
-    group.add(mist);
-  });
-
-  // High-detail meadow grass terrain outside the greenhouse (extended cleanly past the rear hills)
+  // Wide sunlit meadow grass terrain meeting the open blue sky & cloud horizon cleanly
   const meadowTex = createMeadowGrassTexture();
-  meadowTex.repeat.set(44, 54);
+  meadowTex.repeat.set(60, 68);
   textures.push(meadowTex);
   const outerGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 280),
+    new THREE.PlaneGeometry(340, 380),
     new THREE.MeshStandardMaterial({ map: meadowTex, roughness: 0.98 })
   );
   outerGround.rotation.x = -Math.PI / 2;

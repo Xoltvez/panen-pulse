@@ -179,9 +179,9 @@ export function LeafTunnel3DScene({
     }
 
     const scene = new THREE.Scene();
-    const skyColor = new THREE.Color('#CBE0E8');
+    const skyColor = new THREE.Color('#BFE3FA');
     scene.background = skyColor;
-    scene.fog = new THREE.Fog(skyColor, 46, 175);
+    scene.fog = new THREE.Fog(skyColor, 58, 195);
 
     const camera = new THREE.PerspectiveCamera(
       fovForAspect(container.clientWidth / Math.max(1, container.clientHeight)),
