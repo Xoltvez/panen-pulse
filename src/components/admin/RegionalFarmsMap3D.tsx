@@ -144,32 +144,36 @@ function syncOverlaySources(
   selectedId: string | null,
   boundary: RegionBoundaryData | null
 ) {
-  if (!map.isStyleLoaded()) return;
+  if (!map.getStyle()) return;
 
   // 1. Regional Jurisdiction Boundary Mask, Fill, Internal Petak Grid & Glowing Border
+  // Outer ring is CCW; reverse boundary ring (CW) for GeoJSON polygon hole spec
+  const boundaryHole = boundary ? [...boundary.ring].reverse() : null;
+
   const maskGeoJson: GeoJSON.FeatureCollection = {
     type: 'FeatureCollection',
-    features: boundary
-      ? [
-          {
-            type: 'Feature',
-            properties: {},
-            geometry: {
-              type: 'Polygon',
-              coordinates: [
-                [
-                  [-180, -85],
-                  [180, -85],
-                  [180, 85],
-                  [-180, 85],
-                  [-180, -85],
+    features:
+      boundary && boundaryHole
+        ? [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [-180, -85],
+                    [180, -85],
+                    [180, 85],
+                    [-180, 85],
+                    [-180, -85],
+                  ],
+                  boundaryHole,
                 ],
-                boundary.ring,
-              ],
+              },
             },
-          },
-        ]
-      : [],
+          ]
+        : [],
   };
 
   const boundaryGeoJson: GeoJSON.FeatureCollection = {
@@ -215,7 +219,7 @@ function syncOverlaySources(
       source: 'pp-region-mask',
       paint: {
         'fill-color': '#0E291F',
-        'fill-opacity': 0.28,
+        'fill-opacity': 0.12,
       },
     });
   }
@@ -236,7 +240,7 @@ function syncOverlaySources(
       source: 'pp-region-boundary',
       paint: {
         'fill-color': '#1D9A5C',
-        'fill-opacity': 0.06,
+        'fill-opacity': 0.09,
       },
     });
     map.addLayer({
@@ -245,9 +249,9 @@ function syncOverlaySources(
       source: 'pp-region-boundary',
       paint: {
         'line-color': '#B8E986',
-        'line-width': 8,
-        'line-opacity': 0.42,
-        'line-blur': 2.5,
+        'line-width': 9,
+        'line-opacity': 0.55,
+        'line-blur': 2,
       },
     });
     map.addLayer({
@@ -256,9 +260,9 @@ function syncOverlaySources(
       source: 'pp-region-boundary',
       paint: {
         'line-color': '#174C38',
-        'line-width': 3,
-        'line-opacity': 0.92,
-        'line-dasharray': [5, 2.5],
+        'line-width': 3.5,
+        'line-opacity': 0.95,
+        'line-dasharray': [4, 2],
       },
     });
   }
@@ -276,8 +280,8 @@ function syncOverlaySources(
       source: 'pp-region-grid',
       paint: {
         'line-color': '#174C38',
-        'line-width': 1,
-        'line-opacity': 0.22,
+        'line-width': 1.2,
+        'line-opacity': 0.28,
         'line-dasharray': [2, 3],
       },
     });
@@ -493,11 +497,11 @@ export function RegionalFarmsMap3D({
 
       if (regionBoundary) {
         map.fitBounds(regionBoundary.bounds, {
-          padding: { top: 82, bottom: 168, left: 56, right: 56 },
-          maxZoom: 13.6,
-          pitch: 56,
-          bearing: -16,
-          duration: 950,
+          padding: { top: 96, bottom: 185, left: 72, right: 72 },
+          maxZoom: 12.6,
+          pitch: 50,
+          bearing: -14,
+          duration: 900,
         });
         setIs3DPitch(true);
         return;
@@ -584,9 +588,10 @@ export function RegionalFarmsMap3D({
         container: containerRef.current,
         style: verifiedStyle,
         center: [regionCenter.lng, regionCenter.lat],
-        zoom: regionCenter.zoom,
-        pitch: 56,
-        bearing: -16,
+        zoom: Math.min(regionCenter.zoom, 11.8),
+        minZoom: 4,
+        pitch: 50,
+        bearing: -14,
         maxPitch: 72,
         attributionControl: false,
       });
@@ -639,25 +644,14 @@ export function RegionalFarmsMap3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Lock map navigation bounds strictly to the Dinas Pertanian's regional jurisdiction
+  // Frame the Dinas Pertanian's configured regional boundary on initial load & region change,
+  // while keeping zoom-out & panning unrestricted so petugas can inspect surrounding regions freely.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
-    if (regionBoundary) {
-      const [[minLng, minLat], [maxLng, maxLat]] = regionBoundary.bounds;
-      const padLng = Math.max((maxLng - minLng) * 0.45, 0.035);
-      const padLat = Math.max((maxLat - minLat) * 0.45, 0.03);
-      map.setMaxBounds([
-        [minLng - padLng, minLat - padLat],
-        [maxLng + padLng, maxLat + padLat],
-      ]);
-      map.setMinZoom(10.2);
-    } else {
-      map.setMaxBounds(null);
-      map.setMinZoom(4.5);
-    }
-
+    map.setMaxBounds(null);
+    map.setMinZoom(4);
     fitAllFarms(visibleFarms);
   }, [mapReady, regionScope, regionBoundary, fitAllFarms]);
 
@@ -667,20 +661,22 @@ export function RegionalFarmsMap3D({
     if (!map || !mapReady) return;
 
     const applyOverlays = () => {
-      syncOverlaySources(
-        map,
-        regionCenter,
-        visibleFarms,
-        selectedFarmId,
-        regionBoundary
-      );
+      try {
+        syncOverlaySources(
+          map,
+          regionCenter,
+          visibleFarms,
+          selectedFarmId,
+          regionBoundary
+        );
+      } catch {
+        // Style may still be transitioning; retry once on next style/load event
+      }
     };
 
-    if (map.isStyleLoaded()) {
-      applyOverlays();
-    } else {
-      map.once('style.load', applyOverlays);
-    }
+    applyOverlays();
+    map.once('load', applyOverlays);
+    map.once('styledata', applyOverlays);
 
     // Clear old markers
     markersRef.current.forEach((m) => m.remove());
@@ -788,6 +784,11 @@ export function RegionalFarmsMap3D({
 
       markersRef.current.push(marker);
     });
+
+    return () => {
+      map.off('load', applyOverlays);
+      map.off('styledata', applyOverlays);
+    };
   }, [
     mapReady,
     visibleFarms,
@@ -873,10 +874,15 @@ export function RegionalFarmsMap3D({
         {/* TOP HUD BAR: Jurisdiction + Risk Filter (left) and 3D Controls (right) */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-2xl border border-[#174C38]/25 bg-[#174C38] px-3 py-2 text-[11px] font-bold text-[#ECFDF3] shadow-[0_8px_24px_rgba(23,76,56,0.22)]">
+            <button
+              type="button"
+              onClick={() => fitAllFarms(visibleFarms)}
+              title="Pusatkan kembali ke batas wilayah kerja"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-[#174C38]/25 bg-[#174C38] px-3 py-2 text-[11px] font-bold text-[#ECFDF3] shadow-[0_8px_24px_rgba(23,76,56,0.22)] hover:bg-[#123D2D] transition-colors cursor-pointer"
+            >
               <MapPin className="h-3.5 w-3.5 text-[#B8E986] shrink-0" />
               <span>Batas Wilayah: {regionScope}</span>
-            </div>
+            </button>
 
             <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#DCE5DA] bg-white/94 px-2 py-1.5 shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md">
               {(

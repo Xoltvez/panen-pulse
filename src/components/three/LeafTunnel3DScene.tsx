@@ -145,15 +145,15 @@ export function LeafTunnel3DScene({
     }
 
     const scene = new THREE.Scene();
-    const skyColor = new THREE.Color('#E8EFE4');
+    const skyColor = new THREE.Color('#DCE9DA');
     scene.background = skyColor;
-    scene.fog = new THREE.Fog(skyColor, 6.5, 30);
+    scene.fog = new THREE.Fog(skyColor, 20, 96);
 
     const camera = new THREE.PerspectiveCamera(
       fovForAspect(container.clientWidth / Math.max(1, container.clientHeight)),
       container.clientWidth / Math.max(1, container.clientHeight),
       0.05,
-      80
+      260
     );
 
     let envTarget: THREE.WebGLRenderTarget | null = null;
@@ -161,7 +161,7 @@ export function LeafTunnel3DScene({
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1 : 1.25));
       renderer.setSize(container.clientWidth, Math.max(1, container.clientHeight), false);
       renderer.toneMapping = THREE.NeutralToneMapping;
-      renderer.toneMappingExposure = 1.02;
+      renderer.toneMappingExposure = 1.04;
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
       renderer.domElement.style.display = 'block';
@@ -176,10 +176,13 @@ export function LeafTunnel3DScene({
       pmrem.dispose();
     }
 
-    scene.add(new THREE.HemisphereLight(0xf4fbff, 0x5c7350, 1.15));
-    const sun = new THREE.DirectionalLight(0xfff3de, 1.45);
-    sun.position.set(2.5, 9, 4);
+    scene.add(new THREE.HemisphereLight(0xeaf7ff, 0x4c6b42, 1.28));
+    const sun = new THREE.DirectionalLight(0xfff0d2, 1.75);
+    sun.position.set(5.5, 11.5, 5.2);
     scene.add(sun);
+    const rimFill = new THREE.DirectionalLight(0xd9efd6, 0.45);
+    rimFill.position.set(-6, 4.5, -4);
+    scene.add(rimFill);
     const focusLight = new THREE.PointLight(0xf0ffd8, 0, 4.2, 2);
     scene.add(focusLight);
 
@@ -387,6 +390,7 @@ export function LeafTunnel3DScene({
 
       if (!reducedMotion) {
         tunnel.windTime.value = elapsed;
+        tunnel.clouds.rotation.y = elapsed * 0.008;
         const base = tunnel.dustBase;
         for (let i = 0; i < dustArr.length; i += 3) {
           const seed = i * 0.37;
