@@ -439,9 +439,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
           )}
         >
           {/* Desktop Institutional Command Top Header */}
-          <header className="sticky top-0 z-20 hidden lg:flex h-[62px] items-center justify-between gap-4 border-b border-[#E4E8E1] bg-[#F8F9F7]/92 px-6 xl:px-8 backdrop-blur-md">
+          <header className="sticky top-0 z-20 hidden lg:flex h-[62px] items-center justify-between gap-3 border-b border-[#E4E8E1] bg-[#F8F9F7]/92 px-5 xl:px-7 backdrop-blur-md">
             {/* Left: Breadcrumb Navigation */}
-            <div className="flex items-center gap-2 text-xs min-w-0">
+            <div className="flex items-center gap-2 text-xs min-w-0 shrink">
               <Link
                 to="/admin"
                 className="font-semibold text-[#66766D] hover:text-[#174C38] transition-colors shrink-0"
@@ -455,7 +455,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </div>
 
             {/* Center: Global Module Search */}
-            <div className="relative w-full max-w-[300px] xl:max-w-[340px]">
+            <div className="relative w-full max-w-[220px] xl:max-w-[290px] min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7D8C84]" />
               <input
                 type="search"
@@ -572,7 +572,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </div>
 
               {/* Live Operational Date & Time */}
-              <div className="hidden xl:inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E4E8E1] bg-white px-3 text-[11.5px] font-medium text-[#5E6D64] tabular-nums">
+              <div className="hidden 2xl:inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E4E8E1] bg-white px-3 text-[11.5px] font-medium text-[#5E6D64] tabular-nums">
                 <Clock className="h-3.5 w-3.5 text-[#7D8C84]" />
                 <span>{clockLabel}</span>
               </div>

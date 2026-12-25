@@ -1,16 +1,14 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
   BarChart3,
-  CheckCircle2,
-  ClipboardCheck,
   FileText,
+  Leaf,
   Map as MapIcon,
-  MapPin,
-  Megaphone,
+  ScanLine,
   ShieldCheck,
   Sprout,
 } from 'lucide-react';
@@ -28,7 +26,7 @@ import {
 } from 'recharts';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { DISEASE_GUIDES } from '@/data/diseases';
 import { cn } from '@/lib/utils';
 import type { AdminDashboardBundle } from '@/services/adminService';
@@ -40,11 +38,15 @@ import {
 import {
   ActivityTimeline,
   EmptyState,
-  ExecutiveKpiCard,
-  HealthIndexGauge,
   IntelligencePanel,
   type ActivityTimelineEntry,
 } from './AdminUiPrimitives';
+
+const RegionalFarmsMap3D = lazy(() =>
+  import('./RegionalFarmsMap3D').then((m) => ({
+    default: m.RegionalFarmsMap3D,
+  }))
+);
 
 interface AdminOverviewSectionProps {
   bundle: AdminDashboardBundle;
@@ -57,6 +59,7 @@ export function AdminOverviewSection({
   effectiveRegion,
   onPrintPdf,
 }: AdminOverviewSectionProps) {
+  const navigate = useNavigate();
   const [trendRange, setTrendRange] = useState<'7d' | '14d' | 'all'>('14d');
 
   const healthyRatePct = useMemo(() => {
@@ -81,7 +84,18 @@ export function AdminOverviewSection({
     };
   }, [bundle.farms]);
 
-  const highRiskFarmsCount = riskCounts.kritis + riskCounts.waspada;
+  const regionStatusMeta = useMemo(() => {
+    if (riskCounts.kritis > 0) {
+      return { label: 'Prioritas Kritis', dot: '#D94B4B', text: '#B91C1C' };
+    }
+    if (riskCounts.waspada > 0) {
+      return { label: 'Perlu Pantauan', dot: '#E6A23C', text: '#A16207' };
+    }
+    if (bundle.overview.totalDiagnoses > 0 && (healthyRatePct ?? 0) >= 80) {
+      return { label: 'Sangat Baik', dot: '#229B69', text: '#174C38' };
+    }
+    return { label: 'Siap Pantau', dot: '#229B69', text: '#174C38' };
+  }, [riskCounts, bundle.overview.totalDiagnoses, healthyRatePct]);
 
   const chartDistributionData = useMemo(
     () =>
@@ -149,179 +163,215 @@ export function AdminOverviewSection({
       .slice(0, 6);
   }, [bundle.reviews, bundle.broadcasts]);
 
+  const [regionPrimary, regionSecondary] = useMemo(() => {
+    const parts = effectiveRegion.split(',').map((s) => s.trim());
+    return [parts[0] || effectiveRegion, parts.slice(1).join(', ') || 'Portal Dinas Pertanian & PPL'];
+  }, [effectiveRegion]);
+
   return (
     <div className="space-y-5">
-      {/* 1. Botanical Intelligence Executive Hero — Unified Light Surface + Forest Health Card */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card
-          padded={false}
-          className="relative overflow-hidden lg:col-span-8 p-5 sm:p-6 flex flex-col justify-between gap-5"
+      {/* =====================================================================
+       * 1. SWISS LUXURY GIS HERO BANNER + 4 FLOATING GLASS KPI CARDS (Design #2)
+       * =================================================================== */}
+      <section className="relative overflow-hidden rounded-[28px] border border-white/90 bg-gradient-to-br from-[#FBFDFB] via-[#F4F7F2] to-[#EBF2EC] px-5 pt-6 pb-5 sm:px-7 sm:pt-7 sm:pb-6 shadow-[0_18px_46px_-22px_rgba(16,44,32,0.18)]">
+        {/* Seamless Sunlit Botanical Tomato Foliage Backdrop on Top-Right */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 top-0 h-full w-[62%] sm:w-[46%] overflow-hidden"
+          style={{
+            WebkitMaskImage:
+              'linear-gradient(to left, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.58) 46%, transparent 94%)',
+            maskImage:
+              'linear-gradient(to left, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.58) 46%, transparent 94%)',
+          }}
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-20 -right-16 h-60 w-60 rounded-full bg-[#229B69]/[0.08] blur-3xl"
+          <img
+            src="/images/dashboard-tomatoes.webp"
+            alt=""
+            className="h-full w-full object-cover object-center scale-105 opacity-85"
           />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#F3F6F1]/85 via-transparent to-white/25" />
+        </div>
 
-          <div className="relative space-y-3">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D3E6DA] bg-[#EFF7F2] px-3 py-1 text-[11px] font-semibold text-[#174C38]">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#229B69]" />
-              <span>Wilayah Kerja · {effectiveRegion}</span>
-            </div>
-
-            <div>
-              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#102C20]">
-                Agricultural Intelligence Center
-              </h1>
-              <p className="mt-1.5 max-w-2xl text-xs sm:text-[13.5px] leading-relaxed text-[#5E6D64]">
-                Pusat pemantauan kesehatan tanaman, kondisi perkebunan, dan
-                sistem peringatan dini berbasis kecerdasan buatan untuk wilayah{' '}
-                <strong className="text-[#18231E]">{effectiveRegion}</strong>.
-              </p>
-            </div>
+        {/* Top Title + Editorial Tagline */}
+        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-tight text-[#102C20]">
+              Regional Agricultural Overview
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm font-medium text-[#55665D]">
+              Data akurat, keputusan lebih tepat — pantauan wilayah{' '}
+              <strong className="text-[#102C20]">{effectiveRegion}</strong>.
+            </p>
           </div>
 
-          <div className="relative flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Link to="/admin/map">
               <Button
                 type="button"
                 size="sm"
-                className="rounded-full px-4"
+                className="rounded-full px-4 shadow-[0_10px_24px_-8px_rgba(23,76,56,0.45)]"
                 leftIcon={<MapIcon className="h-3.5 w-3.5" />}
               >
-                Buka Peta 3D Wilayah
-              </Button>
-            </Link>
-            <Link to="/admin/alerts">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="rounded-full bg-white px-4"
-                leftIcon={<Megaphone className="h-3.5 w-3.5 text-[#174C38]" />}
-              >
-                Terbitkan Peringatan Dini
+                Peta Satelit 3D
               </Button>
             </Link>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="rounded-full bg-white px-4"
+              className="rounded-full border-white/90 bg-white/90 px-3.5 backdrop-blur-md shadow-xs"
               leftIcon={<FileText className="h-3.5 w-3.5 text-[#174C38]" />}
               onClick={onPrintPdf}
             >
-              Laporan PDF A4
+              PDF A4
             </Button>
           </div>
-        </Card>
+        </div>
 
-        {/* Deep Forest Regional Health Index Card */}
-        <Card
-          tone="green"
-          padded={false}
-          className="relative overflow-hidden lg:col-span-4 p-5 sm:p-6 bg-gradient-to-br from-[#102C20] via-[#174C38] to-[#1D6B48] flex flex-col justify-between gap-4"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-[#B8E986]/15 blur-2xl"
-          />
+        {/* 4 Floating Liquid-Glass Executive KPI Cards */}
+        <div className="relative z-10 mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            {
+              label: 'Total Kebun',
+              value: bundle.overview.totalFarms,
+              sub: `${bundle.overview.topLocations.length} titik wilayah`,
+              icon: Leaf,
+              iconBg: 'bg-[#E2F5EA] text-[#1D8A55]',
+              to: '/admin/farms',
+            },
+            {
+              label: 'AI Scan',
+              value: bundle.overview.totalDiagnoses,
+              sub: `${bundle.overview.pendingReviews} menunggu kurasi`,
+              icon: ScanLine,
+              iconBg: 'bg-[#E5F3F0] text-[#174C38]',
+              to: '/admin/curation',
+            },
+            {
+              label: 'Tanaman Sehat',
+              value: healthyRatePct !== null ? `${healthyRatePct}%` : '0%',
+              sub: `${bundle.overview.healthyDiagnoses} sampel sehat`,
+              icon: ShieldCheck,
+              iconBg: 'bg-[#DFF5EA] text-[#229B69]',
+              to: '/admin/reports',
+            },
+            {
+              label: 'Peringatan Dini',
+              value: activeAlertsCount,
+              sub: activeAlertsCount > 0 ? 'Aktif ke petani' : 'Wilayah kondusif',
+              icon: AlertTriangle,
+              iconBg: 'bg-[#FDECEC] text-[#D94B4B]',
+              to: '/admin/alerts',
+            },
+          ].map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <Link
+                key={kpi.label}
+                to={kpi.to}
+                className="group flex items-center gap-3.5 rounded-[20px] border border-white/95 bg-white/92 px-4 py-3.5 shadow-[0_14px_34px_-14px_rgba(16,44,32,0.18)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_18px_38px_-14px_rgba(16,44,32,0.24)]"
+              >
+                <span
+                  className={cn(
+                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-inner',
+                    kpi.iconBg
+                  )}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-xl sm:text-[24px] font-bold leading-none tracking-tight tabular-nums text-[#102C20]">
+                    {kpi.value}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-[#4B5C53] truncate">
+                    {kpi.label}
+                  </p>
+                  <p className="text-[10.5px] text-[#7D8C84] truncate">
+                    {kpi.sub}
+                  </p>
+                </div>
+                <ArrowUpRight className="hidden sm:block h-4 w-4 shrink-0 text-[#9AA69F] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#174C38]" />
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
-          <div className="relative">
-            <HealthIndexGauge
-              percentage={healthyRatePct}
-              healthyCount={bundle.overview.healthyDiagnoses}
-              totalCount={bundle.overview.totalDiagnoses}
-              label="Indeks Kesehatan Wilayah"
+      {/* =====================================================================
+       * 2. CENTERPIECE: LIVE EMBEDDED 3D SATELLITE TERRAIN MAP (Design #2)
+       * =================================================================== */}
+      <Suspense
+        fallback={
+          <Skeleton className="h-[420px] w-full rounded-[26px]" />
+        }
+      >
+        <RegionalFarmsMap3D
+          variant="overview"
+          farms={bundle.farms}
+          regionScope={effectiveRegion}
+          overview={bundle.overview}
+          activeAlertsCount={activeAlertsCount}
+          onOpenAlerts={() => navigate('/admin/alerts')}
+          onOpenCuration={() => navigate('/admin/curation')}
+        />
+      </Suspense>
+
+      {/* =====================================================================
+       * 3. REGIONAL EXECUTIVE PROFILE BAR (exact Image 7 bottom showcase bar)
+       * =================================================================== */}
+      <div className="flex flex-col gap-4 rounded-[24px] border border-white/90 bg-white/96 p-4 sm:flex-row sm:items-center sm:justify-between shadow-[0_14px_34px_-18px_rgba(16,44,32,0.16)]">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="h-14 w-24 sm:h-16 sm:w-28 shrink-0 overflow-hidden rounded-2xl border border-[#DCE5DC] bg-[#EAF2EC]">
+            <img
+              src="/images/greenhouse-card.webp"
+              alt={`Wilayah ${effectiveRegion}`}
+              className="h-full w-full object-cover"
             />
           </div>
-
-          <div className="relative grid grid-cols-3 gap-2 border-t border-white/15 pt-3.5 text-center">
-            <div className="rounded-xl border border-white/12 bg-white/[0.08] py-2">
-              <p className="font-display text-base font-bold tabular-nums text-white">
-                {bundle.overview.totalFarms}
-              </p>
-              <p className="text-[10px] text-white/75">Kebun</p>
-            </div>
-            <div className="rounded-xl border border-white/12 bg-white/[0.08] py-2">
-              <p className="font-display text-base font-bold tabular-nums text-[#FDE68A]">
-                {highRiskFarmsCount}
-              </p>
-              <p className="text-[10px] text-white/75">Perlu Cek</p>
-            </div>
-            <div className="rounded-xl border border-white/12 bg-white/[0.08] py-2">
-              <p className="font-display text-base font-bold tabular-nums text-[#B8E986]">
-                {bundle.overview.approvedReviews +
-                  bundle.overview.correctedReviews}
-              </p>
-              <p className="text-[10px] text-white/75">Terkurasi</p>
-            </div>
+          <div className="min-w-0">
+            <h2 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#102C20] truncate">
+              {regionPrimary}
+            </h2>
+            <p className="text-xs text-[#66766D] truncate">{regionSecondary}</p>
           </div>
-        </Card>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4 sm:flex sm:items-center sm:divide-x sm:divide-[#E5ECE6] sm:gap-0">
+          <div className="sm:px-5">
+            <p className="text-[11px] font-medium text-[#75857C]">Kebun Aktif</p>
+            <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#102C20]">
+              {bundle.overview.totalFarms}
+            </p>
+          </div>
+          <div className="sm:px-5">
+            <p className="text-[11px] font-medium text-[#75857C]">
+              Terkurasi PPL
+            </p>
+            <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#102C20]">
+              {bundle.overview.approvedReviews +
+                bundle.overview.correctedReviews}
+            </p>
+          </div>
+          <div className="sm:pl-5 sm:pr-2">
+            <p className="text-[11px] font-medium text-[#75857C]">Status</p>
+            <p
+              className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold"
+              style={{ color: regionStatusMeta.text }}
+            >
+              <span
+                className="h-2.5 w-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: regionStatusMeta.dot }}
+              />
+              <span>{regionStatusMeta.label}</span>
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* 2. 6 Executive KPI Cards — spacious 3x2 grid on desktop (zero truncation) */}
-      <div className="grid gap-3.5 grid-cols-2 md:grid-cols-3">
-        <ExecutiveKpiCard
-          label="Kebun Terdaftar"
-          value={bundle.overview.totalFarms}
-          description={`${bundle.overview.topLocations.length} titik lokasi`}
-          icon={Sprout}
-          accentTone="forest"
-          statusDot="#174C38"
-          to="/admin/farms"
-        />
-        <ExecutiveKpiCard
-          label="Total Scan AI"
-          value={bundle.overview.totalDiagnoses}
-          description="Rekaman nyata petani"
-          icon={Activity}
-          accentTone="sky"
-          statusDot="#1D5B96"
-          to="/admin/reports"
-        />
-        <ExecutiveKpiCard
-          label="Daun Sehat"
-          value={bundle.overview.healthyDiagnoses}
-          description={
-            healthyRatePct !== null
-              ? `${healthyRatePct}% rasio sehat`
-              : 'Belum ada scan'
-          }
-          icon={CheckCircle2}
-          accentTone="emerald"
-          statusDot="#229B69"
-          to="/admin/curation"
-        />
-        <ExecutiveKpiCard
-          label="Temuan Gejala"
-          value={bundle.overview.diseasedDiagnoses}
-          description="Terindikasi penyakit"
-          icon={AlertTriangle}
-          accentTone="amber"
-          statusDot="#E6A23C"
-          to="/admin/curation"
-        />
-        <ExecutiveKpiCard
-          label="Antrean Kurasi"
-          value={bundle.overview.pendingReviews}
-          description={`${bundle.overview.uncertainDiagnoses} keyakinan <60%`}
-          icon={ClipboardCheck}
-          accentTone="amber"
-          statusDot="#E87536"
-          to="/admin/curation"
-        />
-        <ExecutiveKpiCard
-          label="Peringatan Aktif"
-          value={activeAlertsCount}
-          description="Tayang ke petani"
-          icon={Megaphone}
-          accentTone="red"
-          statusDot="#D94B4B"
-          to="/admin/alerts"
-        />
-      </div>
-
-      {/* 3. Main Analytics Row: 6-Class Disease Distribution + Scanning Trends */}
+      {/* =====================================================================
+       * 4. ANALYTICS ROW: 6-Class Disease Distribution + Daily Scan Trends
+       * =================================================================== */}
       <div className="grid gap-4 lg:grid-cols-2">
         <IntelligencePanel
           title="Distribusi 6 Kelas Daun Wilayah"
@@ -489,127 +539,10 @@ export function AdminOverviewSection({
         </IntelligencePanel>
       </div>
 
-      {/* 4. Geospatial Map Preview + Priority Inspection Radar */}
+      {/* =====================================================================
+       * 5. PRIORITY INSPECTION RADAR + RECENT ACTIVITY TIMELINE
+       * =================================================================== */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Regional Intelligence Map Preview */}
-        <IntelligencePanel
-          title="Pratinjau Peta Spasial 3D"
-          description={`Sebaran ${bundle.farms.length} kebun dalam batas wilayah ${effectiveRegion}.`}
-          icon={MapIcon}
-          iconTone="forest"
-          className="lg:col-span-6 flex flex-col justify-between"
-          action={
-            <Link
-              to="/admin/map"
-              className="inline-flex items-center gap-1 rounded-full bg-[#EAF4EE] px-3 py-1 text-[11px] font-semibold text-[#174C38] hover:bg-[#174C38] hover:text-white transition-colors"
-            >
-              <span>Peta Penuh</span>
-              <ArrowUpRight className="h-3 w-3" />
-            </Link>
-          }
-        >
-          <div className="space-y-4">
-            {/* Architectural Mini Spatial Grid Preview */}
-            <Link
-              to="/admin/map"
-              className="group relative block overflow-hidden rounded-2xl border border-[#D4E2D8] bg-gradient-to-br from-[#EAF5EE] via-[#F2F8F3] to-[#E2EFE6] p-4 transition-all hover:border-[#174C38]/45"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-45"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(to right, rgba(23,76,56,0.09) 1px, transparent 1px), linear-gradient(to bottom, rgba(23,76,56,0.09) 1px, transparent 1px)',
-                  backgroundSize: '26px 26px',
-                }}
-              />
-              <div className="relative flex items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#174C38] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#B8E986]">
-                    <MapPin className="h-3 w-3" />
-                    {effectiveRegion}
-                  </span>
-                  <p className="font-display text-sm font-bold text-[#102C20]">
-                    Eksplorasi Peta 3D &amp; Citra Satelit
-                  </p>
-                  <p className="text-[11.5px] text-[#52645A]">
-                    Inspeksi marker risiko, batas wilayah, dan fokus kamera 3D
-                    per kebun.
-                  </p>
-                </div>
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#174C38] shadow-sm transition-transform group-hover:scale-105">
-                  <ArrowUpRight className="h-4.5 w-4.5" />
-                </span>
-              </div>
-
-              <div className="relative mt-4 grid grid-cols-4 gap-2 text-center">
-                {[
-                  { label: 'Sehat', val: riskCounts.sehat, color: '#229B69' },
-                  { label: 'Waspada', val: riskCounts.waspada, color: '#E6A23C' },
-                  { label: 'Kritis', val: riskCounts.kritis, color: '#D94B4B' },
-                  { label: 'Belum', val: riskCounts.belum, color: '#66766D' },
-                ].map((s) => (
-                  <div
-                    key={s.label}
-                    className="rounded-xl border border-white/80 bg-white/90 py-2 shadow-2xs"
-                  >
-                    <p
-                      className="font-display text-sm font-bold tabular-nums"
-                      style={{ color: s.color }}
-                    >
-                      {s.val}
-                    </p>
-                    <p className="text-[10px] text-[#66766D]">{s.label}</p>
-                  </div>
-                ))}
-              </div>
-            </Link>
-
-            {/* Curation Progress Strip */}
-            <div className="rounded-2xl border border-[#E4ECE5] bg-[#F7FAF7] p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#18231E]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#174C38]" />
-                  Progres Kurasi PPL
-                </span>
-                <Link
-                  to="/admin/curation"
-                  className="text-[11px] font-semibold text-[#174C38] hover:underline"
-                >
-                  {bundle.overview.approvedReviews +
-                    bundle.overview.correctedReviews}
-                  /{bundle.overview.totalDiagnoses} terverifikasi
-                </Link>
-              </div>
-              <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#E3EAE4]">
-                {bundle.overview.totalDiagnoses > 0 && (
-                  <>
-                    <div
-                      className="h-full bg-[#229B69]"
-                      style={{
-                        width: `${(bundle.overview.approvedReviews / bundle.overview.totalDiagnoses) * 100}%`,
-                      }}
-                    />
-                    <div
-                      className="h-full bg-[#E6A23C]"
-                      style={{
-                        width: `${(bundle.overview.correctedReviews / bundle.overview.totalDiagnoses) * 100}%`,
-                      }}
-                    />
-                    <div
-                      className="h-full bg-[#D94B4B]"
-                      style={{
-                        width: `${(bundle.overview.rejectedReviews / bundle.overview.totalDiagnoses) * 100}%`,
-                      }}
-                    />
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </IntelligencePanel>
-
-        {/* Priority Inspection Radar */}
         <IntelligencePanel
           title="Prioritas Inspeksi Kebun"
           description="Kebun diurutkan berdasarkan tingkat risiko tertinggi untuk jadwal kunjungan PPL."
@@ -640,7 +573,7 @@ export function AdminOverviewSection({
                   <Link
                     key={farm.id}
                     to="/admin/farms"
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5ECE6] bg-[#F8FAF8] px-4 py-3 transition-colors hover:border-[#174C38]/35 hover:bg-white"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5ECE6] bg-[#F8FAF8] px-4 py-3 transition-all hover:border-[#174C38]/35 hover:bg-white hover:shadow-xs"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-xs sm:text-[13px] font-bold text-[#18231E]">
@@ -660,22 +593,22 @@ export function AdminOverviewSection({
             </div>
           )}
         </IntelligencePanel>
-      </div>
 
-      {/* 5. Recent Operational Activity Timeline */}
-      <IntelligencePanel
-        title="Aktivitas Operasional Terbaru"
-        description="Jejak pemindaian daun, verifikasi kurator PPL, dan peringatan dini wilayah."
-        icon={Activity}
-        iconTone="forest"
-      >
-        <ActivityTimeline
-          entries={activityEntries}
-          emptyIcon={Activity}
-          emptyTitle="Belum Ada Aktivitas Terbaru"
-          emptyDescription="Riwayat pemindaian, verifikasi kurator, dan peringatan dini akan tercatat otomatis di sini."
-        />
-      </IntelligencePanel>
+        <IntelligencePanel
+          title="Aktivitas Operasional Terbaru"
+          description="Jejak pemindaian daun, verifikasi kurator PPL, dan peringatan dini wilayah."
+          icon={Activity}
+          iconTone="forest"
+          className="lg:col-span-6"
+        >
+          <ActivityTimeline
+            entries={activityEntries}
+            emptyIcon={Activity}
+            emptyTitle="Belum Ada Aktivitas Terbaru"
+            emptyDescription="Riwayat pemindaian, verifikasi kurator, dan peringatan dini akan tercatat otomatis di sini."
+          />
+        </IntelligencePanel>
+      </div>
     </div>
   );
 }

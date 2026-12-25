@@ -6,12 +6,12 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 import {
+  Activity,
+  ArrowRight,
   Building2,
   ClipboardCheck,
-  Compass,
   Crosshair,
   Droplets,
-  Info,
   Layers,
   MapPin,
   Maximize2,
@@ -22,6 +22,8 @@ import {
   Rotate3d,
   RotateCcw,
   Search,
+  ShieldAlert,
+  ShieldCheck,
   Sprout,
   Thermometer,
   X,
@@ -38,12 +40,79 @@ import {
   type RegionBoundaryData,
 } from '@/data/regions';
 import { cn, formatIndonesianDate } from '@/lib/utils';
-import type { AdminFarmDirectoryItem } from '@/types/domain';
+import type { AdminDashboardBundle } from '@/services/adminService';
+import type {
+  AdminFarmDirectoryItem,
+  TomatoDiseaseClass,
+} from '@/types/domain';
+import { DISEASE_SEMANTIC_META } from './adminTokens';
 
 const OPENFREEMAP_LIBERTY_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const OPENFREEMAP_PLANET_URL = 'https://tiles.openfreemap.org/planet';
 
-const FALLBACK_RASTER_STYLE: StyleSpecification = {
+const AWS_TERRARIUM_DEM_SOURCE = {
+  type: 'raster-dem' as const,
+  tiles: [
+    'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+  ],
+  tileSize: 256,
+  encoding: 'terrarium' as const,
+  maxzoom: 14,
+};
+
+/** Default: Real Esri World Satellite Imagery draped over live 3D AWS Terrarium Elevation Terrain */
+const SATELLITE_3D_TERRAIN_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    'esri-world-imagery': {
+      type: 'raster',
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+    },
+    'aws-terrarium-dem': AWS_TERRARIUM_DEM_SOURCE,
+  },
+  terrain: {
+    source: 'aws-terrarium-dem',
+    exaggeration: 1.85,
+  },
+  sky: {
+    'sky-color': '#18322A',
+    'sky-horizon-blend': 0.55,
+    'horizon-color': '#4F776B',
+    'horizon-fog-blend': 0.62,
+    'fog-color': '#223D34',
+    'fog-ground-blend': 0.35,
+  },
+  layers: [
+    {
+      id: 'esri-world-imagery-layer',
+      type: 'raster',
+      source: 'esri-world-imagery',
+      minzoom: 0,
+      maxzoom: 19,
+      paint: {
+        'raster-saturation': 0.08,
+        'raster-contrast': 0.06,
+      },
+    },
+    {
+      id: 'terrain-hillshade',
+      type: 'hillshade',
+      source: 'aws-terrarium-dem',
+      paint: {
+        'hillshade-exaggeration': 0.42,
+        'hillshade-shadow-color': '#091A14',
+        'hillshade-highlight-color': '#DDF7E4',
+        'hillshade-accent-color': '#1B4935',
+      },
+    },
+  ],
+};
+
+const TOPO_3D_TERRAIN_STYLE: StyleSpecification = {
   version: 8,
   sources: {
     'esri-world-topo': {
@@ -54,6 +123,11 @@ const FALLBACK_RASTER_STYLE: StyleSpecification = {
       tileSize: 256,
       attribution: 'Tiles &copy; Esri &mdash; OpenStreetMap contributors',
     },
+    'aws-terrarium-dem': AWS_TERRARIUM_DEM_SOURCE,
+  },
+  terrain: {
+    source: 'aws-terrarium-dem',
+    exaggeration: 1.65,
   },
   layers: [
     {
@@ -66,34 +140,11 @@ const FALLBACK_RASTER_STYLE: StyleSpecification = {
   ],
 };
 
-const SATELLITE_RASTER_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    'esri-world-imagery': {
-      type: 'raster',
-      tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      ],
-      tileSize: 256,
-      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
-    },
-  },
-  layers: [
-    {
-      id: 'esri-world-imagery-layer',
-      type: 'raster',
-      source: 'esri-world-imagery',
-      minzoom: 0,
-      maxzoom: 19,
-    },
-  ],
-};
+type MapBaseLayer = 'satellite' | 'topo' | 'standard';
 
-type MapBaseLayer = 'standard' | 'satellite' | 'topo';
-
-async function resolveVerifiedMapStyle(
+async function resolveStandardVectorStyle(
   signal: AbortSignal
-): Promise<StyleSpecification | string> {
+): Promise<StyleSpecification> {
   try {
     const [styleRes, tileJsonRes] = await Promise.all([
       fetch(OPENFREEMAP_LIBERTY_STYLE, { signal }),
@@ -106,9 +157,9 @@ async function resolveVerifiedMapStyle(
       }
     }
   } catch {
-    // Fall through to verified keyless Esri World Topo raster fallback
+    // Fall through to verified Esri World Topo 3D fallback
   }
-  return FALLBACK_RASTER_STYLE;
+  return TOPO_3D_TERRAIN_STYLE;
 }
 
 interface FarmWithCoords extends AdminFarmDirectoryItem {
@@ -130,32 +181,40 @@ const RISK_STYLE: Record<
   kritis: {
     label: 'Risiko Kritis',
     shortLabel: 'Kritis',
-    color: '#C53929',
-    glowColor: 'rgba(197, 57, 41, 0.34)',
+    color: '#EF5350',
+    glowColor: 'rgba(239, 83, 80, 0.48)',
     tone: 'danger',
   },
   waspada: {
     label: 'Status Waspada',
     shortLabel: 'Waspada',
-    color: '#D97706',
-    glowColor: 'rgba(217, 119, 6, 0.32)',
+    color: '#F59E0B',
+    glowColor: 'rgba(245, 158, 11, 0.45)',
     tone: 'warning',
   },
   sehat: {
     label: 'Kondisi Sehat',
     shortLabel: 'Sehat',
-    color: '#1D9A5C',
-    glowColor: 'rgba(29, 154, 92, 0.30)',
+    color: '#22C57E',
+    glowColor: 'rgba(34, 197, 126, 0.46)',
     tone: 'healthy',
   },
   belum_dipindai: {
     label: 'Belum Dipindai',
     shortLabel: 'Belum Scan',
-    color: '#5E6D64',
-    glowColor: 'rgba(23, 76, 56, 0.22)',
+    color: '#8CE2B2',
+    glowColor: 'rgba(140, 226, 178, 0.38)',
     tone: 'neutral',
   },
 };
+
+const DISEASE_STATUS_CLASSES: TomatoDiseaseClass[] = [
+  'Early Blight',
+  'Late Blight',
+  'Bacterial Spot',
+  'Leaf Mold',
+  'Target Spot',
+];
 
 function truncateLabel(text: string, max = 22): string {
   const clean = text.trim();
@@ -172,12 +231,11 @@ function syncOverlaySources(
   hub: { lat: number; lng: number },
   farms: FarmWithCoords[],
   selectedId: string | null,
-  boundary: RegionBoundaryData | null
+  boundary: RegionBoundaryData | null,
+  isDarkTerrain: boolean
 ) {
   if (!map.getStyle()) return;
 
-  // 1. Regional Jurisdiction Boundary Mask, Fill, Internal Petak Grid & Glowing Border
-  // Outer ring is CCW; reverse boundary ring (CW) for GeoJSON polygon hole spec
   const boundaryHole = boundary ? [...boundary.ring].reverse() : null;
 
   const maskGeoJson: GeoJSON.FeatureCollection = {
@@ -248,8 +306,8 @@ function syncOverlaySources(
       type: 'fill',
       source: 'pp-region-mask',
       paint: {
-        'fill-color': '#0E291F',
-        'fill-opacity': 0.12,
+        'fill-color': '#06130E',
+        'fill-opacity': isDarkTerrain ? 0.34 : 0.14,
       },
     });
   }
@@ -269,8 +327,8 @@ function syncOverlaySources(
       type: 'fill',
       source: 'pp-region-boundary',
       paint: {
-        'fill-color': '#1D9A5C',
-        'fill-opacity': 0.09,
+        'fill-color': isDarkTerrain ? '#26B976' : '#1D9A5C',
+        'fill-opacity': isDarkTerrain ? 0.24 : 0.12,
       },
     });
     map.addLayer({
@@ -278,10 +336,10 @@ function syncOverlaySources(
       type: 'line',
       source: 'pp-region-boundary',
       paint: {
-        'line-color': '#B8E986',
-        'line-width': 9,
-        'line-opacity': 0.55,
-        'line-blur': 2,
+        'line-color': '#7CF29C',
+        'line-width': isDarkTerrain ? 12 : 9,
+        'line-opacity': isDarkTerrain ? 0.58 : 0.45,
+        'line-blur': 5,
       },
     });
     map.addLayer({
@@ -289,10 +347,9 @@ function syncOverlaySources(
       type: 'line',
       source: 'pp-region-boundary',
       paint: {
-        'line-color': '#174C38',
-        'line-width': 3.5,
-        'line-opacity': 0.95,
-        'line-dasharray': [4, 2],
+        'line-color': isDarkTerrain ? '#EEFFF0' : '#174C38',
+        'line-width': isDarkTerrain ? 2.6 : 3.0,
+        'line-opacity': 0.96,
       },
     });
   }
@@ -309,15 +366,14 @@ function syncOverlaySources(
       type: 'line',
       source: 'pp-region-grid',
       paint: {
-        'line-color': '#174C38',
-        'line-width': 1.2,
-        'line-opacity': 0.28,
+        'line-color': isDarkTerrain ? '#C9FBD0' : '#174C38',
+        'line-width': 1.1,
+        'line-opacity': isDarkTerrain ? 0.26 : 0.22,
         'line-dasharray': [2, 3],
       },
     });
   }
 
-  // 2. Network Lines & Risk Glow Halos for Registered Farms
   const lineFeatures = farms.map((farm) => ({
     type: 'Feature' as const,
     properties: {
@@ -372,8 +428,8 @@ function syncOverlaySources(
       source: 'pp-farm-lines',
       paint: {
         'line-color': ['get', 'color'],
-        'line-width': ['case', ['==', ['get', 'selected'], 1], 2.6, 1.8],
-        'line-opacity': ['case', ['==', ['get', 'selected'], 1], 0.82, 0.5],
+        'line-width': ['case', ['==', ['get', 'selected'], 1], 2.4, 1.5],
+        'line-opacity': ['case', ['==', ['get', 'selected'], 1], 0.85, 0.45],
         'line-dasharray': [3, 2.5],
       },
     });
@@ -394,10 +450,10 @@ function syncOverlaySources(
       type: 'circle',
       source: 'pp-farm-halos',
       paint: {
-        'circle-radius': ['case', ['==', ['get', 'selected'], 1], 32, 22],
+        'circle-radius': ['case', ['==', ['get', 'selected'], 1], 36, 24],
         'circle-color': ['get', 'color'],
-        'circle-opacity': ['case', ['==', ['get', 'selected'], 1], 0.22, 0.14],
-        'circle-blur': 0.7,
+        'circle-opacity': ['case', ['==', ['get', 'selected'], 1], 0.34, 0.2],
+        'circle-blur': 0.72,
         'circle-pitch-alignment': 'map',
       },
     });
@@ -406,9 +462,9 @@ function syncOverlaySources(
       type: 'circle',
       source: 'pp-farm-halos',
       paint: {
-        'circle-radius': ['case', ['==', ['get', 'selected'], 1], 7, 5],
+        'circle-radius': ['case', ['==', ['get', 'selected'], 1], 7.5, 5.5],
         'circle-color': ['get', 'color'],
-        'circle-stroke-width': 2,
+        'circle-stroke-width': 2.2,
         'circle-stroke-color': '#ffffff',
         'circle-pitch-alignment': 'map',
       },
@@ -416,21 +472,107 @@ function syncOverlaySources(
   }
 }
 
+function CircularGaugeSvg({
+  percentage,
+  size = 96,
+  dark = true,
+}: {
+  percentage: number | null;
+  size?: number;
+  dark?: boolean;
+}) {
+  const clamped =
+    percentage === null ? 0 : Math.max(0, Math.min(100, Math.round(percentage)));
+  const r = 38;
+  const c = 2 * Math.PI * r;
+  const offset = c - (clamped / 100) * c;
+  const stroke =
+    percentage === null
+      ? dark
+        ? 'rgba(255,255,255,0.28)'
+        : '#CBD7CE'
+      : clamped >= 80
+        ? '#34D399'
+        : clamped >= 55
+          ? '#F59E0B'
+          : '#EF5350';
+
+  return (
+    <div
+      className="relative flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+    >
+      <svg
+        viewBox="0 0 96 96"
+        className="h-full w-full -rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx="48"
+          cy="48"
+          r={r}
+          fill="none"
+          stroke={dark ? 'rgba(255,255,255,0.14)' : '#E4ECE6'}
+          strokeWidth="7.5"
+        />
+        <circle
+          cx="48"
+          cy="48"
+          r={r}
+          fill="none"
+          stroke={stroke}
+          strokeWidth="7.5"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          className="transition-all duration-700 ease-out"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span
+          className={cn(
+            'font-display text-xl font-bold leading-none tabular-nums',
+            dark ? 'text-white' : 'text-[#102C20]'
+          )}
+        >
+          {percentage !== null ? `${clamped}%` : '—'}
+        </span>
+        <span
+          className={cn(
+            'mt-1 text-[9.5px] font-semibold',
+            dark ? 'text-emerald-200/80' : 'text-[#5E6D64]'
+          )}
+        >
+          {percentage !== null ? 'Sehat' : 'Siap Scan'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function RegionalFarmsMap3D({
   farms,
   regionScope,
   onOpenAlerts,
   onOpenCuration,
+  overview,
+  activeAlertsCount = 0,
+  variant = 'full',
 }: {
   farms: AdminFarmDirectoryItem[];
   regionScope: string;
   onOpenAlerts: () => void;
   onOpenCuration?: () => void;
+  overview?: AdminDashboardBundle['overview'];
+  activeAlertsCount?: number;
+  /** 'full' = Design #3 Satellite Intelligence 3D Terrain (/admin/map), 'overview' = Design #2 Swiss Luxury embedded map (/admin) */
+  variant?: 'full' | 'overview';
 }) {
+  const isOverview = variant === 'overview';
   const frameRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const standardStyleRef = useRef<StyleSpecification | string | null>(null);
+  const standardStyleRef = useRef<StyleSpecification | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const hubMarkerRef = useRef<maplibregl.Marker | null>(null);
   const rafOrbitRef = useRef<number | null>(null);
@@ -439,7 +581,7 @@ export function RegionalFarmsMap3D({
   const [isOrbiting, setIsOrbiting] = useState(false);
   const [is3DPitch, setIs3DPitch] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [baseLayer, setBaseLayer] = useState<MapBaseLayer>('standard');
+  const [baseLayer, setBaseLayer] = useState<MapBaseLayer>('satellite');
   const [layerMenuOpen, setLayerMenuOpen] = useState(false);
   const [showBoundary, setShowBoundary] = useState(true);
   const [showMarkers, setShowMarkers] = useState(true);
@@ -447,7 +589,7 @@ export function RegionalFarmsMap3D({
   const [riskFilter, setRiskFilter] = useState<
     'all' | AdminFarmDirectoryItem['riskLevel']
   >('all');
-  const [listDrawerOpen, setListDrawerOpen] = useState(false);
+  const [analysisPanelOpen, setAnalysisPanelOpen] = useState(true);
   const [detailModalFarm, setDetailModalFarm] =
     useState<FarmWithCoords | null>(null);
 
@@ -534,6 +676,66 @@ export function RegionalFarmsMap3D({
     return counts;
   }, [farmsWithCoords]);
 
+  const healthyPct = useMemo(() => {
+    if (overview && overview.totalDiagnoses > 0) {
+      return Math.round(
+        (overview.healthyDiagnoses / overview.totalDiagnoses) * 100
+      );
+    }
+    const scanned = riskCounts.sehat + riskCounts.waspada + riskCounts.kritis;
+    if (scanned > 0) return Math.round((riskCounts.sehat / scanned) * 100);
+    return null;
+  }, [overview, riskCounts]);
+
+  const diseaseBreakdown = useMemo(() => {
+    const total = overview?.totalDiagnoses ?? 0;
+    return DISEASE_STATUS_CLASSES.map((cls) => {
+      const entry = overview?.diseaseDistribution.find(
+        (d) => d.diseaseClass === cls
+      );
+      const count = entry?.count ?? 0;
+      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+      return {
+        cls,
+        label: DISEASE_SEMANTIC_META[cls].shortLabel,
+        color: DISEASE_SEMANTIC_META[cls].color,
+        count,
+        pct,
+      };
+    });
+  }, [overview]);
+
+  const miniBarHeights = useMemo(() => {
+    if (overview && overview.dailyTrend.length > 0) {
+      const slice = overview.dailyTrend.slice(-10);
+      const maxVal = Math.max(1, ...slice.map((d) => d.total));
+      return slice.map((d) => Math.max(18, Math.round((d.total / maxVal) * 100)));
+    }
+    const vals = [
+      riskCounts.sehat,
+      riskCounts.waspada,
+      riskCounts.kritis,
+      riskCounts.belum_dipindai,
+    ];
+    const maxV = Math.max(1, ...vals);
+    return vals.map((v) => (v > 0 ? Math.max(26, Math.round((v / maxV) * 100)) : 14));
+  }, [overview, riskCounts]);
+
+  const sparklinePath = useMemo(() => {
+    const pts = overview?.dailyTrend.slice(-7) ?? [];
+    if (pts.length < 2) {
+      return 'M 4 30 L 176 30';
+    }
+    const maxV = Math.max(1, ...pts.map((p) => p.total));
+    return pts
+      .map((p, idx) => {
+        const x = 4 + (idx / (pts.length - 1)) * 172;
+        const y = 32 - (p.total / maxV) * 24;
+        return `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+  }, [overview]);
+
   const stopOrbit = useCallback(() => {
     setIsOrbiting(false);
     if (rafOrbitRef.current !== null) {
@@ -550,11 +752,13 @@ export function RegionalFarmsMap3D({
 
       if (regionBoundary) {
         map.fitBounds(regionBoundary.bounds, {
-          padding: { top: 96, bottom: 185, left: 72, right: 72 },
-          maxZoom: 12.6,
-          pitch: 50,
-          bearing: -14,
-          duration: 900,
+          padding: isOverview
+            ? { top: 44, bottom: 44, left: 60, right: 240 }
+            : { top: 90, bottom: 168, left: 72, right: 280 },
+          maxZoom: isOverview ? 12.1 : 12.4,
+          pitch: 62,
+          bearing: -18,
+          duration: 950,
         });
         setIs3DPitch(true);
         return;
@@ -564,24 +768,8 @@ export function RegionalFarmsMap3D({
         map.flyTo({
           center: [regionCenter.lng, regionCenter.lat],
           zoom: regionCenter.zoom,
-          pitch: 56,
-          bearing: -16,
-          duration: 950,
-        });
-        setIs3DPitch(true);
-        return;
-      }
-
-      if (targetFarms.length === 1) {
-        const only = targetFarms[0];
-        if (!only) return;
-        const midLng = (regionCenter.lng + only.lng) / 2;
-        const midLat = (regionCenter.lat + only.lat) / 2;
-        map.flyTo({
-          center: [midLng, midLat],
-          zoom: Math.max(regionCenter.zoom, 13.1),
-          pitch: 58,
-          bearing: -16,
+          pitch: 62,
+          bearing: -18,
           duration: 950,
         });
         setIs3DPitch(true);
@@ -594,15 +782,17 @@ export function RegionalFarmsMap3D({
       }
       targetFarms.forEach((f) => bounds.extend([f.lng, f.lat]));
       map.fitBounds(bounds, {
-        padding: { top: 96, bottom: 185, left: 64, right: 64 },
-        maxZoom: 14.2,
-        pitch: 56,
-        bearing: -16,
+        padding: isOverview
+          ? { top: 48, bottom: 48, left: 60, right: 220 }
+          : { top: 96, bottom: 175, left: 64, right: 260 },
+        maxZoom: 13.8,
+        pitch: 62,
+        bearing: -18,
         duration: 950,
       });
       setIs3DPitch(true);
     },
-    [regionBoundary, regionCenter, regionScope, stopOrbit]
+    [isOverview, regionBoundary, regionCenter, regionScope, stopOrbit]
   );
 
   const focusFarm3D = useCallback(
@@ -611,76 +801,53 @@ export function RegionalFarmsMap3D({
       if (!map) return;
       stopOrbit();
       setSelectedFarmId(farm.id);
-      setListDrawerOpen(false);
       setIs3DPitch(true);
       map.flyTo({
         center: [farm.lng, farm.lat],
-        zoom: 15.4,
-        pitch: 64,
-        bearing: 22,
+        zoom: 14.8,
+        pitch: 66,
+        bearing: 20,
         duration: 1100,
       });
     },
     [stopOrbit]
   );
 
-  // Initialize MapLibre GL once with pre-verified keyless 3D vector style
+  // Initialize MapLibre GL immediately on Real 3D Satellite Terrain (Esri World Imagery + AWS Terrarium DEM)
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) return;
 
-    let cancelled = false;
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
-
-    void resolveVerifiedMapStyle(controller.signal).then((verifiedStyle) => {
-      window.clearTimeout(timeoutId);
-      if (cancelled || !containerRef.current || mapRef.current) return;
-      standardStyleRef.current = verifiedStyle;
-
-      const map = new maplibregl.Map({
-        container: containerRef.current,
-        style: verifiedStyle,
-        center: [regionCenter.lng, regionCenter.lat],
-        zoom: Math.min(regionCenter.zoom, 11.8),
-        minZoom: 4,
-        pitch: 50,
-        bearing: -14,
-        maxPitch: 72,
-        attributionControl: false,
-      });
-
-      map.addControl(
-        new maplibregl.AttributionControl({ compact: true }),
-        'bottom-right'
-      );
-
-      const handleUserInteract = () => {
-        setIsOrbiting(false);
-      };
-      map.on('dragstart', handleUserInteract);
-      map.on('wheel', handleUserInteract);
-      map.on('touchstart', handleUserInteract);
-
-      map.on('load', () => {
-        if (!cancelled) {
-          setMapReady(true);
-        }
-      });
-
-      map.on('style.load', () => {
-        if (!cancelled) {
-          setMapReady(true);
-        }
-      });
-
-      mapRef.current = map;
+    const map = new maplibregl.Map({
+      container,
+      style: SATELLITE_3D_TERRAIN_STYLE,
+      center: [regionCenter.lng, regionCenter.lat],
+      zoom: Math.min(regionCenter.zoom, 11.9),
+      minZoom: 4,
+      pitch: 62,
+      bearing: -18,
+      maxPitch: 74,
+      attributionControl: false,
     });
 
+    map.addControl(
+      new maplibregl.AttributionControl({ compact: true }),
+      'bottom-right'
+    );
+
+    const handleUserInteract = () => {
+      setIsOrbiting(false);
+    };
+    map.on('dragstart', handleUserInteract);
+    map.on('wheel', handleUserInteract);
+    map.on('touchstart', handleUserInteract);
+
+    map.on('load', () => setMapReady(true));
+    map.on('style.load', () => setMapReady(true));
+
+    mapRef.current = map;
+
     return () => {
-      cancelled = true;
-      window.clearTimeout(timeoutId);
-      controller.abort();
       if (rafOrbitRef.current !== null) {
         window.cancelAnimationFrame(rafOrbitRef.current);
         rafOrbitRef.current = null;
@@ -689,41 +856,48 @@ export function RegionalFarmsMap3D({
       markersRef.current = [];
       hubMarkerRef.current?.remove();
       hubMarkerRef.current = null;
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
+      map.remove();
+      mapRef.current = null;
       setMapReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Frame the Dinas Pertanian's configured regional boundary on initial load & region change,
-  // while keeping zoom-out & panning unrestricted so petugas can inspect surrounding regions freely.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-
     map.setMaxBounds(null);
     map.setMinZoom(4);
     fitAllFarms(visibleFarmsRef.current);
   }, [mapReady, regionScope, regionBoundary, fitAllFarms]);
 
-  // Switch between verified Standard 3D Vector, Esri Satellite Imagery, and Esri Topo styles
-  const handleBaseLayerChange = useCallback((nextLayer: MapBaseLayer) => {
+  const handleBaseLayerChange = useCallback(async (nextLayer: MapBaseLayer) => {
     setBaseLayer(nextLayer);
     const map = mapRef.current;
     if (!map) return;
-    const style =
-      nextLayer === 'satellite'
-        ? SATELLITE_RASTER_STYLE
-        : nextLayer === 'topo'
-          ? FALLBACK_RASTER_STYLE
-          : standardStyleRef.current ?? FALLBACK_RASTER_STYLE;
-    map.setStyle(style);
+
+    if (nextLayer === 'satellite') {
+      map.setStyle(SATELLITE_3D_TERRAIN_STYLE);
+      return;
+    }
+    if (nextLayer === 'topo') {
+      map.setStyle(TOPO_3D_TERRAIN_STYLE);
+      return;
+    }
+
+    if (!standardStyleRef.current) {
+      const controller = new AbortController();
+      const t = window.setTimeout(() => controller.abort(), 4500);
+      standardStyleRef.current = await resolveStandardVectorStyle(
+        controller.signal
+      );
+      window.clearTimeout(t);
+    }
+    if (mapRef.current) {
+      mapRef.current.setStyle(standardStyleRef.current);
+    }
   }, []);
 
-  // Track Fullscreen API state cleanly
   useEffect(() => {
     const onFsChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
@@ -742,11 +916,12 @@ export function RegionalFarmsMap3D({
     }
   };
 
-  // Keep GeoJSON overlay lines, boundary mask, glow halos, and HTML pill markers synced in real time
+  // Sync glowing emerald boundary, parcel lines, halos & luminous 3D pin markers
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
+    const isDarkTerrain = baseLayer === 'satellite';
     const applyOverlays = () => {
       try {
         syncOverlaySources(
@@ -754,10 +929,11 @@ export function RegionalFarmsMap3D({
           regionCenter,
           showMarkers ? visibleFarms : [],
           selectedFarmId,
-          showBoundary ? regionBoundary : null
+          showBoundary ? regionBoundary : null,
+          isDarkTerrain
         );
       } catch {
-        // Style may still be transitioning; retry once on next style/load event
+        // Style transitioning
       }
     };
 
@@ -765,115 +941,120 @@ export function RegionalFarmsMap3D({
     map.once('load', applyOverlays);
     map.once('styledata', applyOverlays);
 
-    // Clear old markers
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
     hubMarkerRef.current?.remove();
     hubMarkerRef.current = null;
 
-    // Regional Dinas Hub Anchor Marker (when viewing a specific region)
+    // Region Callout Badge floating over center (matches Image 7's dark glass "Lembang · X kebun")
     if (
       showBoundary &&
       regionScope.toLowerCase() !== ALL_REGIONS_LABEL.toLowerCase()
     ) {
       const hubEl = document.createElement('div');
-      hubEl.className = 'pp-map-hub-marker';
       hubEl.style.cssText = [
         'display:inline-flex',
-        'align-items:center',
-        'gap:6px',
-        'padding:5px 11px',
-        'border-radius:9999px',
-        'background:#174C38',
-        'color:#ECFDF3',
-        'border:2px solid #B8E986',
-        'box-shadow:0 8px 20px rgba(23,76,56,0.34)',
-        'font-size:11px',
-        'font-weight:700',
-        'letter-spacing:0.01em',
-        'white-space:nowrap',
+        'flex-direction:column',
+        'gap:2px',
+        'padding:7px 12px',
+        'border-radius:14px',
+        'background:rgba(11,26,20,0.88)',
+        'backdrop-filter:blur(10px)',
+        'color:#F4FBF6',
+        'border:1px solid rgba(184,233,134,0.38)',
+        'box-shadow:0 12px 28px rgba(0,0,0,0.42)',
         'pointer-events:none',
+        'white-space:nowrap',
       ].join(';');
 
-      const hubDot = document.createElement('span');
-      hubDot.style.cssText =
-        'width:7px;height:7px;border-radius:9999px;background:#B8E986;flex-shrink:0;';
-      const hubText = document.createElement('span');
-      hubText.textContent = `Posko Dinas · ${regionCenter.label.split(',')[0]}`;
-      hubEl.appendChild(hubDot);
-      hubEl.appendChild(hubText);
+      const hubTitle = document.createElement('span');
+      hubTitle.style.cssText = 'font-size:12px;font-weight:700;line-height:1.15;';
+      hubTitle.textContent = regionCenter.label.split(',')[0] ?? regionScope;
+
+      const hubSub = document.createElement('span');
+      hubSub.style.cssText =
+        'display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:#B8E986;font-weight:600;';
+      const dot = document.createElement('span');
+      dot.style.cssText =
+        'width:6px;height:6px;border-radius:9999px;background:#34D399;box-shadow:0 0 8px #34D399;';
+      const countText = document.createElement('span');
+      countText.textContent = `${farmsWithCoords.length} kebun terpantau`;
+      hubSub.appendChild(dot);
+      hubSub.appendChild(countText);
+
+      hubEl.appendChild(hubTitle);
+      hubEl.appendChild(hubSub);
 
       hubMarkerRef.current = new maplibregl.Marker({
         element: hubEl,
         anchor: 'bottom',
-        offset: [0, -6],
+        offset: [0, -14],
       })
         .setLngLat([regionCenter.lng, regionCenter.lat])
         .addTo(map);
     }
 
-    // Interactive Numbered Pill Markers per Farm
+    // Luminous 3D Pin Markers per Farm
     if (showMarkers) {
       visibleFarms.forEach((farm) => {
-      const isSelected = farm.id === selectedFarmId;
-      const risk = RISK_STYLE[farm.riskLevel];
+        const isSelected = farm.id === selectedFarmId;
+        const risk = RISK_STYLE[farm.riskLevel];
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.setAttribute(
-        'aria-label',
-        `Kebun #${farm.unitNumber} ${farm.name} (${risk.shortLabel})`
-      );
-      btn.style.cssText = [
-        'display:inline-flex',
-        'align-items:center',
-        'gap:6px',
-        'padding:6px 12px',
-        'border-radius:9999px',
-        'cursor:pointer',
-        'font-family:inherit',
-        'font-size:11.5px',
-        'line-height:1.1',
-        'white-space:nowrap',
-        'transition:transform 0.16s ease, box-shadow 0.16s ease',
-        isSelected
-          ? 'background:#E4F8C4;color:#174C38;font-weight:700;border:2px solid #174C38;box-shadow:0 8px 24px rgba(23,76,56,0.32),0 0 0 4px rgba(184,233,134,0.45);transform:scale(1.06);z-index:20;'
-          : 'background:rgba(255,255,255,0.96);color:#18231D;font-weight:600;border:1.5px solid #C8D6CB;box-shadow:0 6px 18px rgba(24,35,29,0.16);',
-      ].join(';');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute(
+          'aria-label',
+          `Kebun #${farm.unitNumber} ${farm.name} (${risk.shortLabel})`
+        );
+        btn.style.cssText = [
+          'display:inline-flex',
+          'align-items:center',
+          'gap:6px',
+          'padding:5px 11px',
+          'border-radius:9999px',
+          'cursor:pointer',
+          'font-family:inherit',
+          'font-size:11px',
+          'line-height:1.1',
+          'white-space:nowrap',
+          'transition:transform 0.16s ease, box-shadow 0.16s ease',
+          isSelected
+            ? `background:rgba(12,30,22,0.92);color:#FFFFFF;font-weight:700;border:1.5px solid #B8E986;box-shadow:0 10px 26px rgba(0,0,0,0.45),0 0 0 4px ${risk.glowColor};transform:scale(1.06);`
+            : 'background:rgba(12,28,22,0.8);color:#ECF7F0;font-weight:600;border:1px solid rgba(255,255,255,0.24);box-shadow:0 6px 18px rgba(0,0,0,0.34);',
+        ].join(';');
 
-      const dot = document.createElement('span');
-      dot.style.cssText = `width:8px;height:8px;border-radius:9999px;background:${risk.color};flex-shrink:0;box-shadow:0 0 0 2px rgba(255,255,255,0.85);`;
+        const dot = document.createElement('span');
+        dot.style.cssText = `width:8px;height:8px;border-radius:9999px;background:${risk.color};flex-shrink:0;box-shadow:0 0 10px ${risk.color};`;
 
-      const label = document.createElement('span');
-      label.textContent = `#${farm.unitNumber} ${truncateLabel(farm.name, 20)}`;
+        const label = document.createElement('span');
+        label.textContent = `#${farm.unitNumber} ${truncateLabel(farm.name, 18)}`;
 
-      btn.appendChild(dot);
-      btn.appendChild(label);
+        btn.appendChild(dot);
+        btn.appendChild(label);
 
-      btn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        setSelectedFarmId(farm.id);
-        setListDrawerOpen(false);
-        stopOrbit();
-        map.easeTo({
-          center: [farm.lng, farm.lat],
-          duration: 650,
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          setSelectedFarmId(farm.id);
+          stopOrbit();
+          map.easeTo({
+            center: [farm.lng, farm.lat],
+            duration: 650,
+          });
         });
-      });
 
-      const marker = new maplibregl.Marker({
-        element: btn,
-        anchor: 'bottom',
-        offset: [0, -10],
-      })
-        .setLngLat([farm.lng, farm.lat])
-        .addTo(map);
+        const marker = new maplibregl.Marker({
+          element: btn,
+          anchor: 'bottom',
+          offset: [0, -10],
+        })
+          .setLngLat([farm.lng, farm.lat])
+          .addTo(map);
 
-      if (isSelected) {
-        marker.getElement().style.zIndex = '25';
-      }
+        if (isSelected) {
+          marker.getElement().style.zIndex = '25';
+        }
 
-      markersRef.current.push(marker);
+        markersRef.current.push(marker);
       });
     }
 
@@ -884,6 +1065,7 @@ export function RegionalFarmsMap3D({
   }, [
     mapReady,
     visibleFarms,
+    farmsWithCoords.length,
     selectedFarmId,
     regionCenter,
     regionScope,
@@ -894,7 +1076,6 @@ export function RegionalFarmsMap3D({
     stopOrbit,
   ]);
 
-  // Continuous 360-degree 3D Orbit loop ("Putar 3D")
   useEffect(() => {
     const map = mapRef.current;
     if (!isOrbiting || !map) {
@@ -905,8 +1086,8 @@ export function RegionalFarmsMap3D({
       return;
     }
 
-    if (map.getPitch() < 42) {
-      map.easeTo({ pitch: 58, duration: 500 });
+    if (map.getPitch() < 46) {
+      map.easeTo({ pitch: 62, duration: 500 });
       setIs3DPitch(true);
     }
 
@@ -914,13 +1095,11 @@ export function RegionalFarmsMap3D({
     const tick = (now: number) => {
       const dt = Math.min(now - lastTime, 50);
       lastTime = now;
-      const currentBearing = map.getBearing();
-      map.setBearing(currentBearing + dt * 0.012);
+      map.setBearing(map.getBearing() + dt * 0.011);
       rafOrbitRef.current = window.requestAnimationFrame(tick);
     };
 
     rafOrbitRef.current = window.requestAnimationFrame(tick);
-
     return () => {
       if (rafOrbitRef.current !== null) {
         window.cancelAnimationFrame(rafOrbitRef.current);
@@ -936,165 +1115,284 @@ export function RegionalFarmsMap3D({
     map.easeTo({ zoom: map.getZoom() + delta, duration: 280 });
   };
 
-  const handleToggle3DPitch = () => {
+  const handleSet2D3D = (want3D: boolean) => {
     const map = mapRef.current;
     if (!map) return;
     stopOrbit();
-    const next3D = !is3DPitch;
-    setIs3DPitch(next3D);
+    setIs3DPitch(want3D);
     map.easeTo({
-      pitch: next3D ? 58 : 0,
-      bearing: next3D ? -16 : 0,
+      pitch: want3D ? 62 : 0,
+      bearing: want3D ? -18 : 0,
       duration: 550,
     });
   };
 
-  const totalScannedFarms =
-    riskCounts.sehat + riskCounts.waspada + riskCounts.kritis;
-  const regionalHealthyPct =
-    totalScannedFarms > 0
-      ? Math.round((riskCounts.sehat / totalScannedFarms) * 100)
-      : null;
-
-  return (
-    <div className="w-full">
-      {/* Main Interactive Full-Viewport 3D Geospatial Center */}
+  /* ==========================================================================
+   * VARIANT 1: EMBEDDED SWISS LUXURY GIS MAP FOR /admin OVERVIEW (Design #2)
+   * ======================================================================== */
+  if (isOverview) {
+    return (
       <div
         ref={frameRef}
-        className="relative h-[calc(100dvh-10.75rem)] min-h-[520px] lg:h-[calc(100dvh-5.75rem)] w-full overflow-hidden rounded-[24px] border border-[#DCE5DA] bg-[#E8EFE9] shadow-[0_18px_48px_rgba(23,76,56,0.10)]"
+        className="relative h-[380px] sm:h-[430px] w-full overflow-hidden rounded-[26px] border border-white/90 bg-[#0E241C] shadow-[0_22px_54px_-18px_rgba(16,44,32,0.26)]"
       >
-        {/* MapLibre GL WebGL Canvas */}
         <div ref={containerRef} className="h-full w-full" />
 
-        {/* Loading Veil */}
+        {/* Subtle photographic vignette for luxury depth */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_58%,rgba(7,20,15,0.34)_100%)]"
+        />
+
         {!mapReady && (
-          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-[#EEF4EE]/90 backdrop-blur-xs">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#174C38]/25 border-t-[#174C38]" />
-            <p className="text-xs font-semibold text-[#174C38]">
-              Memuat Peta 3D Wilayah {regionScope}...
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-[#0F261E]/85 backdrop-blur-xs">
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#B8E986]/30 border-t-[#B8E986]" />
+            <p className="text-xs font-semibold text-emerald-100">
+              Memuat Peta Satelit 3D {regionScope}...
             </p>
           </div>
         )}
 
-        {/* TOP HUD BAR: Jurisdiction + Search + Risk Filter (left) and Geospatial Controls (right) */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2 max-w-full">
+        {/* Left Floating White Zoom Controls (exact Swiss Luxury GIS layout) */}
+        <div className="absolute bottom-5 left-4 z-20 flex flex-col gap-2">
+          <div className="flex flex-col overflow-hidden rounded-2xl border border-white/90 bg-white/92 shadow-[0_10px_28px_rgba(10,28,21,0.22)] backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => handleZoom(1)}
+              aria-label="Perbesar peta"
+              className="flex h-9 w-9 items-center justify-center border-b border-[#E5ECE6] text-[#102C20] hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleZoom(-1)}
+              aria-label="Perkecil peta"
+              className="flex h-9 w-9 items-center justify-center text-[#102C20] hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => fitAllFarms(visibleFarms)}
+            title="Pusatkan peta wilayah"
+            aria-label="Pusatkan peta wilayah"
+            className="flex h-9 w-9 items-center justify-center rounded-2xl border border-white/90 bg-white/92 text-[#174C38] shadow-[0_10px_28px_rgba(10,28,21,0.22)] backdrop-blur-md hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+          >
+            <Crosshair className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Top-Left Compact 3D Satellite Badge */}
+        <div className="absolute left-4 top-4 z-20 flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#0B1E17]/75 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md shadow-md">
+            <span className="h-2 w-2 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399]" />
+            Satelit 3D · {regionScope}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsOrbiting((p) => !p)}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur-md transition-colors cursor-pointer',
+              isOrbiting
+                ? 'border-[#B8E986]/50 bg-[#174C38] text-[#B8E986]'
+                : 'border-white/20 bg-[#0B1E17]/70 text-white/90 hover:bg-[#0B1E17]/90'
+            )}
+          >
+            <Rotate3d className={cn('h-3.5 w-3.5', isOrbiting && 'animate-spin')} />
+            <span className="hidden sm:inline">{isOrbiting ? 'Stop' : 'Orbit'}</span>
+          </button>
+        </div>
+
+        {/* Right Docked White Frosted "Ringkasan Wilayah" Card (exact Image 7 Swiss Luxury GIS) */}
+        <div className="hidden md:flex absolute bottom-4 right-4 top-4 z-20 w-[232px] flex-col justify-between rounded-[22px] border border-white/90 bg-white/92 p-4 shadow-[0_20px_48px_rgba(10,28,21,0.28)] backdrop-blur-xl">
+          <div>
+            <p className="font-display text-sm font-bold tracking-tight text-[#102C20]">
+              Ringkasan Wilayah
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#66766D] truncate">
+              {regionScope}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 my-2">
+            <CircularGaugeSvg percentage={healthyPct} size={86} dark={false} />
+            <div className="min-w-0">
+              <p className="font-display text-sm font-bold text-[#102C20]">
+                {healthyPct === null
+                  ? 'Siap Pantau'
+                  : healthyPct >= 80
+                    ? 'Sehat'
+                    : healthyPct >= 55
+                      ? 'Waspada'
+                      : 'Kritis'}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[#66766D]">
+                {overview && overview.totalDiagnoses > 0
+                  ? `${overview.healthyDiagnoses}/${overview.totalDiagnoses} daun sehat`
+                  : `${farmsWithCoords.length} kebun aktif`}
+              </p>
+            </div>
+          </div>
+
+          {/* Crisp Mini Emerald Vertical Bar Sparkline */}
+          <div className="space-y-1.5">
+            <div className="flex h-14 items-end gap-1.5 px-0.5">
+              {miniBarHeights.map((h, i) => (
+                <div
+                  key={i}
+                  className="flex-1 rounded-t-md transition-all duration-500"
+                  style={{
+                    height: `${h}%`,
+                    background:
+                      i % 2 === 0
+                        ? 'linear-gradient(180deg, #229B69 0%, #174C38 100%)'
+                        : 'linear-gradient(180deg, #86D9A5 0%, #3BB27D 100%)',
+                  }}
+                />
+              ))}
+            </div>
+            <div className="flex items-center justify-between text-[10px] font-medium text-[#718078]">
+              <span>Kritis: {riskCounts.kritis}</span>
+              <span>Waspada: {riskCounts.waspada}</span>
+              <span>Sehat: {riskCounts.sehat}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ==========================================================================
+   * VARIANT 2: FULL SATELLITE INTELLIGENCE 3D TERRAIN EXPERIENCE (/admin/map - Design #3)
+   * ======================================================================== */
+  return (
+    <div className="w-full">
+      <div
+        ref={frameRef}
+        className="relative h-[calc(100dvh-10.5rem)] min-h-[560px] lg:h-[calc(100dvh-5.5rem)] w-full overflow-hidden rounded-[26px] border border-[#1E3B2E] bg-[#0B1C16] shadow-[0_24px_60px_-14px_rgba(9,24,18,0.45)]"
+      >
+        {/* MapLibre GL 3D Satellite Terrain Canvas */}
+        <div ref={containerRef} className="h-full w-full" />
+
+        {/* Subtle Atmospheric Dark Vignette around edges for HUD legibility */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_56%,rgba(5,16,12,0.48)_100%)]"
+        />
+
+        {/* Loading Veil */}
+        {!mapReady && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-[#0A1B15]/90 backdrop-blur-sm">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#B8E986]/25 border-t-[#34D399]" />
+            <p className="text-xs font-semibold text-emerald-100">
+              Memuat Satelit 3D &amp; Elevasi Pegunungan {regionScope}...
+            </p>
+          </div>
+        )}
+
+        {/* TOP BAR HUD: Search (center-left) + 2D|3D Pill, Layer Switcher, Orbit, Reset, Fullscreen (right) */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2 sm:inset-x-4 sm:top-4">
+          {/* Left: Region Satellite Pill + Search */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => fitAllFarms(visibleFarms)}
-              title="Pusatkan kembali ke batas wilayah kerja"
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-[#174C38]/25 bg-[#174C38] px-3 py-2 text-[11px] font-bold text-[#ECFDF3] shadow-[0_8px_24px_rgba(23,76,56,0.22)] hover:bg-[#123D2D] transition-colors cursor-pointer"
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-[#0A1D16]/82 px-3.5 text-xs font-bold text-white shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl hover:bg-[#102D22] transition-colors cursor-pointer"
             >
-              <MapPin className="h-3.5 w-3.5 text-[#B8E986] shrink-0" />
-              <span>Batas Wilayah: {regionScope}</span>
+              <span className="h-2 w-2 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399]" />
+              <span className="max-w-[175px] truncate">{regionScope}</span>
             </button>
 
-            {/* Geographic Farm Search */}
-            <div className="relative w-44 sm:w-52">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6E7E74]" />
+            <div className="relative w-44 sm:w-56">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-200/70" />
               <input
                 type="search"
                 value={mapSearch}
                 onChange={(e) => setMapSearch(e.target.value)}
-                placeholder="Cari kebun / desa..."
-                aria-label="Cari kebun pada peta 3D"
-                className="h-9 w-full rounded-2xl border border-[#DCE5DA] bg-white/95 pl-8 pr-3 text-[11.5px] text-[#18231D] shadow-[0_8px_24px_rgba(24,35,29,0.10)] backdrop-blur-md focus:border-[#174C38] focus:outline-none"
+                placeholder="Cari lokasi atau kebun..."
+                aria-label="Cari kebun pada peta satelit 3D"
+                className="h-9 w-full rounded-full border border-white/15 bg-[#0A1D16]/80 pl-8.5 pr-3 text-xs text-white placeholder:text-emerald-100/55 shadow-[0_10px_28px_rgba(0,0,0,0.35)] backdrop-blur-xl focus:border-[#34D399] focus:outline-none"
               />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#DCE5DA] bg-white/94 px-2 py-1.5 shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md">
-              {(
-                [
-                  { id: 'kritis', label: 'Kritis', dot: '#D94B4B' },
-                  { id: 'waspada', label: 'Waspada', dot: '#E6A23C' },
-                  { id: 'sehat', label: 'Sehat', dot: '#229B69' },
-                  { id: 'belum_dipindai', label: 'Belum Scan', dot: '#8B9690' },
-                ] as const
-              ).map((item) => {
-                const active = riskFilter === item.id;
-                const count = riskCounts[item.id];
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() =>
-                      setRiskFilter((prev) => (prev === item.id ? 'all' : item.id))
-                    }
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
-                      active
-                        ? 'bg-[#174C38] text-white'
-                        : 'text-[#314038] hover:bg-[#EAF4EE]'
-                    )}
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm shrink-0"
-                      style={{ backgroundColor: item.dot }}
-                    />
-                    <span>{item.label}</span>
-                    <span
-                      className={cn(
-                        'text-[10px] tabular-nums',
-                        active ? 'text-[#B8E986]' : 'text-[#6E7E74]'
-                      )}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
             </div>
           </div>
 
+          {/* Right: 2D | 3D Toggle + Layer Switcher + Orbit + Reset + Analysis Toggle + Fullscreen */}
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-            {/* Layer Selector Popover Trigger */}
+            {/* Segmented 2D | 3D Pill (Design #3 signature control) */}
+            <div className="inline-flex h-9 items-center rounded-full border border-white/15 bg-[#0A1D16]/82 p-1 shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl">
+              <button
+                type="button"
+                onClick={() => handleSet2D3D(false)}
+                className={cn(
+                  'h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors cursor-pointer',
+                  !is3DPitch
+                    ? 'bg-[#229B69] text-white shadow-sm'
+                    : 'text-emerald-100/70 hover:text-white'
+                )}
+              >
+                2D
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSet2D3D(true)}
+                className={cn(
+                  'h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors cursor-pointer',
+                  is3DPitch
+                    ? 'bg-[#229B69] text-white shadow-sm'
+                    : 'text-emerald-100/70 hover:text-white'
+                )}
+              >
+                3D
+              </button>
+            </div>
+
+            {/* Layer Selector */}
             <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setLayerMenuOpen((prev) => !prev);
-                  setListDrawerOpen(false);
-                }}
+                onClick={() => setLayerMenuOpen((p) => !p)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
+                  'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl transition-colors cursor-pointer',
                   layerMenuOpen
-                    ? 'border-[#174C38] bg-[#174C38] text-white'
-                    : 'border-[#DCE5DA] bg-white/95 text-[#18231D] hover:bg-[#EAF4EE]'
+                    ? 'border-[#34D399] bg-[#174C38] text-white'
+                    : 'border-white/15 bg-[#0A1D16]/82 text-white hover:bg-[#123126]'
                 )}
               >
-                <Layers className="h-3.5 w-3.5" />
+                <Layers className="h-3.5 w-3.5 text-[#B8E986]" />
                 <span>
                   {baseLayer === 'satellite'
-                    ? 'Satelit'
+                    ? 'Satelit 3D'
                     : baseLayer === 'topo'
                       ? 'Topografi'
-                      : 'Peta 3D'}
+                      : 'Standar'}
                 </span>
               </button>
 
               {layerMenuOpen && (
-                <div className="absolute right-0 top-11 z-40 w-60 rounded-2xl border border-[#DCE5DA] bg-white/97 p-3 shadow-[0_18px_40px_rgba(24,35,29,0.18)] backdrop-blur-md space-y-3">
+                <div className="absolute right-0 top-11 z-40 w-60 rounded-2xl border border-white/15 bg-[#0B1F18]/94 p-3.5 text-white shadow-[0_20px_48px_rgba(0,0,0,0.5)] backdrop-blur-xl space-y-3">
                   <div>
-                    <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#66766D]">
-                      Peta Dasar
+                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200/70">
+                      Citra Peta 3D
                     </p>
                     <div className="grid grid-cols-3 gap-1">
                       {(
                         [
-                          { id: 'standard', label: 'Standar' },
                           { id: 'satellite', label: 'Satelit' },
                           { id: 'topo', label: 'Topo' },
+                          { id: 'standard', label: 'Standar' },
                         ] as const
                       ).map((opt) => (
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => handleBaseLayerChange(opt.id)}
+                          onClick={() => void handleBaseLayerChange(opt.id)}
                           className={cn(
                             'rounded-xl py-1.5 text-[11px] font-semibold transition-colors cursor-pointer',
                             baseLayer === opt.id
-                              ? 'bg-[#174C38] text-white'
-                              : 'bg-[#F4F7F4] text-[#4E5E55] hover:bg-[#EAF4EE]'
+                              ? 'bg-[#229B69] text-white'
+                              : 'bg-white/8 text-emerald-100/80 hover:bg-white/14'
                           )}
                         >
                           {opt.label}
@@ -1102,27 +1400,26 @@ export function RegionalFarmsMap3D({
                       ))}
                     </div>
                   </div>
-
-                  <div className="border-t border-[#E6EAE4] pt-2.5 space-y-2">
-                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#66766D]">
+                  <div className="border-t border-white/12 pt-2.5 space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/70">
                       Lapisan Spasial
                     </p>
-                    <label className="flex items-center justify-between text-xs text-[#18231D] cursor-pointer">
-                      <span>Batas Wilayah Dinas</span>
+                    <label className="flex items-center justify-between text-xs text-emerald-50 cursor-pointer">
+                      <span>Batas Wilayah Hijau</span>
                       <input
                         type="checkbox"
                         checked={showBoundary}
                         onChange={(e) => setShowBoundary(e.target.checked)}
-                        className="h-4 w-4 accent-[#174C38]"
+                        className="h-4 w-4 accent-[#229B69]"
                       />
                     </label>
-                    <label className="flex items-center justify-between text-xs text-[#18231D] cursor-pointer">
-                      <span>Marker Lokasi Kebun</span>
+                    <label className="flex items-center justify-between text-xs text-emerald-50 cursor-pointer">
+                      <span>Pin Lokasi Kebun</span>
                       <input
                         type="checkbox"
                         checked={showMarkers}
                         onChange={(e) => setShowMarkers(e.target.checked)}
-                        className="h-4 w-4 accent-[#174C38]"
+                        className="h-4 w-4 accent-[#229B69]"
                       />
                     </label>
                   </div>
@@ -1132,53 +1429,50 @@ export function RegionalFarmsMap3D({
 
             <button
               type="button"
-              onClick={() => setIsOrbiting((prev) => !prev)}
+              onClick={() => setIsOrbiting((p) => !p)}
+              title="Putar kamera 3D otomatis"
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
+                'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl transition-colors cursor-pointer',
                 isOrbiting
-                  ? 'border-[#174C38] bg-[#174C38] text-[#B8E986]'
-                  : 'border-[#DCE5DA] bg-white/95 text-[#18231D] hover:bg-[#EAF4EE]'
+                  ? 'border-[#B8E986]/50 bg-[#174C38] text-[#B8E986]'
+                  : 'border-white/15 bg-[#0A1D16]/82 text-white hover:bg-[#123126]'
               )}
             >
-              <Rotate3d
-                className={cn('h-3.5 w-3.5', isOrbiting && 'animate-spin')}
-              />
-              <span>{isOrbiting ? 'Stop 3D' : 'Putar 3D'}</span>
+              <Rotate3d className={cn('h-3.5 w-3.5', isOrbiting && 'animate-spin')} />
+              <span className="hidden sm:inline">{isOrbiting ? 'Stop' : 'Putar 3D'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => fitAllFarms(visibleFarms)}
-              title="Reset sudut kamera ke seluruh wilayah"
-              aria-label="Reset sudut kamera"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE5DA] bg-white/95 text-[#18231D] shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+              title="Reset sudut pandang wilayah"
+              aria-label="Reset sudut pandang"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#0A1D16]/82 text-white shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl hover:bg-[#123126] transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                setListDrawerOpen((prev) => !prev);
-                setLayerMenuOpen(false);
-              }}
+              onClick={() => setAnalysisPanelOpen((p) => !p)}
+              title="Tampilkan / sembunyikan Analisis Wilayah"
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md transition-all cursor-pointer',
-                listDrawerOpen
-                  ? 'border-[#174C38] bg-[#174C38] text-white'
-                  : 'border-[#DCE5DA] bg-white/95 text-[#18231D] hover:bg-[#EAF4EE]'
+                'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl transition-colors cursor-pointer',
+                analysisPanelOpen
+                  ? 'border-[#34D399]/60 bg-[#174C38] text-white'
+                  : 'border-white/15 bg-[#0A1D16]/82 text-white hover:bg-[#123126]'
               )}
             >
-              <Sprout className="h-3.5 w-3.5" />
-              <span>Intelijen ({visibleFarms.length})</span>
+              <Activity className="h-3.5 w-3.5 text-[#B8E986]" />
+              <span className="hidden md:inline">Analisis</span>
             </button>
 
             <button
               type="button"
               onClick={handleToggleFullscreen}
-              title={isFullscreen ? 'Keluar layar penuh' : 'Mode layar penuh'}
+              title={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
               aria-label="Toggle layar penuh"
-              className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE5DA] bg-white/95 text-[#18231D] shadow-[0_8px_24px_rgba(24,35,29,0.12)] backdrop-blur-md hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+              className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#0A1D16]/82 text-white shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl hover:bg-[#123126] transition-colors cursor-pointer"
             >
               {isFullscreen ? (
                 <Minimize2 className="h-3.5 w-3.5" />
@@ -1189,272 +1483,355 @@ export function RegionalFarmsMap3D({
           </div>
         </div>
 
-        {/* TOP-RIGHT FLOATING REGIONAL INTELLIGENCE PANEL */}
-        {listDrawerOpen && (
-          <div className="absolute right-3 top-28 z-30 w-80 max-h-[68%] overflow-y-auto rounded-[22px] border border-[#DCE5DA] bg-white/97 p-3.5 shadow-[0_18px_42px_rgba(24,35,29,0.18)] backdrop-blur-md sm:right-4 sm:top-16 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold text-[#18231D]">
-                  Intelijen Wilayah
+        {/* TOP-LEFT FLOATING DARK-GLASS TELEMETRY CARD (Design #3 Left Card) */}
+        <div className="hidden sm:block absolute left-4 top-16 z-20 w-[212px] rounded-2xl border border-white/14 bg-[#0A1B15]/78 p-3.5 text-white shadow-[0_18px_42px_rgba(0,0,0,0.42)] backdrop-blur-xl space-y-2.5">
+          <div className="border-b border-white/10 pb-2">
+            <p className="text-xs font-bold leading-snug text-white truncate">
+              {regionScope}
+            </p>
+            <p className="text-[10px] text-emerald-200/75">
+              Monitoring Geospasial 3D
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-500/18 text-[#6EE7B7]">
+                <Sprout className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold leading-none tabular-nums">
+                  {farmsWithCoords.length}
                 </p>
-                <p className="text-[10.5px] text-[#66766D]">{regionScope}</p>
+                <p className="text-[10px] text-emerald-100/70">Kebun Terdaftar</p>
               </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-400/18 text-[#34D399]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold leading-none tabular-nums">
+                  {healthyPct !== null ? `${healthyPct}%` : 'Belum Scan'}
+                </p>
+                <p className="text-[10px] text-emerald-100/70">Indeks Sehat</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-red-500/20 text-[#FCA5A5]">
+                <ShieldAlert className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold leading-none tabular-nums">
+                  {activeAlertsCount}
+                </p>
+                <p className="text-[10px] text-emerald-100/70">Peringatan Aktif</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Risk Filter Chips */}
+          <div className="grid grid-cols-2 gap-1 border-t border-white/10 pt-2">
+            {(
+              [
+                { id: 'kritis', label: 'Kritis', dot: '#EF5350' },
+                { id: 'waspada', label: 'Waspada', dot: '#F59E0B' },
+                { id: 'sehat', label: 'Sehat', dot: '#22C57E' },
+                { id: 'belum_dipindai', label: 'Belum', dot: '#8CE2B2' },
+              ] as const
+            ).map((chip) => {
+              const active = riskFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() =>
+                    setRiskFilter((p) => (p === chip.id ? 'all' : chip.id))
+                  }
+                  className={cn(
+                    'flex items-center justify-between rounded-lg px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer',
+                    active
+                      ? 'bg-[#229B69] text-white'
+                      : 'bg-white/6 text-emerald-100/80 hover:bg-white/12'
+                  )}
+                >
+                  <span className="flex items-center gap-1">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: chip.dot }}
+                    />
+                    {chip.label}
+                  </span>
+                  <span className="tabular-nums">{riskCounts[chip.id]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* RIGHT FLOATING DARK-GLASS "ANALISIS WILAYAH" PANEL (Design #3 Signature Panel) */}
+        {analysisPanelOpen && (
+          <div className="hidden lg:flex absolute right-4 top-16 bottom-12 z-20 w-[256px] flex-col rounded-[22px] border border-white/14 bg-[#0A1B15]/80 p-4 text-white shadow-[0_22px_50px_rgba(0,0,0,0.48)] backdrop-blur-xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center justify-between">
+              <p className="font-display text-sm font-bold tracking-tight text-white">
+                Analisis Wilayah
+              </p>
               <button
                 type="button"
-                onClick={() => setListDrawerOpen(false)}
-                className="rounded-lg p-1 text-[#6E7E74] hover:bg-[#F3F5F1] cursor-pointer"
-                aria-label="Tutup panel intelijen wilayah"
+                onClick={() => setAnalysisPanelOpen(false)}
+                className="rounded-lg p-1 text-emerald-200/70 hover:bg-white/10 hover:text-white cursor-pointer"
+                aria-label="Tutup panel analisis"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            {/* Regional Health Summary Strip */}
-            <div className="rounded-2xl border border-[#E4ECE5] bg-[#F7FAF7] p-3 space-y-2">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-[#5E6D64]">
-                  Rasio Kebun Sehat
-                </span>
-                <span className="font-bold text-[#174C38] tabular-nums">
-                  {regionalHealthyPct !== null
-                    ? `${regionalHealthyPct}%`
-                    : 'Belum dipindai'}
-                </span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E3EAE4]">
-                <div
-                  className="h-full rounded-full bg-[#229B69] transition-all duration-500"
-                  style={{ width: `${regionalHealthyPct ?? 0}%` }}
+            {/* Glowing Emerald Circular Gauge */}
+            <div className="mt-3 flex flex-col items-center">
+              <CircularGaugeSvg percentage={healthyPct} size={104} dark />
+              {/* Mini Luminous Sparkline */}
+              <svg
+                viewBox="0 0 180 38"
+                className="mt-2 h-9 w-full overflow-visible"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="ppMapSpark" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#34D399" stopOpacity="0.45" />
+                    <stop offset="100%" stopColor="#34D399" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d={sparklinePath}
+                  fill="none"
+                  stroke="#34D399"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-              </div>
-              <div className="grid grid-cols-4 gap-1.5 pt-1 text-center">
-                <div className="rounded-xl bg-white py-1.5 border border-[#E6ECE7]">
-                  <p className="font-display text-xs font-bold text-[#229B69] tabular-nums">
-                    {riskCounts.sehat}
-                  </p>
-                  <p className="text-[9.5px] text-[#66766D]">Sehat</p>
-                </div>
-                <div className="rounded-xl bg-white py-1.5 border border-[#E6ECE7]">
-                  <p className="font-display text-xs font-bold text-[#E6A23C] tabular-nums">
-                    {riskCounts.waspada}
-                  </p>
-                  <p className="text-[9.5px] text-[#66766D]">Waspada</p>
-                </div>
-                <div className="rounded-xl bg-white py-1.5 border border-[#E6ECE7]">
-                  <p className="font-display text-xs font-bold text-[#D94B4B] tabular-nums">
-                    {riskCounts.kritis}
-                  </p>
-                  <p className="text-[9.5px] text-[#66766D]">Kritis</p>
-                </div>
-                <div className="rounded-xl bg-white py-1.5 border border-[#E6ECE7]">
-                  <p className="font-display text-xs font-bold text-[#66766D] tabular-nums">
-                    {riskCounts.belum_dipindai}
-                  </p>
-                  <p className="text-[9.5px] text-[#66766D]">Belum</p>
-                </div>
+              </svg>
+            </div>
+
+            {/* Status Penyakit Breakdown */}
+            <div className="mt-3 border-t border-white/10 pt-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-200/80">
+                Status Penyakit
+              </p>
+              <div className="mt-2 space-y-1.5">
+                {diseaseBreakdown.map((item) => (
+                  <div
+                    key={item.cls}
+                    className="flex items-center justify-between text-xs"
+                  >
+                    <span className="flex items-center gap-2 text-emerald-50/90 truncate">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: item.color,
+                          boxShadow: `0 0 8px ${item.color}`,
+                        }}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <span className="font-semibold tabular-nums text-emerald-100/85">
+                      {overview && overview.totalDiagnoses > 0
+                        ? `${item.pct}%`
+                        : `${item.count}`}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {visibleFarms.length === 0 ? (
-              <p className="px-2 py-4 text-center text-xs text-[#6E7E74]">
-                Belum ada kebun sesuai filter atau pencarian.
+            {/* Registered Farms Quick Jump List */}
+            <div className="mt-3 border-t border-white/10 pt-3 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-200/80">
+                Lokasi Kebun ({visibleFarms.length})
               </p>
-            ) : (
-              <div className="space-y-1">
-                {visibleFarms.map((farm) => {
-                  const active = farm.id === selectedFarmId;
-                  const risk = RISK_STYLE[farm.riskLevel];
-                  return (
-                    <button
-                      key={farm.id}
-                      type="button"
-                      onClick={() => focusFarm3D(farm)}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer',
-                        active
-                          ? 'bg-[#EAF4EE] text-[#174C38]'
-                          : 'hover:bg-[#F6F7F4] text-[#18231D]'
-                      )}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold">
-                          #{farm.unitNumber} {farm.name}
-                        </p>
-                        <p className="truncate text-[10.5px] text-[#6E7E74]">
-                          {farm.ownerName} · {farm.totalScans} scan
-                        </p>
-                      </div>
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: risk.color }}
-                        title={risk.label}
-                      />
-                    </button>
-                  );
-                })}
+              <div className="mt-2 space-y-1">
+                {visibleFarms.length === 0 ? (
+                  <p className="text-[11px] text-emerald-100/60 py-2">
+                    Tidak ada kebun sesuai filter.
+                  </p>
+                ) : (
+                  visibleFarms.map((farm) => {
+                    const active = farm.id === selectedFarmId;
+                    const risk = RISK_STYLE[farm.riskLevel];
+                    return (
+                      <button
+                        key={farm.id}
+                        type="button"
+                        onClick={() => focusFarm3D(farm)}
+                        className={cn(
+                          'flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors cursor-pointer',
+                          active
+                            ? 'bg-[#229B69]/28 border border-[#34D399]/40 text-white'
+                            : 'hover:bg-white/8 text-emerald-50/85 border border-transparent'
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-[11.5px] font-semibold">
+                            #{farm.unitNumber} {farm.name}
+                          </p>
+                          <p className="truncate text-[10px] text-emerald-200/65">
+                            {farm.ownerName} · {farm.totalScans} scan
+                          </p>
+                        </div>
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: risk.color }}
+                        />
+                      </button>
+                    );
+                  })
+                )}
               </div>
-            )}
+            </div>
           </div>
         )}
 
-        {/* BOTTOM-LEFT HUD: Selected Farm Detail Card (Reference-inspired, PANENPULSE style) */}
-        <div className="absolute bottom-3 left-3 z-20 w-[calc(100%-4.75rem)] max-w-[405px] rounded-[24px] border border-[#DCE5DA] bg-white/96 p-4 shadow-[0_18px_42px_rgba(24,35,29,0.18)] backdrop-blur-md sm:bottom-4 sm:left-4">
+        {/* BOTTOM-LEFT FLOATING DARK-GLASS SELECTED FARM CARD (Design #3 Bottom Showcase Card) */}
+        <div className="absolute bottom-3 left-3 z-20 w-[calc(100%-4.5rem)] max-w-[490px] rounded-[22px] border border-white/16 bg-[#0A1C15]/84 p-3.5 text-white shadow-[0_22px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:bottom-4 sm:left-4">
           {selectedFarm ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#174C38]/20 bg-[#E4F8C4] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[#174C38]">
-                  KEBUN #{selectedFarm.unitNumber} ·{' '}
-                  {selectedFarm.location.split(',')[0]}
-                </span>
-                <span
-                  className="text-[11px] font-bold"
-                  style={{ color: RISK_STYLE[selectedFarm.riskLevel].color }}
-                >
-                  {RISK_STYLE[selectedFarm.riskLevel].label}
+            <div className="flex flex-col sm:flex-row gap-3.5 items-stretch sm:items-center">
+              {/* Crisp Greenhouse Thumbnail */}
+              <div className="relative h-20 sm:h-24 w-full sm:w-28 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#123024]">
+                <img
+                  src="/images/greenhouse-card.webp"
+                  alt={selectedFarm.name}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute left-1.5 top-1.5 rounded-md bg-[#0A1B15]/80 px-1.5 py-0.5 text-[9.5px] font-bold text-[#B8E986] backdrop-blur-xs">
+                  #{selectedFarm.unitNumber}
                 </span>
               </div>
 
-              <div>
-                <h2 className="font-display text-base font-bold leading-snug text-[#18231D]">
-                  {selectedFarm.name}
-                </h2>
-                <p className="mt-0.5 text-xs text-[#5E6D64]">
-                  {selectedFarm.location} · Pemilik:{' '}
-                  <strong className="text-[#18231D]">
-                    {selectedFarm.ownerName}
-                  </strong>
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5E6D64]">
-                <span>
-                  Scan: <strong className="text-[#18231D]">{selectedFarm.totalScans}</strong>
-                </span>
-                <span>
-                  Bergejala:{' '}
-                  <strong className="text-[#C53929]">
-                    {selectedFarm.diseasedScans}
-                  </strong>
-                </span>
-                {selectedFarm.latestTemperatureC !== null && (
-                  <span className="inline-flex items-center gap-1">
-                    <Thermometer className="h-3 w-3 text-[#174C38]" />
-                    {selectedFarm.latestTemperatureC.toFixed(1)}°C
-                  </span>
-                )}
-                {selectedFarm.latestHumidity !== null && (
-                  <span className="inline-flex items-center gap-1">
-                    <Droplets className="h-3 w-3 text-[#1D9A5C]" />
-                    {Math.round(selectedFarm.latestHumidity)}%
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="rounded-xl border-[#CBD8CE] bg-white text-xs font-semibold text-[#18231D]"
-                  leftIcon={<Info className="h-3.5 w-3.5" />}
-                  onClick={() => setDetailModalFarm(selectedFarm)}
-                >
-                  Detail Kebun
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="rounded-xl border-[#CBD8CE] bg-white text-xs font-semibold text-[#18231D]"
-                  leftIcon={<Crosshair className="h-3.5 w-3.5" />}
-                  onClick={() => focusFarm3D(selectedFarm)}
-                >
-                  Fokus 3D
-                </Button>
-                {onOpenCuration && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="rounded-xl border-[#CBD8CE] bg-white text-xs font-semibold text-[#18231D]"
-                    leftIcon={<ClipboardCheck className="h-3.5 w-3.5" />}
-                    onClick={onOpenCuration}
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="font-display text-sm sm:text-[15px] font-bold leading-snug text-white truncate">
+                      {selectedFarm.name}
+                    </h2>
+                    <p className="text-[11px] text-emerald-100/75 truncate">
+                      Pemilik: <strong className="text-white">{selectedFarm.ownerName}</strong> · {selectedFarm.location}
+                    </p>
+                  </div>
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold"
+                    style={{ color: RISK_STYLE[selectedFarm.riskLevel].color }}
                   >
-                    Riwayat Scan
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  size="sm"
-                  className="rounded-xl text-xs font-semibold"
-                  leftIcon={<Megaphone className="h-3.5 w-3.5" />}
-                  onClick={onOpenAlerts}
-                >
-                  Kirim Peringatan
-                </Button>
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: RISK_STYLE[selectedFarm.riskLevel].color }}
+                    />
+                    {RISK_STYLE[selectedFarm.riskLevel].shortLabel}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-emerald-100/80">
+                  <span>
+                    Scan: <strong className="text-white tabular-nums">{selectedFarm.totalScans}</strong>
+                  </span>
+                  <span>
+                    Bergejala:{' '}
+                    <strong className="text-amber-300 tabular-nums">
+                      {selectedFarm.diseasedScans}
+                    </strong>
+                  </span>
+                  {selectedFarm.latestTemperatureC !== null && (
+                    <span className="inline-flex items-center gap-1">
+                      <Thermometer className="h-3 w-3 text-[#6EE7B7]" />
+                      {selectedFarm.latestTemperatureC.toFixed(1)}°C
+                    </span>
+                  )}
+                  {selectedFarm.latestHumidity !== null && (
+                    <span className="inline-flex items-center gap-1">
+                      <Droplets className="h-3 w-3 text-[#7DD3FC]" />
+                      {Math.round(selectedFarm.latestHumidity)}%
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setDetailModalFarm(selectedFarm)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#229B69] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#1B8458] transition-colors cursor-pointer"
+                  >
+                    <span>Lihat Detail</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => focusFarm3D(selectedFarm)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/18 bg-white/8 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/15 transition-colors cursor-pointer"
+                  >
+                    <Crosshair className="h-3 w-3 text-[#B8E986]" />
+                    <span>Fokus 3D</span>
+                  </button>
+                  {onOpenCuration && (
+                    <button
+                      type="button"
+                      onClick={onOpenCuration}
+                      className="inline-flex items-center gap-1 rounded-xl border border-white/18 bg-white/8 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/15 transition-colors cursor-pointer"
+                    >
+                      <ClipboardCheck className="h-3 w-3 text-emerald-200" />
+                      <span>Kurasi</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onOpenAlerts}
+                    className="inline-flex items-center gap-1 rounded-xl border border-amber-300/30 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                  >
+                    <Megaphone className="h-3 w-3" />
+                    <span>Peringatan</span>
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF4EE] px-2.5 py-0.5 text-[10.5px] font-bold text-[#174C38]">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-bold text-[#B8E986]">
                 <Building2 className="h-3 w-3" />
-                <span>Wilayah Kerja · {regionScope}</span>
+                <span>Wilayah · {regionScope}</span>
               </div>
-              <h2 className="font-display text-sm font-bold text-[#18231D]">
-                Belum Ada Kebun Terdaftar pada Filter Ini
-              </h2>
-              <p className="text-xs leading-relaxed text-[#5E6D64]">
-                {riskFilter !== 'all'
-                  ? 'Tidak ada kebun dengan status risiko tersebut. Klik tombol filter di kiri atas untuk menampilkan semua kebun.'
-                  : `Kebun petani yang mendaftar di wilayah ${regionScope} akan otomatis muncul pada Peta 3D ini secara real-time.`}
+              <p className="text-xs font-semibold text-white">
+                Belum Ada Kebun pada Filter Ini
               </p>
-              {riskFilter !== 'all' && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setRiskFilter('all')}
-                >
-                  Tampilkan Semua Status
-                </Button>
-              )}
+              <p className="text-[11px] text-emerald-100/75">
+                {riskFilter !== 'all'
+                  ? 'Klik ulang filter risiko di kiri atas untuk menampilkan seluruh kebun.'
+                  : `Kebun petani yang terdaftar di ${regionScope} otomatis muncul pada peta satelit 3D ini.`}
+              </p>
             </div>
           )}
         </div>
 
-        {/* BOTTOM-RIGHT HUD: Zoom & 3D Tilt Controls */}
-        <div className="absolute bottom-10 right-3 z-20 flex flex-col overflow-hidden rounded-2xl border border-[#DCE5DA] bg-white/94 shadow-[0_8px_24px_rgba(24,35,29,0.14)] backdrop-blur-md sm:bottom-11 sm:right-4">
+        {/* BOTTOM-RIGHT ZOOM STACK (only when analysis panel closed or on mobile) */}
+        <div
+          className={cn(
+            'absolute bottom-10 z-20 flex flex-col overflow-hidden rounded-2xl border border-white/16 bg-[#0A1C15]/82 text-white shadow-[0_12px_30px_rgba(0,0,0,0.42)] backdrop-blur-xl transition-all',
+            analysisPanelOpen ? 'right-3 lg:right-[280px]' : 'right-3 sm:right-4'
+          )}
+        >
           <button
             type="button"
             onClick={() => handleZoom(1)}
-            title="Perbesar peta"
             aria-label="Perbesar peta"
-            className="flex h-9 w-9 items-center justify-center border-b border-[#E6EAE4] text-[#18231D] hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center border-b border-white/10 hover:bg-white/10 transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={() => handleZoom(-1)}
-            title="Perkecil peta"
             aria-label="Perkecil peta"
-            className="flex h-9 w-9 items-center justify-center border-b border-[#E6EAE4] text-[#18231D] hover:bg-[#EAF4EE] transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
           >
             <Minus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleToggle3DPitch}
-            title={is3DPitch ? 'Ubah ke tampilan 2D datar' : 'Aktifkan sudut 3D'}
-            aria-label="Toggle tampilan 2D dan 3D"
-            className={cn(
-              'flex h-9 w-9 items-center justify-center text-xs font-bold transition-colors cursor-pointer',
-              is3DPitch
-                ? 'bg-[#EAF4EE] text-[#174C38]'
-                : 'text-[#18231D] hover:bg-[#EAF4EE]'
-            )}
-          >
-            <Compass className="h-4 w-4" />
           </button>
         </div>
       </div>

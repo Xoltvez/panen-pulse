@@ -108,7 +108,12 @@ export function IntelligencePanel({
   className?: string;
 }) {
   return (
-    <Card className={cn('p-5 sm:p-6 min-w-0', className)}>
+    <Card
+      className={cn(
+        'p-5 sm:p-6 min-w-0 rounded-[24px] border-white/95 bg-white/96 shadow-[0_14px_34px_-18px_rgba(16,44,32,0.14)]',
+        className
+      )}
+    >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           {Icon && (

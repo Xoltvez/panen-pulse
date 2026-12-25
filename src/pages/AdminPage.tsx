@@ -511,19 +511,36 @@ export function AdminPage({ section }: { section: AdminSection }) {
 
   return (
     <div className="space-y-5 min-w-0">
-      {/* Unified Light Botanical Sub-Section Header (matches Dashboard Petani palette) */}
+      {/* Swiss Luxury Botanical Glass Sub-Section Header (matches Overview & Dashboard Petani) */}
       {section !== 'overview' && section !== 'map' && (
-        <Card className="p-5 sm:p-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative overflow-hidden rounded-[26px] border border-white/90 bg-gradient-to-br from-[#FBFDFB] via-[#F4F7F2] to-[#EBF2EC] p-5 sm:p-6 shadow-[0_16px_42px_-22px_rgba(16,44,32,0.18)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-0 top-0 h-full w-[48%] sm:w-[36%] overflow-hidden"
+            style={{
+              WebkitMaskImage:
+                'linear-gradient(to left, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.35) 48%, transparent 92%)',
+              maskImage:
+                'linear-gradient(to left, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.35) 48%, transparent 92%)',
+            }}
+          >
+            <img
+              src="/images/dashboard-tomatoes.webp"
+              alt=""
+              className="h-full w-full object-cover object-center opacity-75"
+            />
+          </div>
+
+          <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D3E6DA] bg-[#EFF7F2] px-2.5 py-0.5 text-[11px] font-semibold text-[#174C38]">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/88 px-3 py-1 text-[11px] font-semibold text-[#174C38] shadow-2xs backdrop-blur-xs">
                 <MapPin className="h-3 w-3 shrink-0 text-[#229B69]" />
                 <span>Wilayah Kerja · {effectiveRegion}</span>
               </div>
               <h1 className="mt-2 font-display text-xl sm:text-2xl font-bold tracking-tight text-[#102C20]">
                 {meta.title}
               </h1>
-              <p className="mt-1 max-w-2xl text-xs sm:text-[13px] leading-relaxed text-[#5E6D64]">
+              <p className="mt-1 max-w-2xl text-xs sm:text-[13px] leading-relaxed text-[#52635A]">
                 {meta.subtitle}
               </p>
             </div>
@@ -533,15 +550,15 @@ export function AdminPage({ section }: { section: AdminSection }) {
                 <Button
                   type="button"
                   size="sm"
-                  className="rounded-full px-4"
+                  className="rounded-full px-4 shadow-[0_10px_24px_-8px_rgba(23,76,56,0.45)]"
                   leftIcon={<MapIcon className="h-3.5 w-3.5" />}
                 >
-                  Lihat Peta 3D Wilayah
+                  Lihat Peta Satelit 3D
                 </Button>
               </Link>
             )}
           </div>
-        </Card>
+        </div>
       )}
 
       {/* Notices */}
@@ -577,11 +594,16 @@ export function AdminPage({ section }: { section: AdminSection }) {
       {/* ==================== SECTION: PETA 3D WILAYAH ==================== */}
       {bundle && section === 'map' && (
         <Suspense
-          fallback={<Skeleton className="h-[580px] w-full rounded-[24px]" />}
+          fallback={<Skeleton className="h-[580px] w-full rounded-[26px]" />}
         >
           <RegionalFarmsMap3D
+            variant="full"
             farms={bundle.farms}
             regionScope={effectiveRegion}
+            overview={bundle.overview}
+            activeAlertsCount={
+              bundle.broadcasts.filter((b) => b.isActive).length
+            }
             onOpenAlerts={() => navigate('/admin/alerts')}
             onOpenCuration={() => navigate('/admin/curation')}
           />
