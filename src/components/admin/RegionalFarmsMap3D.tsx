@@ -834,7 +834,7 @@ export function RegionalFarmsMap3D({
 
     map.addControl(
       new maplibregl.AttributionControl({ compact: true }),
-      'bottom-right'
+      isOverview ? 'bottom-left' : 'bottom-right'
     );
 
     const handleUserInteract = () => {
@@ -948,8 +948,14 @@ export function RegionalFarmsMap3D({
     hubMarkerRef.current?.remove();
     hubMarkerRef.current = null;
 
-    // Region Callout Badge floating over center (matches Image 7's dark glass "Lembang · X kebun")
+    // Region Callout Badge floating over center (skipped when in overview mode or when a farm pin sits right on the center to avoid label collision)
+    const hasFarmNearHub = visibleFarms.some(
+      (f) =>
+        Math.hypot(f.lat - regionCenter.lat, f.lng - regionCenter.lng) < 0.015
+    );
     if (
+      !isOverview &&
+      !hasFarmNearHub &&
       showBoundary &&
       regionScope.toLowerCase() !== ALL_REGIONS_LABEL.toLowerCase()
     ) {
@@ -1171,8 +1177,8 @@ export function RegionalFarmsMap3D({
           </div>
         )}
 
-        {/* Left Floating White Zoom Controls (exact Swiss Luxury GIS layout) */}
-        <div className="absolute bottom-5 left-4 z-20 flex flex-col gap-2">
+        {/* Left Floating White Zoom Controls (exact Swiss Luxury GIS layout, shifted cleanly above compact attribution) */}
+        <div className="absolute bottom-11 left-4 z-20 flex flex-col gap-2">
           <div className="flex flex-col overflow-hidden rounded-2xl border border-white/90 bg-white/92 shadow-[0_10px_28px_rgba(10,28,21,0.22)] backdrop-blur-md">
             <button
               type="button"
@@ -1254,27 +1260,67 @@ export function RegionalFarmsMap3D({
             </div>
           </div>
 
-          {/* Crisp Mini Emerald Vertical Bar Sparkline */}
+          {/* Crisp Mini Vertical Status Bars with matching 4 labels (zero mismatch) */}
           <div className="space-y-1.5">
-            <div className="flex h-14 items-end gap-1.5 px-0.5">
-              {miniBarHeights.map((h, i) => (
-                <div
-                  key={i}
-                  className="flex-1 rounded-t-md transition-all duration-500"
-                  style={{
-                    height: `${h}%`,
-                    background:
-                      i % 2 === 0
-                        ? 'linear-gradient(180deg, #229B69 0%, #174C38 100%)'
-                        : 'linear-gradient(180deg, #86D9A5 0%, #3BB27D 100%)',
-                  }}
-                />
-              ))}
+            <div className="grid grid-cols-4 h-14 items-end gap-2 px-0.5">
+              {(
+                [
+                  {
+                    label: 'Kritis',
+                    count: riskCounts.kritis,
+                    grad: 'linear-gradient(180deg, #F87171 0%, #DC2626 100%)',
+                  },
+                  {
+                    label: 'Waspada',
+                    count: riskCounts.waspada,
+                    grad: 'linear-gradient(180deg, #FBBF24 0%, #D97706 100%)',
+                  },
+                  {
+                    label: 'Sehat',
+                    count: riskCounts.sehat,
+                    grad: 'linear-gradient(180deg, #34D399 0%, #174C38 100%)',
+                  },
+                  {
+                    label: 'Belum',
+                    count: riskCounts.belum_dipindai,
+                    grad: 'linear-gradient(180deg, #86D9A5 0%, #3BB27D 100%)',
+                  },
+                ] as const
+              ).map((bar, idx) => {
+                const maxC = Math.max(
+                  1,
+                  riskCounts.kritis,
+                  riskCounts.waspada,
+                  riskCounts.sehat,
+                  riskCounts.belum_dipindai
+                );
+                const h =
+                  bar.count > 0
+                    ? Math.max(28, Math.round((bar.count / maxC) * 100))
+                    : 14;
+                return (
+                  <div
+                    key={bar.label}
+                    className="flex h-full flex-col justify-end"
+                    title={`${bar.label}: ${bar.count} kebun`}
+                  >
+                    <div
+                      className="w-full rounded-t-md transition-all duration-500"
+                      style={{
+                        height: `${h}%`,
+                        background: bar.grad,
+                        opacity: bar.count > 0 || idx === 3 ? 1 : 0.35,
+                      }}
+                    />
+                  </div>
+                );
+              })}
             </div>
-            <div className="flex items-center justify-between text-[10px] font-medium text-[#718078]">
-              <span>Kritis: {riskCounts.kritis}</span>
-              <span>Waspada: {riskCounts.waspada}</span>
-              <span>Sehat: {riskCounts.sehat}</span>
+            <div className="grid grid-cols-4 gap-1 text-center text-[9.5px] font-medium text-[#66766D] tabular-nums">
+              <span>Kritis {riskCounts.kritis}</span>
+              <span>Wasp {riskCounts.waspada}</span>
+              <span>Sehat {riskCounts.sehat}</span>
+              <span>Belum {riskCounts.belum_dipindai}</span>
             </div>
           </div>
         </div>

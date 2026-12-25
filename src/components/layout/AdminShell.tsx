@@ -207,10 +207,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <LayoutGroup id="panenpulse-admin-shell-nav">
       <div className="min-h-screen w-full overflow-x-clip bg-[#F3F4F1] text-[#18231D]">
-        {/* Desktop Admin Sidebar — unified Botanical Light canvas */}
+        {/* Desktop Admin Sidebar — unified Botanical Light canvas (z-40 so collapse toggle always sits cleanly above z-30 top header) */}
         <aside
           className={cn(
-            'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col border-r border-[#E4E8E1] bg-[#F8F9F7] transition-all duration-200 ease-out',
+            'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:flex-col border-r border-[#E4E8E1] bg-[#F8F9F7] transition-all duration-200 ease-out',
             expanded ? 'lg:w-[260px]' : 'lg:w-[76px]'
           )}
         >
