@@ -592,7 +592,7 @@ export function LandingPage() {
       </LazySection>
 
       {/* 4. Plant -> farm -> region impact */}
-      <LazySection minHeight="760px" rootMargin="240px 0px" onReveal={refreshScrollTrigger}>
+      <LazySection minHeight="640px" rootMargin="240px 0px" onReveal={refreshScrollTrigger}>
         <KebunKeWilayahSection />
       </LazySection>
 

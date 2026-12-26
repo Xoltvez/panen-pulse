@@ -151,6 +151,23 @@ html[data-reduce-motion="true"] *::after {
   50% { transform: rotate(4deg); }
 }
 
+/* Larger scene motion for the public illustrations */
+@keyframes pp-scene-drift {
+  0%, 100% { transform: translateX(-12px); }
+  50% { transform: translateX(14px); }
+}
+@keyframes pp-scene-rain {
+  from { transform: translate(0, 0); }
+  to { transform: translate(-92px, 340px); }
+}
+@keyframes pp-scene-scan {
+  0%, 100% { transform: translateY(4%); }
+  50% { transform: translateY(96%); }
+}
+.pp-scene-drift { animation: pp-scene-drift 9s ease-in-out infinite; }
+.pp-scene-rain { animation: pp-scene-rain 1.1s linear infinite; }
+.pp-scene-scan { animation: pp-scene-scan 3.6s ease-in-out infinite; }
+
 @keyframes pp-bar-pulse {
   0%, 100% { transform: scaleY(1); }
   50% { transform: scaleY(0.84); }
