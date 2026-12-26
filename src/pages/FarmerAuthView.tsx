@@ -901,33 +901,15 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           {/* Switch mode */}
           <div className="mt-4 lg:mt-5 space-y-1.5 text-center text-xs text-[#66766D]">
             {mode === 'login' && (
-              <>
-                <p>
-                  Belum punya akun?{' '}
-                  <Link
-                    to="/register"
-                    className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
-                  >
-                    Daftar Sekarang
-                  </Link>
-                </p>
-                <p className="text-[11px] text-[#7D8D84]">
-                  Login portal lain:{' '}
-                  <Link
-                    to="/admin/login"
-                    className="font-semibold text-[#174C38] hover:underline"
-                  >
-                    Dinas / PPL
-                  </Link>{' '}
-                  ·{' '}
-                  <Link
-                    to="/super-admin/login"
-                    className="font-semibold text-[#174C38] hover:underline"
-                  >
-                    Super Admin
-                  </Link>
-                </p>
-              </>
+              <p>
+                Belum punya akun?{' '}
+                <Link
+                  to="/register"
+                  className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
+                >
+                  Daftar Sekarang
+                </Link>
+              </p>
             )}
             {mode === 'register' && (
               <p>

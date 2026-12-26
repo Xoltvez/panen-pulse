@@ -814,33 +814,15 @@ function PortalAuthPage({
 
           <div className="mt-6 flex flex-col gap-2 border-t border-[#E3E7DF] pt-4 text-center text-xs text-[#718078]">
             {mode === 'login' && effectivePortal === 'farmer' && (
-              <>
-                <p>
-                  Belum punya akun?{' '}
-                  <Link
-                    to="/register"
-                    className="font-semibold text-[#174C38] hover:underline"
-                  >
-                    Daftar di sini
-                  </Link>
-                </p>
-                <p className="text-[11px] text-[#808F86]">
-                  Login portal lain:{' '}
-                  <Link
-                    to="/admin/login"
-                    className="font-medium text-[#174C38] hover:underline"
-                  >
-                    Dinas / PPL
-                  </Link>{' '}
-                  ·{' '}
-                  <Link
-                    to="/super-admin/login"
-                    className="font-medium text-[#174C38] hover:underline"
-                  >
-                    Super Admin
-                  </Link>
-                </p>
-              </>
+              <p>
+                Belum punya akun?{' '}
+                <Link
+                  to="/register"
+                  className="font-semibold text-[#174C38] hover:underline"
+                >
+                  Daftar di sini
+                </Link>
+              </p>
             )}
             {mode === 'login' && effectivePortal === 'admin' && (
               <>
