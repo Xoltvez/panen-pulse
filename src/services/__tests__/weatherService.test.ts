@@ -2,9 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   assessEnvironmentalDiseaseRisk,
   clearDeviceCoordsCache,
+  fetchBmkgWeatherForCurrentDeviceLocation,
   fetchOpenMeteoWeather,
   fetchWeatherForCurrentDeviceLocation,
+  findNearestBmkgRegionWithDistance,
   geocodeLocation,
+  resolveBmkgAdm4FromQuery,
 } from '@/services/weatherService';
 
 describe('weatherService', () => {
@@ -203,5 +206,59 @@ describe('weatherService', () => {
     const snap = await fetchWeatherForCurrentDeviceLocation();
     expect(snap.locationName).toBe('Lembang, Jawa Barat');
     expect(snap.current.temperatureC).toBe(24.8);
+  });
+
+  it('matches Semarang GPS directly to Semarang BMKG station instead of Yogyakarta', () => {
+    expect(resolveBmkgAdm4FromQuery('Semarang')).toBe('33.74.01.1001');
+    const nearest = findNearestBmkgRegionWithDistance(-6.9932, 110.4203);
+    expect(nearest.region.shortLabel).toBe('Semarang');
+    expect(nearest.distanceKm).toBeLessThan(5);
+  });
+
+  it('falls back to exact reverse-geocoded Open-Meteo weather when GPS is >35km from BMKG presets', async () => {
+    Object.defineProperty(globalThis.navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: vi.fn((success) =>
+          success({
+            coords: { latitude: -0.0263, longitude: 109.3425 }, // Pontianak
+          })
+        ),
+      },
+    });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          city: 'Pontianak',
+          principalSubdivision: 'Kalimantan Barat',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          current: {
+            time: '2026-12-26T22:00',
+            temperature_2m: 27.1,
+            relative_humidity_2m: 84,
+            precipitation: 0,
+            wind_speed_10m: 5.4,
+            weather_code: 2,
+          },
+          hourly: {
+            time: [],
+            temperature_2m: [],
+            relative_humidity_2m: [],
+            precipitation: [],
+          },
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const snap = await fetchBmkgWeatherForCurrentDeviceLocation();
+    expect(snap.locationName).toBe('Pontianak, Kalimantan Barat');
+    expect(snap.current.source).toBe('Open-Meteo');
   });
 });

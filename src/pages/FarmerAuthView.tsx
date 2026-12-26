@@ -575,9 +575,8 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
                   type="button"
                   onClick={() => setDemoOpen((prev) => !prev)}
                   aria-expanded={demoOpen}
-                  className="ml-auto flex items-center gap-2 rounded-full border border-[#D4E2D6] bg-[#F5FAF6] px-3.5 py-1.5 text-xs font-semibold text-[#174C38] shadow-[0_2px_8px_rgba(23,76,56,0.06)] hover:bg-[#EAF5EE] transition-colors cursor-pointer"
+                  className="ml-auto flex items-center gap-1.5 rounded-full border border-[#D4E2D6] bg-[#F5FAF6] px-3.5 py-1.5 text-xs font-semibold text-[#174C38] shadow-[0_2px_8px_rgba(23,76,56,0.06)] hover:bg-[#EAF5EE] transition-colors cursor-pointer"
                 >
-                  <span className="h-2 w-2 rounded-full bg-[#1D9A5C]" />
                   <span>Akses Cepat Demo</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-200 ${

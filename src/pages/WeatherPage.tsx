@@ -36,9 +36,12 @@ import {
 import {
   assessEnvironmentalDiseaseRisk,
   BMKG_PRESET_REGIONS,
+  clearDeviceCoordsCache,
   DEFAULT_BMKG_ADM4,
   fetchBmkgWeather,
-  findNearestBmkgRegion,
+  fetchBmkgWeatherForCurrentDeviceLocation,
+  fetchBmkgWeatherForLocationName,
+  fetchOpenMeteoWeather,
   resolveBmkgAdm4FromQuery,
 } from '@/services/weatherService';
 import type { Farm, WeatherRecord, WeatherSnapshot } from '@/types/domain';
@@ -102,64 +105,117 @@ export function WeatherPage() {
     }
   }, []);
 
+  const loadByCurrentLocation = useCallback(async (forceRefresh = false) => {
+    setIsLoading(true);
+    setError(null);
+    if (forceRefresh) {
+      clearDeviceCoordsCache();
+    }
+    try {
+      const res = await fetchBmkgWeatherForCurrentDeviceLocation({
+        forceRefresh,
+      });
+      setWeather(res);
+      const matchedAdm4 = resolveBmkgAdm4FromQuery(res.locationName);
+      setAdm4Input(matchedAdm4 ?? '');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal memuat cuaca lokasi Anda.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    void loadBmkg(DEFAULT_BMKG_ADM4);
-  }, [loadBmkg]);
+    void loadByCurrentLocation(false);
+  }, [loadByCurrentLocation]);
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
       setError('Perangkat tidak mendukung geolokasi browser.');
       return;
     }
-    setIsLoading(true);
-    setError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const nearest = findNearestBmkgRegion(
-          pos.coords.latitude,
-          pos.coords.longitude
-        );
-        void loadBmkg(nearest.adm4, true);
-      },
-      () => {
-        setIsLoading(false);
-        setError('Izin lokasi ditolak. Menampilkan wilayah default BMKG.');
-      }
-    );
+    setSelectedFarmId('');
+    setLocationQuery('');
+    void loadByCurrentLocation(true);
+  };
+
+  const handleRefresh = () => {
+    if (adm4Input) {
+      void loadBmkg(adm4Input, true);
+      return;
+    }
+    if (weather) {
+      setIsLoading(true);
+      setError(null);
+      fetchOpenMeteoWeather(
+        weather.latitude,
+        weather.longitude,
+        weather.locationName,
+        { forceRefresh: true }
+      )
+        .then((res) => setWeather(res))
+        .catch((err) =>
+          setError(
+            err instanceof Error ? err.message : 'Gagal menyegarkan data cuaca.'
+          )
+        )
+        .finally(() => setIsLoading(false));
+      return;
+    }
+    void loadByCurrentLocation(true);
   };
 
   const handleSelectFarm = (farmId: string) => {
     setSelectedFarmId(farmId);
     setLogMessage(null);
     if (!farmId) {
-      void loadBmkg(DEFAULT_BMKG_ADM4);
+      void loadByCurrentLocation(false);
       return;
     }
     const targetFarm = farms.find((f) => f.id === farmId);
     if (!targetFarm) return;
-    const matchedCode = resolveBmkgAdm4FromQuery(targetFarm.location);
-    if (matchedCode) {
-      void loadBmkg(matchedCode);
-    } else {
-      setError(
-        `Wilayah "${targetFarm.location}" belum dipetakan otomatis. Pilih kota terdekat atau masukkan kode ADM4 BMKG.`
-      );
-      void loadBmkg(DEFAULT_BMKG_ADM4);
-    }
+    setIsLoading(true);
+    setError(null);
+    fetchBmkgWeatherForLocationName(targetFarm.location)
+      .then((res) => {
+        setWeather(res);
+        setAdm4Input(resolveBmkgAdm4FromQuery(targetFarm.location) ?? '');
+      })
+      .catch((err) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : `Gagal memuat cuaca untuk wilayah ${targetFarm.location}.`
+        )
+      )
+      .finally(() => setIsLoading(false));
   };
 
   const handleSearchLocation = () => {
     const q = locationQuery.trim();
     if (!q) return;
     setLogMessage(null);
-    const matchedCode = resolveBmkgAdm4FromQuery(q);
-    if (!matchedCode) {
-      setError(
-        `Wilayah "${q}" belum ditemukan di daftar cepat. Pilih salah satu wilayah di bawah atau masukkan kode ADM4 BMKG (contoh: 32.17.01.2001).`
-      );
-      return;
-    }
-    void loadBmkg(matchedCode);
+    setSelectedFarmId('');
+    setIsLoading(true);
+    setError(null);
+    fetchBmkgWeatherForLocationName(q, { forceRefresh: true })
+      .then((res) => {
+        setWeather(res);
+        const matched = resolveBmkgAdm4FromQuery(q) ?? resolveBmkgAdm4FromQuery(res.locationName);
+        setAdm4Input(matched ?? '');
+      })
+      .catch((err) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : `Wilayah "${q}" belum ditemukan. Coba masukkan nama kota/kabupaten lain.`
+        )
+      )
+      .finally(() => setIsLoading(false));
   };
 
   const handleSaveSnapshot = async () => {
@@ -223,7 +279,7 @@ export function WeatherPage() {
         <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
           <div className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#CBEAD6] bg-[#ECFDF5] px-3.5 text-xs font-semibold text-[#174C38]">
             <span className="h-2 w-2 rounded-full bg-[#1D9A5C]" />
-            <span>BMKG Open Data</span>
+            <span>{weather?.current.source ?? 'BMKG Open Data'}</span>
           </div>
 
           <Button
@@ -239,9 +295,9 @@ export function WeatherPage() {
           <Button
             variant="secondary"
             size="sm"
-            aria-label="Segarkan data cuaca BMKG"
+            aria-label="Segarkan data cuaca"
             className="h-9 shrink-0 rounded-full bg-white border border-[#E6E8E3] px-2.5 sm:px-4"
-            onClick={() => void loadBmkg(adm4Input, true)}
+            onClick={handleRefresh}
             leftIcon={<RefreshCw className="h-3.5 w-3.5 text-[#2563EB]" />}
           >
             <span className="hidden sm:inline">Segarkan</span>
@@ -281,7 +337,7 @@ export function WeatherPage() {
                 value={selectedFarmId}
                 onChange={handleSelectFarm}
                 options={[
-                  { value: '', label: 'Wilayah Default (Lembang)' },
+                  { value: '', label: 'Lokasi GPS Saat Ini' },
                   ...farms.map((f) => ({
                     value: f.id,
                     label: `Kebun: ${f.name} (${f.location})`,
