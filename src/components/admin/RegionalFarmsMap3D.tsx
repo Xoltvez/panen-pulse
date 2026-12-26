@@ -1532,8 +1532,8 @@ export function RegionalFarmsMap3D({
           </div>
         </div>
 
-        {/* TOP-LEFT FLOATING CRYSTAL DARK-GLASS TELEMETRY CARD (Design #3 Left Card) */}
-        <div className="hidden sm:block absolute left-4 top-16 z-20 w-[212px] rounded-2xl border border-white/18 bg-[#0A1B17]/58 bg-gradient-to-b from-white/[0.08] to-transparent p-3.5 text-white shadow-[0_20px_48px_rgba(0,0,0,0.42)] backdrop-blur-2xl space-y-2.5">
+        {/* TOP-LEFT FLOATING CRYSTAL DARK-GLASS TELEMETRY CARD (Desktop lg+ only so 768px tablet toolbar never collides) */}
+        <div className="hidden lg:block absolute left-4 top-16 z-20 w-[212px] rounded-2xl border border-white/18 bg-[#0A1B17]/58 bg-gradient-to-b from-white/[0.08] to-transparent p-3.5 text-white shadow-[0_20px_48px_rgba(0,0,0,0.42)] backdrop-blur-2xl space-y-2.5">
           <div className="border-b border-white/10 pb-2">
             <p className="text-xs font-bold leading-snug text-white truncate">
               {regionScope}

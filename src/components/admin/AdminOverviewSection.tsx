@@ -220,7 +220,7 @@ export function AdminOverviewSection({
   const windMs = currentWeather ? (currentWeather.windSpeedKmh / 3.6).toFixed(1) : null;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       {/* =====================================================================
        * 1. CLEAN TOP COMMAND HEADER (Zero redundant eyebrow, zero em-dash)
        * =================================================================== */}
@@ -289,49 +289,51 @@ export function AdminOverviewSection({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0A1A12]/40 via-transparent to-[#07140D]/88" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07140D]/55 via-transparent to-[#07140D]/35" />
 
-        <div className="relative z-10 flex min-h-[270px] sm:min-h-[300px] flex-col justify-between p-5 sm:p-6">
+        <div className="relative z-10 flex min-h-[260px] sm:min-h-[300px] flex-col justify-between p-4 sm:p-6">
           {/* Top Row: 3 Liquid-Glass Live BMKG Telemetry Tiles + Live Source Pill */}
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
+            <div className="grid w-full grid-cols-3 gap-1.5 sm:w-auto sm:gap-3">
               {/* Tile 1: Temperature & Condition */}
-              <div className="rounded-2xl border border-white/25 bg-[#11241B]/42 px-3.5 py-2.5 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
-                <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-white/80">
-                  <CloudSun className="h-3.5 w-3.5 text-[#FDE047]" />
-                  <span>Cuaca Saat Ini</span>
+              <div className="min-w-0 rounded-2xl border border-white/25 bg-[#11241B]/48 px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
+                <div className="flex items-center gap-1 text-[10px] sm:text-[10.5px] font-medium text-white/80">
+                  <CloudSun className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-[#FDE047]" />
+                  <span className="truncate sm:hidden">Cuaca</span>
+                  <span className="hidden sm:inline">Cuaca Saat Ini</span>
                 </div>
-                <p className="mt-1 font-display text-xl sm:text-2xl font-bold leading-none tabular-nums">
+                <p className="mt-1 font-display text-lg sm:text-2xl font-bold leading-none tabular-nums whitespace-nowrap">
                   {currentWeather ? `${Math.round(currentWeather.temperatureC)}°C` : weatherLoading ? '...' : '-'}
                 </p>
-                <p className="mt-1 truncate text-[10px] text-white/75">
+                <p className="mt-1 truncate text-[9.5px] sm:text-[10px] text-white/75">
                   {currentWeather ? currentWeather.conditionLabel : 'BMKG Wilayah'}
                 </p>
               </div>
 
               {/* Tile 2: Relative Humidity */}
-              <div className="rounded-2xl border border-white/25 bg-[#11241B]/42 px-3.5 py-2.5 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
-                <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-white/80">
-                  <Droplets className="h-3.5 w-3.5 text-[#B8E986]" />
-                  <span>Kelembapan</span>
+              <div className="min-w-0 rounded-2xl border border-white/25 bg-[#11241B]/48 px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
+                <div className="flex items-center gap-1 text-[10px] sm:text-[10.5px] font-medium text-white/80">
+                  <Droplets className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-[#B8E986]" />
+                  <span className="truncate sm:hidden">Lembap</span>
+                  <span className="hidden sm:inline">Kelembapan</span>
                 </div>
-                <p className="mt-1 font-display text-xl sm:text-2xl font-bold leading-none tabular-nums">
+                <p className="mt-1 font-display text-lg sm:text-2xl font-bold leading-none tabular-nums whitespace-nowrap">
                   {currentWeather ? `${Math.round(currentWeather.relativeHumidity)}%` : weatherLoading ? '...' : '-'}
                 </p>
-                <p className="mt-1 truncate text-[10px] text-white/75">
-                  RH Udara Kebun
+                <p className="mt-1 truncate text-[9.5px] sm:text-[10px] text-white/75">
+                  RH Udara
                 </p>
               </div>
 
               {/* Tile 3: Wind Speed */}
-              <div className="rounded-2xl border border-white/25 bg-[#11241B]/42 px-3.5 py-2.5 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
-                <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-white/80">
-                  <Wind className="h-3.5 w-3.5 text-[#7DD3FC]" />
-                  <span>Angin</span>
+              <div className="min-w-0 rounded-2xl border border-white/25 bg-[#11241B]/48 px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
+                <div className="flex items-center gap-1 text-[10px] sm:text-[10.5px] font-medium text-white/80">
+                  <Wind className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-[#7DD3FC]" />
+                  <span className="truncate">Angin</span>
                 </div>
-                <p className="mt-1 font-display text-xl sm:text-2xl font-bold leading-none tabular-nums">
+                <p className="mt-1 font-display text-base sm:text-2xl font-bold leading-none tabular-nums whitespace-nowrap">
                   {windMs ? `${windMs} m/s` : weatherLoading ? '...' : '-'}
                 </p>
-                <p className="mt-1 truncate text-[10px] text-white/75">
-                  Sirkulasi Tajuk
+                <p className="mt-1 truncate text-[9.5px] sm:text-[10px] text-white/75">
+                  Sirkulasi
                 </p>
               </div>
             </div>
@@ -354,30 +356,30 @@ export function AdminOverviewSection({
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-5 sm:gap-8 text-white">
-              <Link to="/admin/farms" className="group">
-                <p className="text-[11px] text-white/75 group-hover:text-[#B8E986] transition-colors">
+            <div className="grid grid-cols-3 gap-3 sm:gap-8 text-white">
+              <Link to="/admin/farms" className="group min-w-0">
+                <p className="text-[10.5px] sm:text-[11px] text-white/75 group-hover:text-[#B8E986] transition-colors truncate">
                   Total Kebun
                 </p>
-                <p className="mt-0.5 font-display text-xl sm:text-2xl font-bold tabular-nums">
+                <p className="mt-0.5 font-display text-lg sm:text-2xl font-bold tabular-nums">
                   {bundle.overview.totalFarms}
                 </p>
               </Link>
-              <Link to="/admin/curation" className="group">
-                <p className="text-[11px] text-white/75 group-hover:text-[#B8E986] transition-colors">
+              <Link to="/admin/curation" className="group min-w-0">
+                <p className="text-[10.5px] sm:text-[11px] text-white/75 group-hover:text-[#B8E986] transition-colors truncate">
                   Terkurasi PPL
                 </p>
-                <p className="mt-0.5 font-display text-xl sm:text-2xl font-bold tabular-nums">
+                <p className="mt-0.5 font-display text-lg sm:text-2xl font-bold tabular-nums">
                   {bundle.overview.approvedReviews + bundle.overview.correctedReviews}
                 </p>
               </Link>
-              <Link to="/admin/alerts" className="group">
-                <p className="text-[11px] text-white/75 group-hover:text-[#B8E986] transition-colors">
-                  Status Wilayah
+              <Link to="/admin/alerts" className="group min-w-0">
+                <p className="text-[10.5px] sm:text-[11px] text-white/75 group-hover:text-[#B8E986] transition-colors truncate">
+                  Status
                 </p>
-                <p className="mt-0.5 inline-flex items-center gap-1.5 font-display text-lg sm:text-xl font-bold">
+                <p className="mt-0.5 inline-flex items-center gap-1.5 font-display text-sm sm:text-xl font-bold whitespace-nowrap">
                   <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: regionStatusMeta.dot }}
                   />
                   <span>{regionStatusMeta.label}</span>
@@ -392,9 +394,9 @@ export function AdminOverviewSection({
        * 3. 3-COLUMN LUXURY BENTO INTELLIGENCE ROW
        *    (Distribusi AI Daun | Mikroklimat BMKG | Kamera CCTV Live)
        * =================================================================== */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
         {/* Card 1: Disease Distribution Intelligence (like Soil Intelligence) */}
-        <div className="flex flex-col justify-between rounded-[26px] border border-white bg-white p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] lg:col-span-4">
+        <div className="min-w-0 overflow-hidden flex flex-col justify-between rounded-[26px] border border-white bg-white p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] lg:col-span-4">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-[#102C20]">
@@ -501,7 +503,7 @@ export function AdminOverviewSection({
         </div>
 
         {/* Card 2: Live BMKG Microclimate Curve (like ClimateIQ with glowing lime curve & 3 status pills) */}
-        <div className="flex flex-col justify-between rounded-[26px] border border-white bg-white p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] lg:col-span-4">
+        <div className="min-w-0 overflow-hidden flex flex-col justify-between rounded-[26px] border border-white bg-white p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] lg:col-span-4">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-[#102C20]">
@@ -608,7 +610,7 @@ export function AdminOverviewSection({
         {/* Card 3: Live Greenhouse CCTV Preview Card (exact Camera 1 visual language!) */}
         <Link
           to="/admin/cctv"
-          className="group flex flex-col justify-between rounded-[26px] border border-white bg-white p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-18px_rgba(16,44,32,0.22)] lg:col-span-4"
+          className="min-w-0 overflow-hidden group flex flex-col justify-between rounded-[26px] border border-white bg-white p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-18px_rgba(16,44,32,0.22)] lg:col-span-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -679,9 +681,9 @@ export function AdminOverviewSection({
        * 5. BOTTOM LUXURY SPLIT ROW
        *    (Kebun & Sensor Wilayah | Aktivitas Terbaru + Lime Action Banner)
        * =================================================================== */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
         {/* Left: Kebun & Sensor Wilayah (PlantX Device Sensors aesthetic with alive pastel icon squircles) */}
-        <div className="rounded-[26px] border border-white bg-white p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] lg:col-span-7">
+        <div className="min-w-0 overflow-hidden rounded-[26px] border border-white bg-white p-4 sm:p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] lg:col-span-7">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-[#102C20]">
@@ -812,7 +814,7 @@ export function AdminOverviewSection({
         </div>
 
         {/* Right: Recent Operational Updates + Crisp Lime Action Banner (PlantX bottom-right DNA) */}
-        <div className="flex flex-col justify-between gap-4 rounded-[26px] border border-white bg-white p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] lg:col-span-5">
+        <div className="min-w-0 overflow-hidden flex flex-col justify-between gap-4 rounded-[26px] border border-white bg-white p-4 sm:p-5 shadow-[0_18px_42px_-20px_rgba(16,44,32,0.14)] ring-1 ring-[#E5ECE6] lg:col-span-5">
           <div>
             <div className="flex items-center justify-between gap-2">
               <div>

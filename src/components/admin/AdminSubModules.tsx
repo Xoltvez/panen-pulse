@@ -381,14 +381,14 @@ export function AdminFarmsSection({
           </div>
         </Card>
       ) : (
-        <div className="grid gap-3.5 lg:grid-cols-12 lg:flex-1 lg:min-h-0 lg:items-stretch">
+        <div className="grid min-w-0 gap-3.5 lg:grid-cols-12 lg:flex-1 lg:min-h-0 lg:items-stretch">
           {/* Left Column: Interactive Farm Directory List (internal scroll only, zero page scroll) */}
-          <Card className="lg:col-span-5 p-3.5 flex flex-col min-h-0 rounded-[22px] border-white/95 bg-white shadow-[0_14px_34px_-16px_rgba(16,44,32,0.14)]">
-            <div className="flex items-center justify-between px-1 pb-2 shrink-0">
-              <p className="font-display text-sm font-bold text-[#102C20]">
+          <Card className="min-w-0 overflow-hidden lg:col-span-5 p-3.5 flex flex-col min-h-0 rounded-[22px] border-white/95 bg-white shadow-[0_14px_34px_-16px_rgba(16,44,32,0.14)]">
+            <div className="flex items-center justify-between gap-2 px-1 pb-2 shrink-0">
+              <p className="font-display text-sm font-bold text-[#102C20] truncate">
                 Daftar Kebun ({filteredFarms.length})
               </p>
-              <span className="text-[11px] text-[#75857C]">
+              <span className="hidden sm:inline text-[11px] text-[#75857C] shrink-0">
                 Pilih untuk lihat profil
               </span>
             </div>
@@ -452,11 +452,11 @@ export function AdminFarmsSection({
             return (
               <Card
                 padded={false}
-                className="lg:col-span-7 overflow-hidden rounded-[22px] border-white/95 bg-white shadow-[0_18px_42px_-18px_rgba(16,44,32,0.16)] flex flex-col min-h-0"
+                className="min-w-0 lg:col-span-7 overflow-hidden rounded-[22px] border-white/95 bg-white shadow-[0_18px_42px_-18px_rgba(16,44,32,0.16)] flex flex-col min-h-0"
               >
-                <div className="grid sm:grid-cols-12 flex-1 min-h-0">
+                <div className="grid min-w-0 sm:grid-cols-12 flex-1 min-h-0">
                   {/* Greenhouse Photo Visual */}
-                  <div className="relative h-44 sm:h-full sm:col-span-5 bg-[#102C20]">
+                  <div className="relative h-44 sm:h-full sm:col-span-5 bg-[#102C20] min-w-0">
                     <img
                       src="/images/greenhouse-card.webp"
                       alt={farm.name}
@@ -477,14 +477,14 @@ export function AdminFarmsSection({
                   </div>
 
                   {/* Farm Executive Info */}
-                  <div className="sm:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-0 overflow-y-auto">
-                    <div className="space-y-3">
+                  <div className="min-w-0 sm:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-0 overflow-y-auto">
+                    <div className="min-w-0 space-y-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#102C20] leading-snug">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#102C20] leading-snug break-words">
                             {farm.name}
                           </h3>
-                          <p className="mt-0.5 text-xs text-[#66766D]">
+                          <p className="mt-0.5 text-xs text-[#66766D] truncate">
                             {farm.location}
                           </p>
                         </div>
@@ -493,32 +493,32 @@ export function AdminFarmsSection({
                         </Badge>
                       </div>
 
-                      <div className="divide-y divide-[#EDF2ED] rounded-2xl border border-[#E7EEE8] bg-[#F8FAF8] px-3.5 py-0.5 text-xs">
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-[#66766D]">Pemilik Kebun</span>
-                          <span className="font-semibold text-[#102C20]">
+                      <div className="divide-y divide-[#EDF2ED] rounded-2xl border border-[#E7EEE8] bg-[#F8FAF8] px-3 py-0.5 text-xs">
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-[#66766D] shrink-0">Pemilik</span>
+                          <span className="font-semibold text-[#102C20] truncate text-right">
                             {farm.ownerName}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-[#66766D]">Total Pemindaian</span>
-                          <span className="font-semibold tabular-nums text-[#102C20]">
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-[#66766D] shrink-0">Pemindaian</span>
+                          <span className="font-semibold tabular-nums text-[#102C20] text-right">
                             {farm.totalScans} scan ({farm.healthyScans} sehat ·{' '}
                             {farm.diseasedScans} gejala)
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-[#66766D]">Gejala Dominan</span>
-                          <span className="font-semibold text-[#102C20]">
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-[#66766D] shrink-0">Gejala</span>
+                          <span className="font-semibold text-[#102C20] truncate text-right">
                             {farm.dominantDisease
                               ? DISEASE_GUIDES[farm.dominantDisease]
                                   .indonesianName
                               : 'Tidak ada temuan'}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-[#66766D]">Cuaca Terakhir</span>
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#102C20]">
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-[#66766D] shrink-0">Cuaca</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#102C20] text-right">
                             {farm.latestTemperatureC !== null &&
                             farm.latestHumidity !== null ? (
                               <>

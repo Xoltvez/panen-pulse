@@ -721,7 +721,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   to={item.to}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    'flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm font-medium transition-all active:scale-95',
+                    'flex items-center gap-2.5 rounded-2xl border px-3 py-3 text-xs sm:text-sm font-semibold leading-tight transition-all active:scale-95',
                     active
                       ? item.activeBg
                       : 'border-transparent bg-[#F6F7F4] text-[#5E6862] hover:bg-[#EAECE7]'
@@ -737,7 +737,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   >
                     <Icon className="h-4 w-4" />
                   </span>
-                  <span className="truncate">{item.label}</span>
+                  <span className="leading-snug">{item.label}</span>
                 </Link>
               );
             })}
