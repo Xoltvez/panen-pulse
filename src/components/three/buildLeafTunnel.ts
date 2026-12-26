@@ -77,8 +77,12 @@ export type TunnelWeatherMode = 'cerah' | 'senja' | 'hujan' | 'petir';
 
 export interface TunnelBird {
   group: THREE.Group;
-  leftWing: THREE.Mesh;
-  rightWing: THREE.Mesh;
+  bodyGroup: THREE.Group;
+  leftInner: THREE.Group;
+  leftOuter: THREE.Group;
+  rightInner: THREE.Group;
+  rightOuter: THREE.Group;
+  tail: THREE.Mesh;
   baseX: number;
   baseY: number;
   baseZ: number;
@@ -87,6 +91,7 @@ export interface TunnelBird {
   speed: number;
   phase: number;
   flapSpeed: number;
+  glidePhase: number;
   scale: number;
 }
 
@@ -125,6 +130,17 @@ export interface TunnelButterfly {
   speed: number;
   phase: number;
   flapSpeed: number;
+}
+
+export interface TunnelBee {
+  group: THREE.Group;
+  leftWing: THREE.Mesh;
+  rightWing: THREE.Mesh;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  phase: number;
+  speed: number;
 }
 
 export interface TunnelWindmill {
@@ -186,6 +202,7 @@ export interface TunnelAtmosphereAssets {
   sunShafts: TunnelSunShaft[];
   birds: TunnelBird[];
   butterflies: TunnelButterfly[];
+  bees: TunnelBee[];
   windmills: TunnelWindmill[];
   drone: TunnelAgriDrone;
   sprinklers: TunnelSprinkler[];
@@ -1219,17 +1236,196 @@ function createSplashRingTexture(): THREE.CanvasTexture {
   );
 }
 
-/** Swept aerodynamic wing geometry for soaring 3D highland birds. */
-function createBirdWingGeometry(side: 1 | -1): THREE.BufferGeometry {
+/**
+ * High-detail procedural plumage texture for highland birds (warm chestnut-slate coverts,
+ * dark tapered primary flight feathers, and sunlit cream-ivory chest/underwing shading).
+ */
+function createBirdPlumageTexture(variant: 'swallow' | 'dove' | 'swift'): THREE.CanvasTexture {
+  const palettes = {
+    swallow: { upper: '#3D4B54', mid: '#56646C', tip: '#242B30', shaft: '#B9C4C8', belly: '#ECE6DA' },
+    dove: { upper: '#6E5C4E', mid: '#8C7A6B', tip: '#362E28', shaft: '#DDD3C5', belly: '#F2ECE2' },
+    swift: { upper: '#495248', mid: '#647061', tip: '#293028', shaft: '#C7D1C4', belly: '#E8E6DC' },
+  };
+  const pal = palettes[variant];
+  return createLabelTexture(
+    (ctx, w, h) => {
+      // Base feather gradient from leading edge (top) to trailing primary tips (bottom)
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0.0, pal.belly);
+      g.addColorStop(0.28, pal.mid);
+      g.addColorStop(0.66, pal.upper);
+      g.addColorStop(1.0, pal.tip);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      // Layered primary & secondary feather vane striations
+      for (let i = 0; i < 22; i++) {
+        const y = (i / 21) * h;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(20,24,22,0.22)' : 'rgba(255,250,240,0.14)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(0, y * 0.72);
+        ctx.quadraticCurveTo(w * 0.52, y * 0.88 + 6, w, y);
+        ctx.stroke();
+
+        // Delicate pale feather shaft (rachis)
+        ctx.strokeStyle = pal.shaft;
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.08, y * 0.74);
+        ctx.lineTo(w * 0.96, y * 0.98);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // Soft sunlit wing-covert sheen
+      const sheen = ctx.createRadialGradient(w * 0.35, h * 0.22, 6, w * 0.35, h * 0.22, w * 0.55);
+      sheen.addColorStop(0, 'rgba(255, 250, 236, 0.28)');
+      sheen.addColorStop(1, 'rgba(255, 250, 236, 0.0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, w, h);
+    },
+    256,
+    256
+  );
+}
+
+/** Smooth aerodynamic avian body (head, neck, rounded breast, streamlined rump) aligned along +Z. */
+function createSculptedBirdBodyGeometry(): THREE.BufferGeometry {
+  const pts: THREE.Vector2[] = [
+    new THREE.Vector2(0.001, -0.22), // tail root
+    new THREE.Vector2(0.022, -0.17),
+    new THREE.Vector2(0.044, -0.10),
+    new THREE.Vector2(0.062, -0.02), // mid torso
+    new THREE.Vector2(0.068, 0.05),  // full chest
+    new THREE.Vector2(0.054, 0.11),  // shoulder
+    new THREE.Vector2(0.038, 0.155), // neck tuck
+    new THREE.Vector2(0.046, 0.195), // head crown
+    new THREE.Vector2(0.036, 0.232), // forehead
+    new THREE.Vector2(0.015, 0.252), // beak base
+    new THREE.Vector2(0.001, 0.258),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 12);
+  // Rotate so +Y lathe axis points along +Z flight direction, slightly flattened vertically
+  geo.rotateX(Math.PI / 2);
+  geo.scale(0.88, 0.96, 1.0);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Cambered inner airfoil wing section (shoulder to wrist, x = 0..0.34*side).
+ * Has subtle 3D camber arch so wings catch sunlight organically rather than looking like flat paper.
+ */
+function createBirdInnerWingGeometry(side: 1 | -1): THREE.BufferGeometry {
+  const segsX = 6;
+  const segsZ = 4;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let ix = 0; ix <= segsX; ix++) {
+    const u = ix / segsX; // 0 = shoulder, 1 = wrist joint
+    const x = side * u * 0.34;
+    // Leading edge sweeps gently forward-then-back; trailing edge tapers naturally
+    const zLead = 0.095 - u * 0.035;
+    const zTrail = -0.125 + u * 0.022;
+    for (let iz = 0; iz <= segsZ; iz++) {
+      const v = iz / segsZ; // 0 = leading edge, 1 = trailing edge
+      const z = zLead + (zTrail - zLead) * v;
+      // Subtle airfoil camber: highest near 32% chord, slight thickness taper at trailing edge
+      const camber = Math.sin(v * Math.PI) * (0.024 - u * 0.006);
+      const arch = Math.sin(u * Math.PI * 0.5) * 0.014;
+      positions.push(x, camber + arch, z);
+      uvs.push(u * 0.52, v);
+    }
+  }
+
+  for (let ix = 0; ix < segsX; ix++) {
+    for (let iz = 0; iz < segsZ; iz++) {
+      const a = ix * (segsZ + 1) + iz;
+      const b = (ix + 1) * (segsZ + 1) + iz;
+      const c = (ix + 1) * (segsZ + 1) + (iz + 1);
+      const d = ix * (segsZ + 1) + (iz + 1);
+      if (side === 1) {
+        indices.push(a, d, b, b, d, c);
+      } else {
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Swept tapered outer primary wingtip (wrist to feather tip, local x = 0..0.42*side).
+ * Attaches as a child of the inner wing for natural 2-joint phase-lagged wingtip flexion.
+ */
+function createBirdOuterWingGeometry(side: 1 | -1): THREE.BufferGeometry {
+  const segsX = 7;
+  const segsZ = 4;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let ix = 0; ix <= segsX; ix++) {
+    const u = ix / segsX; // 0 = wrist, 1 = wingtip
+    const x = side * u * 0.42;
+    // Graceful backward sweep + tapered primary feather tip
+    const zLead = 0.06 - u * 0.145 - u * u * 0.04;
+    const zTrail = -0.103 - u * 0.055 + u * u * 0.025;
+    for (let iz = 0; iz <= segsZ; iz++) {
+      const v = iz / segsZ;
+      const z = zLead + (zTrail - zLead) * v;
+      const camber = Math.sin(v * Math.PI) * 0.015 * (1 - u * 0.72);
+      // Slight graceful upward primary feather tip curl
+      const tipCurl = u * u * 0.022;
+      positions.push(x, camber + tipCurl, z);
+      uvs.push(0.52 + u * 0.48, v);
+    }
+  }
+
+  for (let ix = 0; ix < segsX; ix++) {
+    for (let iz = 0; iz < segsZ; iz++) {
+      const a = ix * (segsZ + 1) + iz;
+      const b = (ix + 1) * (segsZ + 1) + iz;
+      const c = (ix + 1) * (segsZ + 1) + (iz + 1);
+      const d = ix * (segsZ + 1) + (iz + 1);
+      if (side === 1) {
+        indices.push(a, d, b, b, d, c);
+      } else {
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Sleek gently forked swallow/swift tail fan attached at the bird's rump. */
+function createBirdTailGeometry(): THREE.BufferGeometry {
   const shape = new THREE.Shape();
-  shape.moveTo(0, 0.04);
-  shape.quadraticCurveTo(side * 0.22, 0.08, side * 0.44, -0.02);
-  shape.quadraticCurveTo(side * 0.56, -0.06, side * 0.62, -0.11);
-  shape.quadraticCurveTo(side * 0.44, -0.11, side * 0.25, -0.07);
-  shape.quadraticCurveTo(side * 0.1, -0.05, 0, -0.05);
+  shape.moveTo(-0.028, 0);
+  shape.lineTo(-0.095, -0.21);
+  shape.quadraticCurveTo(-0.045, -0.17, 0, -0.135);
+  shape.quadraticCurveTo(0.045, -0.17, 0.095, -0.21);
+  shape.lineTo(0.028, 0);
   shape.closePath();
-  const geo = new THREE.ShapeGeometry(shape, 6);
-  geo.rotateX(-Math.PI / 2);
+  const geo = new THREE.ShapeGeometry(shape, 5);
+  geo.rotateX(Math.PI / 2);
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -1278,17 +1474,154 @@ function createForkedLightningGeometry(
   return geo;
 }
 
-/** Delicate butterfly wing geometry (swallowtail silhouette) for living greenhouse pollinators. */
+/**
+ * Crisp painted translucent swallowtail / monarch wing canvas texture (alpha cutout)
+ * so greenhouse butterflies look organic and luminous instead of flat triangles.
+ */
+function createButterflyWingTexture(
+  palette: 'birdwing' | 'limeSwallowtail' | 'monarch'
+): THREE.CanvasTexture {
+  const cfg = {
+    birdwing: { base: '#F5C53A', inner: '#FFF1A8', border: '#241D18', accent: '#E07A22' },
+    limeSwallowtail: { base: '#F2EBB5', inner: '#FCFBE0', border: '#2C261F', accent: '#D8A938' },
+    monarch: { base: '#E9852E', inner: '#F9BC63', border: '#221A16', accent: '#C84E1A' },
+  }[palette];
+
+  return createLabelTexture(
+    (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+
+      // Draw graceful forewing + scalloped hindwing silhouette (hinged at x = 0)
+      const drawSilhouette = () => {
+        ctx.beginPath();
+        ctx.moveTo(4, h * 0.42);
+        // Forewing sweeping outward & upward
+        ctx.bezierCurveTo(w * 0.28, h * 0.04, w * 0.88, h * 0.06, w * 0.94, h * 0.34);
+        ctx.bezierCurveTo(w * 0.96, h * 0.50, w * 0.72, h * 0.58, w * 0.56, h * 0.60);
+        // Hindwing with subtle swallowtail scallop
+        ctx.bezierCurveTo(w * 0.76, h * 0.68, w * 0.70, h * 0.92, w * 0.44, h * 0.94);
+        ctx.bezierCurveTo(w * 0.24, h * 0.95, w * 0.10, h * 0.78, 4, h * 0.60);
+        ctx.closePath();
+      };
+
+      // Dark velvety border outer fill
+      drawSilhouette();
+      ctx.fillStyle = cfg.border;
+      ctx.fill();
+
+      // Inner luminous wing color clipped inside silhouette
+      ctx.save();
+      drawSilhouette();
+      ctx.clip();
+
+      const grad = ctx.createRadialGradient(w * 0.18, h * 0.48, 8, w * 0.42, h * 0.48, w * 0.74);
+      grad.addColorStop(0.0, cfg.inner);
+      grad.addColorStop(0.58, cfg.base);
+      grad.addColorStop(0.84, cfg.accent);
+      grad.addColorStop(0.95, cfg.border);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Delicate dark wing venation radiating from thorax
+      ctx.strokeStyle = cfg.border;
+      ctx.lineWidth = 4.2;
+      const veinTargets: ReadonlyArray<readonly [number, number]> = [
+        [w * 0.86, h * 0.16],
+        [w * 0.94, h * 0.32],
+        [w * 0.84, h * 0.48],
+        [w * 0.64, h * 0.57],
+        [w * 0.66, h * 0.76],
+        [w * 0.46, h * 0.92],
+        [w * 0.24, h * 0.86],
+      ];
+      veinTargets.forEach(([vx, vy]) => {
+        ctx.beginPath();
+        ctx.moveTo(6, h * 0.48);
+        ctx.quadraticCurveTo(vx * 0.52, (h * 0.48 + vy) * 0.48, vx, vy);
+        ctx.stroke();
+      });
+
+      // Tiny ivory pearl spots along the dark outer margin
+      ctx.fillStyle = 'rgba(255, 252, 240, 0.92)';
+      const spots: ReadonlyArray<readonly [number, number, number]> = [
+        [w * 0.83, h * 0.18, 4.2],
+        [w * 0.88, h * 0.28, 3.8],
+        [w * 0.85, h * 0.40, 3.6],
+        [w * 0.74, h * 0.50, 3.2],
+        [w * 0.63, h * 0.74, 3.6],
+        [w * 0.51, h * 0.86, 3.6],
+        [w * 0.35, h * 0.88, 3.2],
+      ];
+      spots.forEach(([sx, sy, sr]) => {
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    },
+    256,
+    256
+  );
+}
+
+/** Gently cambered textured butterfly wing geometry (hinged at x = 0, spans 0.105m). */
 function createButterflyWingGeometry(side: 1 | -1): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0.01);
-  shape.bezierCurveTo(side * 0.055, 0.068, side * 0.115, 0.05, side * 0.092, 0.005);
-  shape.bezierCurveTo(side * 0.078, -0.008, side * 0.095, -0.036, side * 0.052, -0.052);
-  shape.bezierCurveTo(side * 0.024, -0.056, side * 0.008, -0.03, 0, -0.015);
-  shape.closePath();
-  const geo = new THREE.ShapeGeometry(shape, 6);
-  geo.rotateX(-Math.PI / 2);
+  const segsX = 4;
+  const segsZ = 4;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let ix = 0; ix <= segsX; ix++) {
+    const u = ix / segsX;
+    const x = side * u * 0.115;
+    for (let iz = 0; iz <= segsZ; iz++) {
+      const v = iz / segsZ; // 0 = front (forewing tip), 1 = back (hindwing)
+      const z = (0.5 - v) * 0.125;
+      // Subtle organic arch so wings catch greenhouse light naturally
+      const y = Math.sin(u * Math.PI * 0.75) * 0.008;
+      positions.push(x, y, z);
+      uvs.push(u, 1 - v);
+    }
+  }
+  for (let ix = 0; ix < segsX; ix++) {
+    for (let iz = 0; iz < segsZ; iz++) {
+      const a = ix * (segsZ + 1) + iz;
+      const b = (ix + 1) * (segsZ + 1) + iz;
+      const c = (ix + 1) * (segsZ + 1) + (iz + 1);
+      const d = ix * (segsZ + 1) + (iz + 1);
+      if (side === 1) {
+        indices.push(a, d, b, b, d, c);
+      } else {
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
   return geo;
+}
+
+/** Fuzzy striped golden-amber & espresso bumblebee body texture for tomato blossom pollinators. */
+function createBeeBodyTexture(): THREE.CanvasTexture {
+  return createLabelTexture(
+    (ctx, w, h) => {
+      ctx.fillStyle = '#E8A825';
+      ctx.fillRect(0, 0, w, h);
+      // Natural fuzzy dark bands across thorax & abdomen
+      ctx.fillStyle = '#231B14';
+      ctx.fillRect(0, h * 0.0, w, h * 0.18); // head
+      ctx.fillRect(0, h * 0.34, w, h * 0.16);
+      ctx.fillRect(0, h * 0.60, w, h * 0.16);
+      ctx.fillRect(0, h * 0.84, w, h * 0.16);
+    },
+    64,
+    128
+  );
 }
 
 /** Smooth sun glow corona texture for the open highland sky. */
@@ -3604,39 +3937,91 @@ export function buildLeafTunnel(opts: {
     sunShafts.push({ mesh, mat, baseOpacity, phase: i * 0.95 });
   }
 
-  // ---------- Animated 3D soaring highland birds (larger & clearly visible through glass roof & valley) ----------
-  const birdBodyGeo = new THREE.ConeGeometry(0.065, 0.42, 5);
-  birdBodyGeo.rotateX(Math.PI / 2);
-  const leftWingGeo = createBirdWingGeometry(-1);
-  const rightWingGeo = createBirdWingGeometry(1);
-  const birdMat = new THREE.MeshStandardMaterial({
-    color: '#1E2D28',
-    roughness: 0.65,
-    side: THREE.DoubleSide,
+  // ---------- Sculpted, feathered, 2-joint articulated 3D highland birds ----------
+  const birdBodyGeo = createSculptedBirdBodyGeometry();
+  const birdBeakGeo = new THREE.ConeGeometry(0.015, 0.075, 6);
+  birdBeakGeo.rotateX(Math.PI / 2);
+  const birdTailGeo = createBirdTailGeometry();
+  const leftInnerGeo = createBirdInnerWingGeometry(-1);
+  const leftOuterGeo = createBirdOuterWingGeometry(-1);
+  const rightInnerGeo = createBirdInnerWingGeometry(1);
+  const rightOuterGeo = createBirdOuterWingGeometry(1);
+
+  const birdVariants: ReadonlyArray<'swallow' | 'dove' | 'swift'> = ['swallow', 'dove', 'swift'];
+  const birdPlumageMats = birdVariants.map((variant) => {
+    const tex = createBirdPlumageTexture(variant);
+    textures.push(tex);
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.72,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
   });
+  const birdBeakMat = new THREE.MeshStandardMaterial({
+    color: '#4B3A26',
+    roughness: 0.55,
+    metalness: 0.08,
+  });
+
   const birds: TunnelBird[] = [];
-  const birdCount = compact ? 6 : 9;
+  const birdCount = compact ? 6 : 8;
   for (let i = 0; i < birdCount; i++) {
     const bGroup = new THREE.Group();
-    const body = new THREE.Mesh(birdBodyGeo, birdMat);
-    const leftWing = new THREE.Mesh(leftWingGeo, birdMat);
-    const rightWing = new THREE.Mesh(rightWingGeo, birdMat);
-    bGroup.add(body, leftWing, rightWing);
-    const sc = 1.45 + rand() * 0.85;
+    const bodyGroup = new THREE.Group();
+    const plumageMat = birdPlumageMats[i % birdPlumageMats.length]!;
+
+    const body = new THREE.Mesh(birdBodyGeo, plumageMat);
+    const beak = new THREE.Mesh(birdBeakGeo, birdBeakMat);
+    beak.position.set(0, 0.006, 0.285);
+    const tail = new THREE.Mesh(birdTailGeo, plumageMat);
+    tail.position.set(0, 0.008, -0.20);
+
+    // 2-joint articulated left wing (shoulder -> wrist -> primary wingtip)
+    const leftInner = new THREE.Group();
+    leftInner.position.set(-0.045, 0.022, 0.02);
+    const leftInnerMesh = new THREE.Mesh(leftInnerGeo, plumageMat);
+    const leftOuter = new THREE.Group();
+    leftOuter.position.set(-0.34, 0.014, 0);
+    const leftOuterMesh = new THREE.Mesh(leftOuterGeo, plumageMat);
+    leftOuter.add(leftOuterMesh);
+    leftInner.add(leftInnerMesh, leftOuter);
+
+    // 2-joint articulated right wing
+    const rightInner = new THREE.Group();
+    rightInner.position.set(0.045, 0.022, 0.02);
+    const rightInnerMesh = new THREE.Mesh(rightInnerGeo, plumageMat);
+    const rightOuter = new THREE.Group();
+    rightOuter.position.set(0.34, 0.014, 0);
+    const rightOuterMesh = new THREE.Mesh(rightOuterGeo, plumageMat);
+    rightOuter.add(rightOuterMesh);
+    rightInner.add(rightInnerMesh, rightOuter);
+
+    bodyGroup.add(body, beak, tail, leftInner, rightInner);
+    bGroup.add(bodyGroup);
+
+    // Natural graceful highland bird scale (refined so birds look realistic, not oversized silhouettes)
+    const sc = 0.88 + rand() * 0.36;
     bGroup.scale.setScalar(sc);
     group.add(bGroup);
+
     birds.push({
       group: bGroup,
-      leftWing,
-      rightWing,
-      baseX: (i % 2 === 0 ? -1 : 1) * (1.2 + rand() * 3.5),
-      baseY: 5.0 + (i % 4) * 0.85 + rand() * 0.7,
-      baseZ: TUNNEL_Z_ENTRANCE - 10 - i * 4.8,
-      rx: 7.5 + rand() * 6.5,
-      rz: 8.5 + rand() * 8.5,
-      speed: 0.18 + rand() * 0.1,
-      phase: (i / birdCount) * Math.PI * 2,
-      flapSpeed: 5.8 + rand() * 2.0,
+      bodyGroup,
+      leftInner,
+      leftOuter,
+      rightInner,
+      rightOuter,
+      tail,
+      baseX: (i % 2 === 0 ? -1 : 1) * (2.6 + rand() * 4.2),
+      baseY: 6.2 + (i % 4) * 1.05 + rand() * 0.85,
+      baseZ: TUNNEL_Z_ENTRANCE - 12 - i * 5.2,
+      rx: 8.5 + rand() * 6.5,
+      rz: 10.5 + rand() * 9.0,
+      speed: 0.16 + rand() * 0.08,
+      phase: (i / birdCount) * Math.PI * 2 + rand() * 0.4,
+      flapSpeed: 6.2 + rand() * 1.8,
+      glidePhase: rand() * Math.PI * 2,
       scale: sc,
     });
   }
@@ -3847,43 +4232,104 @@ export function buildLeafTunnel(opts: {
     sprinklers.push({ head, sprayMat, phase: sp.phase });
   });
 
-  // ---------- Living interior world: 3D butterflies fluttering along the tomato rows ----------
+  // ---------- Living interior world: painted swallowtail & monarch 3D butterflies ----------
   const bLeftGeo = createButterflyWingGeometry(-1);
   const bRightGeo = createButterflyWingGeometry(1);
-  const bBodyGeo = new THREE.CylinderGeometry(0.008, 0.006, 0.075, 5);
+  const bBodyGeo = new THREE.CapsuleGeometry(0.0055, 0.048, 4, 6);
   bBodyGeo.rotateX(Math.PI / 2);
-  const bBodyMat = new THREE.MeshStandardMaterial({ color: '#2B241A', roughness: 0.8 });
-  const butterflyColors = ['#F7C948', '#FFF3C4', '#F49D37', '#FFE57F'];
+  const bBodyMat = new THREE.MeshStandardMaterial({ color: '#241D17', roughness: 0.82 });
+  const bAntennaGeo = new THREE.CylinderGeometry(0.001, 0.0014, 0.028, 4);
+  const bfPalettes: ReadonlyArray<'birdwing' | 'limeSwallowtail' | 'monarch'> = [
+    'birdwing',
+    'limeSwallowtail',
+    'monarch',
+  ];
+  const butterflyWingMats = bfPalettes.map((pal) => {
+    const tex = createButterflyWingTexture(pal);
+    textures.push(tex);
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      alphaTest: 0.35,
+      roughness: 0.48,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+  });
   const butterflies: TunnelButterfly[] = [];
   const butterflyCount = compact ? 5 : 8;
   for (let i = 0; i < butterflyCount; i++) {
     const bfGroup = new THREE.Group();
-    const wMat = new THREE.MeshStandardMaterial({
-      color: butterflyColors[i % butterflyColors.length],
-      emissive: new THREE.Color(butterflyColors[i % butterflyColors.length]),
-      emissiveIntensity: 0.25,
-      roughness: 0.55,
-      side: THREE.DoubleSide,
-    });
+    const wMat = butterflyWingMats[i % butterflyWingMats.length]!;
     const body = new THREE.Mesh(bBodyGeo, bBodyMat);
+    const lAnt = new THREE.Mesh(bAntennaGeo, bBodyMat);
+    lAnt.position.set(-0.006, 0.008, 0.036);
+    lAnt.rotation.set(0.55, 0, 0.34);
+    const rAnt = new THREE.Mesh(bAntennaGeo, bBodyMat);
+    rAnt.position.set(0.006, 0.008, 0.036);
+    rAnt.rotation.set(0.55, 0, -0.34);
     const lWing = new THREE.Mesh(bLeftGeo, wMat);
     const rWing = new THREE.Mesh(bRightGeo, wMat);
-    bfGroup.add(body, lWing, rWing);
-    bfGroup.scale.setScalar(1.05 + (i % 3) * 0.18);
+    bfGroup.add(body, lAnt, rAnt, lWing, rWing);
+    bfGroup.scale.setScalar(0.95 + (i % 3) * 0.16);
     group.add(bfGroup);
     butterflies.push({
       group: bfGroup,
       leftWing: lWing,
       rightWing: rWing,
-      baseX: (i % 2 === 0 ? -1 : 1) * (0.45 + rand() * 0.65),
+      baseX: (i % 2 === 0 ? -1 : 1) * (0.52 + rand() * 0.62),
       baseY: 1.05 + rand() * 0.85,
       baseZ: TUNNEL_Z_ENTRANCE - 3.5 - (i / butterflyCount) * (tunnelLength - 7),
       ampX: 0.42 + rand() * 0.35,
       ampY: 0.24 + rand() * 0.22,
       ampZ: 1.15 + rand() * 0.9,
-      speed: 0.55 + rand() * 0.38,
+      speed: 0.48 + rand() * 0.32,
       phase: rand() * Math.PI * 2,
-      flapSpeed: 13.5 + rand() * 4.5,
+      flapSpeed: 12.0 + rand() * 4.2,
+    });
+  }
+
+  // ---------- Living interior world: fuzzy 3D greenhouse pollinator bumblebees ----------
+  const beeTex = createBeeBodyTexture();
+  textures.push(beeTex);
+  const beeBodyGeo = new THREE.CapsuleGeometry(0.013, 0.022, 5, 8);
+  beeBodyGeo.rotateX(Math.PI / 2);
+  const beeBodyMat = new THREE.MeshStandardMaterial({
+    map: beeTex,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  const beeWingGeo = new THREE.CircleGeometry(0.022, 8);
+  beeWingGeo.scale(1.35, 0.65, 1);
+  beeWingGeo.rotateX(-Math.PI / 2);
+  const beeWingMat = new THREE.MeshPhysicalMaterial({
+    color: '#F4FAFF',
+    transparent: true,
+    opacity: 0.42,
+    roughness: 0.15,
+    metalness: 0.1,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const bees: TunnelBee[] = [];
+  const beeCount = compact ? 3 : 5;
+  for (let i = 0; i < beeCount; i++) {
+    const beeGroup = new THREE.Group();
+    const bBody = new THREE.Mesh(beeBodyGeo, beeBodyMat);
+    const lWing = new THREE.Mesh(beeWingGeo, beeWingMat);
+    lWing.position.set(-0.018, 0.011, 0.002);
+    const rWing = new THREE.Mesh(beeWingGeo, beeWingMat);
+    rWing.position.set(0.018, 0.011, 0.002);
+    beeGroup.add(bBody, lWing, rWing);
+    group.add(beeGroup);
+    bees.push({
+      group: beeGroup,
+      leftWing: lWing,
+      rightWing: rWing,
+      baseX: (i % 2 === 0 ? -1 : 1) * (1.18 + rand() * 0.28),
+      baseY: 1.15 + rand() * 0.58,
+      baseZ: TUNNEL_Z_ENTRANCE - 4.2 - (i / beeCount) * (tunnelLength - 9),
+      phase: rand() * Math.PI * 2,
+      speed: 1.15 + rand() * 0.55,
     });
   }
 
@@ -4161,6 +4607,7 @@ export function buildLeafTunnel(opts: {
     sunShafts,
     birds,
     butterflies,
+    bees,
     windmills,
     drone,
     sprinklers,

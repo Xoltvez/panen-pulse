@@ -905,26 +905,54 @@ export function LeafTunnel3DScene({
         atmosphere.splashMesh.instanceMatrix.needsUpdate = true;
       }
 
-      // Soaring 3D highland birds gliding & flapping overhead across the open sky (ALWAYS LIVE!)
-      const birdSpeedMul = weatherRef.current === 'petir' ? 1.55 : weatherRef.current === 'hujan' ? 1.28 : 1.0;
+      // Sculpted 2-joint articulated 3D highland birds: fluid flapping + smooth soaring thermal glides
+      const birdSpeedMul = weatherRef.current === 'petir' ? 1.48 : weatherRef.current === 'hujan' ? 1.24 : 1.0;
       atmosphere.birds.forEach((b, bi) => {
         const ang = (pauseWorld ? 0 : elapsed * b.speed * birdSpeedMul) + b.phase;
         const nx = b.baseX + Math.cos(ang) * b.rx;
         const nz = b.baseZ + Math.sin(ang) * b.rz;
-        const ny = b.baseY + Math.sin(ang * 2.0 + bi) * 0.55 + (wet > 0.5 ? 1.6 : 0);
+        const climbSlope = Math.cos(ang * 1.5 + bi) * 0.65;
+        const ny = b.baseY + Math.sin(ang * 1.5 + bi) * 0.65 + (wet > 0.5 ? 1.5 : 0);
         const dx = -Math.sin(ang) * b.rx;
         const dz = Math.cos(ang) * b.rz;
+
         b.group.position.set(nx, ny, nz);
+        // Smooth aerodynamic yaw + gentle pitch into climb/descent + banked turn roll
         b.group.rotation.set(
-          Math.sin(ang * 2.0 + bi) * 0.06,
+          -climbSlope * 0.14,
           Math.atan2(dx, dz),
-          -Math.cos(ang) * 0.24
+          -Math.cos(ang) * 0.28
         );
-        const glideCycle = 0.5 + 0.5 * Math.sin(elapsed * 0.65 + b.phase * 2.3);
-        const flapAmp = glideCycle > 0.34 ? 0.56 : 0.1;
-        const flap = pauseWorld ? 0.12 : Math.sin(elapsed * b.flapSpeed + b.phase * 3.0) * flapAmp;
-        b.leftWing.rotation.z = flap;
-        b.rightWing.rotation.z = -flap;
+
+        // Smooth blend between active wingbeats (flapBlend ~ 1) and long graceful glides (flapBlend ~ 0)
+        const rawCycle = 0.5 + 0.5 * Math.sin(elapsed * 0.42 + b.glidePhase);
+        const flapBlend = pauseWorld
+          ? 0
+          : Math.min(1, Math.max(0, (rawCycle - 0.32) / 0.28));
+        const smoothFlap = flapBlend * flapBlend * (3 - 2 * flapBlend);
+
+        const p = elapsed * b.flapSpeed + b.phase * 3.0;
+        // Asymmetric real-bird wingbeat: stronger downstroke + phase-lagged outer primary wingtip fold
+        const innerWave = Math.sin(p) + 0.22 * Math.sin(2 * p);
+        const outerWave = Math.sin(p - 0.85) + 0.18 * Math.sin(2 * (p - 0.85));
+
+        const glideInner = 0.16; // gentle soaring dihedral
+        const glideOuter = -0.07; // relaxed primary feather arch
+        const innerAngle = glideInner * (1 - smoothFlap) + (innerWave * 0.48 + 0.08) * smoothFlap;
+        const outerAngle = glideOuter * (1 - smoothFlap) + (outerWave * 0.58 - 0.12) * smoothFlap;
+        const wingTwist = Math.cos(p) * 0.14 * smoothFlap;
+
+        b.leftInner.rotation.z = -innerAngle;
+        b.leftInner.rotation.x = wingTwist;
+        b.leftOuter.rotation.z = -outerAngle;
+
+        b.rightInner.rotation.z = innerAngle;
+        b.rightInner.rotation.x = wingTwist;
+        b.rightOuter.rotation.z = outerAngle;
+
+        // Subtle counter-phase body lift on downstroke + stabilizing tail pitch
+        b.bodyGroup.position.y = -innerWave * 0.038 * smoothFlap;
+        b.tail.rotation.x = 0.06 - climbSlope * 0.18 + innerWave * 0.06 * smoothFlap;
       });
 
       // Living exterior & interior world animations (NEVER frozen by OS reduced-motion!)
@@ -983,22 +1011,43 @@ export function LeafTunnel3DScene({
           sp.head.visible = true;
         });
 
-        // Living interior world: 3D butterflies fluttering along the tomato rows (shelter in rain)
+        // Living interior world: painted swallowtail & monarch 3D butterflies (organic flower-to-flower flutter)
         const dryFactor = Math.max(0, 1 - wet * 2.2);
         atmosphere.butterflies.forEach((bf) => {
           bf.group.visible = dryFactor > 0.05;
           if (!bf.group.visible) return;
-          const bt = elapsed * bf.speed + bf.phase;
-          const bx = bf.baseX + Math.sin(bt) * bf.ampX;
-          const by = bf.baseY + Math.sin(bt * 1.7 + 0.6) * bf.ampY;
+          // Smooth speed modulation so butterflies occasionally hover near blossoms before darting onward
+          const hoverSlow = 0.32 * Math.sin(elapsed * 0.55 + bf.phase * 1.7);
+          const bt = elapsed * bf.speed + hoverSlow + bf.phase;
+          const flapWave = Math.sin(elapsed * bf.flapSpeed + bf.phase * 4.0);
+          const bx = bf.baseX + Math.sin(bt) * bf.ampX + Math.sin(bt * 2.3) * 0.08;
+          const by = bf.baseY + Math.sin(bt * 1.6 + 0.6) * bf.ampY - flapWave * 0.014;
           const bz = bf.baseZ + Math.cos(bt * 0.72) * bf.ampZ;
           const bVx = Math.cos(bt) * bf.ampX * bf.speed;
           const bVz = -Math.sin(bt * 0.72) * bf.ampZ * bf.speed * 0.72;
           bf.group.position.set(bx, by, bz);
-          bf.group.rotation.set(0.12, Math.atan2(bVx, bVz), Math.sin(bt * 2.1) * 0.15);
-          const bFlap = Math.sin(elapsed * bf.flapSpeed + bf.phase * 4.0) * 0.78;
-          bf.leftWing.rotation.z = bFlap;
-          bf.rightWing.rotation.z = -bFlap;
+          bf.group.rotation.set(0.16, Math.atan2(bVx, bVz), Math.sin(bt * 2.1) * 0.14);
+          // Natural asymmetric butterfly wingbeat (opens wide then closes nearly upright)
+          const bFlap = flapWave * 0.88 + 0.16;
+          bf.leftWing.rotation.z = -bFlap;
+          bf.rightWing.rotation.z = bFlap;
+        });
+
+        // Living interior world: fuzzy 3D pollinator bumblebees hovering around tomato blossoms
+        atmosphere.bees.forEach((bee) => {
+          bee.group.visible = dryFactor > 0.08;
+          if (!bee.group.visible) return;
+          const t = elapsed * bee.speed + bee.phase;
+          const bx = bee.baseX + Math.sin(t * 1.3) * 0.16 + Math.sin(t * 3.1) * 0.03;
+          const by = bee.baseY + Math.sin(t * 2.1 + 0.5) * 0.09;
+          const bz = bee.baseZ + Math.cos(t * 0.9) * 0.34;
+          const bVx = Math.cos(t * 1.3) * 0.16;
+          const bVz = -Math.sin(t * 0.9) * 0.34;
+          bee.group.position.set(bx, by, bz);
+          bee.group.rotation.set(0.08, Math.atan2(bVx, bVz), Math.sin(t * 2.5) * 0.1);
+          const buzz = Math.sin(elapsed * 46 + bee.phase * 5.0) * 0.65;
+          bee.leftWing.rotation.z = -buzz - 0.12;
+          bee.rightWing.rotation.z = buzz + 0.12;
         });
 
         // Living interior world: periodic cooling mist plumes drifting down from overhead brass nozzles
