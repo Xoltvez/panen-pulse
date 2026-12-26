@@ -912,15 +912,34 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
               </p>
             )}
             {mode === 'register' && (
-              <p>
-                Sudah punya akun?{' '}
-                <Link
-                  to="/login"
-                  className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
-                >
-                  Masuk di sini
-                </Link>
-              </p>
+              <>
+                <p className="text-[11px] leading-relaxed text-[#7A8A81]">
+                  Dengan mendaftar, Anda menyetujui{' '}
+                  <Link
+                    to="/syarat-ketentuan"
+                    className="font-medium text-[#174C38] underline underline-offset-2"
+                  >
+                    Syarat &amp; Ketentuan
+                  </Link>{' '}
+                  serta{' '}
+                  <Link
+                    to="/kebijakan-privasi"
+                    className="font-medium text-[#174C38] underline underline-offset-2"
+                  >
+                    Kebijakan Privasi
+                  </Link>{' '}
+                  PANENPULSE.
+                </p>
+                <p>
+                  Sudah punya akun?{' '}
+                  <Link
+                    to="/login"
+                    className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
+                  >
+                    Masuk di sini
+                  </Link>
+                </p>
+              </>
             )}
             {mode === 'forgot' && (
               <Link

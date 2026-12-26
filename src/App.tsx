@@ -217,6 +217,51 @@ const CuacaPage = lazy(() =>
     'public-cuaca'
   )
 );
+const TentangPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicTrustPages').then((m) => ({
+        default: m.TentangPage,
+      })),
+    'public-tentang'
+  )
+);
+const KebijakanPrivasiPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicTrustPages').then((m) => ({
+        default: m.KebijakanPrivasiPage,
+      })),
+    'public-privasi'
+  )
+);
+const SyaratKetentuanPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicTrustPages').then((m) => ({
+        default: m.SyaratKetentuanPage,
+      })),
+    'public-syarat'
+  )
+);
+const BantuanPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicTrustPages').then((m) => ({
+        default: m.BantuanPage,
+      })),
+    'public-bantuan'
+  )
+);
+const NotFoundPage = lazy(() =>
+  retryImport(
+    () =>
+      import('@/pages/PublicTrustPages').then((m) => ({
+        default: m.NotFoundPage,
+      })),
+    'public-404'
+  )
+);
 
 const FARMER_CHROME_PREFIXES = [
   "/dashboard",
@@ -231,10 +276,28 @@ const FARMER_CHROME_PREFIXES = [
   "/settings",
 ];
 
-/** Public site pages that share the persistent navbar (auth pages have their own layout). */
+const AUTH_ONLY_PATHS = new Set([
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/admin/login",
+  "/super-admin/login",
+]);
+
+/** Public site pages (including trust/legal & 404) that share the persistent navbar. */
 function isPublicSitePath(pathname: string) {
   const normalized = pathname.replace(/\/+$/, "") || "/";
-  return PUBLIC_NAV_LINKS.some((link) => link.to === normalized);
+  if (AUTH_ONLY_PATHS.has(normalized)) return false;
+  return (
+    PUBLIC_NAV_LINKS.some((link) => link.to === normalized) ||
+    normalized === "/tentang" ||
+    normalized === "/kebijakan-privasi" ||
+    normalized === "/syarat-ketentuan" ||
+    normalized === "/bantuan" ||
+    !FARMER_CHROME_PREFIXES.some(
+      (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+    )
+  );
 }
 
 function RouteFallback() {
@@ -528,6 +591,16 @@ function AppRoutes() {
                 <Route path="/info-penyakit" element={<InfoPenyakitPage />} />
                 <Route path="/edukasi" element={<EdukasiPage />} />
                 <Route path="/cuaca" element={<CuacaPage />} />
+                <Route path="/tentang" element={<TentangPage />} />
+                <Route
+                  path="/kebijakan-privasi"
+                  element={<KebijakanPrivasiPage />}
+                />
+                <Route
+                  path="/syarat-ketentuan"
+                  element={<SyaratKetentuanPage />}
+                />
+                <Route path="/bantuan" element={<BantuanPage />} />
                 <Route
                   path="/login"
                   element={<AuthPage mode="login" portal="farmer" />}
@@ -548,7 +621,7 @@ function AppRoutes() {
                   path="/forgot-password"
                   element={<AuthPage mode="forgot" />}
                 />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </motion.div>
           </Suspense>
