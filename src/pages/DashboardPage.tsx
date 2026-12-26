@@ -19,9 +19,22 @@ import {
   ChartNoAxesColumnIncreasing,
   BookOpen,
   History,
+  Clock,
+  Sunrise,
+  Sun,
+  Sunset,
+  Moon,
+  CloudRain,
+  CloudLightning,
 } from "lucide-react";
 import { WeatherIllustration } from "@/components/ui/WeatherIllustration";
 import { DiseaseLeafIllustration } from "@/components/ui/DiseaseLeafIllustration";
+import { DashboardGardenAtmosphere } from "@/components/dashboard/DashboardGardenAtmosphere";
+import {
+  resolveGardenScene,
+  useRealtimeGardenPeriod,
+  type GardenDemoMode,
+} from "@/components/dashboard/gardenTimePeriod";
 import { DISEASE_GUIDES } from "@/data/diseases";
 import { matchesRegionScope } from "@/data/regions";
 import { triggerAppTour } from "@/lib/appTour";
@@ -79,6 +92,14 @@ export function DashboardPage() {
   const [broadcasts, setBroadcasts] = useState<AdminBroadcastAlert[]>([]);
   const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>(
     [],
+  );
+  const realtimeGardenPeriod = useRealtimeGardenPeriod();
+  const [gardenDemoMode, setGardenDemoMode] = useState<GardenDemoMode>("auto");
+  const gardenScene = resolveGardenScene(
+    gardenDemoMode,
+    realtimeGardenPeriod,
+    weather?.current.conditionLabel,
+    weather?.current.windSpeedKmh,
   );
 
   useEffect(() => {
@@ -356,17 +377,16 @@ export function DashboardPage() {
       <section
         className="dashboard-hero-grid"
         data-tour="dashboard-weather-scanner"
+        data-garden-period={gardenScene.period}
+        data-garden-weather={gardenScene.weather}
+        data-garden-scene={gardenScene.isDarkScene ? "dark" : "light"}
         data-bento
       >
         <div className="dashboard-welcome">
-          <img
-            src="/images/dashboard-tomatoes.webp"
-            alt=""
-            className="dashboard-banner"
-            fetchPriority="high"
-            decoding="async"
-            width={1600}
-            height={533}
+          <DashboardGardenAtmosphere
+            period={gardenScene.period}
+            weather={gardenScene.weather}
+            windSpeedKmh={gardenScene.windSpeedKmh}
           />
           <div className="dashboard-welcome-copy">
             <h1>
@@ -378,9 +398,47 @@ export function DashboardPage() {
               <br className="hidden sm:block" /> dengan teknologi AI dari
               PanenPulse.
             </p>
-            <Link className="dashboard-primary" to="/diagnosis">
-              Mulai Diagnosis <ArrowRight size={18} />
-            </Link>
+            <div className="dashboard-hero-controls">
+              <Link className="dashboard-primary" to="/diagnosis">
+                Mulai Diagnosis <ArrowRight size={18} />
+              </Link>
+              <div
+                className="dashboard-demo-modes"
+                role="group"
+                aria-label="Mode suasana kebun"
+              >
+                {(
+                  [
+                    { id: "auto", label: "Auto", Icon: Clock },
+                    { id: "pagi", label: "Pagi", Icon: Sunrise },
+                    { id: "siang", label: "Siang", Icon: Sun },
+                    { id: "sore", label: "Sore", Icon: Sunset },
+                    { id: "malam", label: "Malam", Icon: Moon },
+                    { id: "hujan", label: "Hujan", Icon: CloudRain },
+                    { id: "petir", label: "Petir", Icon: CloudLightning },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const isActive = gardenDemoMode === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setGardenDemoMode(id)}
+                      aria-pressed={isActive}
+                      title={
+                        id === "auto"
+                          ? "Otomatis mengikuti waktu lokal & cuaca BMKG"
+                          : `Mode demo: ${label}`
+                      }
+                      className={`dashboard-demo-pill${isActive ? " is-active" : ""}${id === "petir" ? " is-storm" : ""}`}
+                    >
+                      <Icon size={12.5} aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
         <Link

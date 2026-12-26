@@ -734,12 +734,13 @@ function PortalAuthPage({
           </form>
 
           {mode !== 'forgot' && (
-            <div className="mt-5 space-y-3">
-              <div className="relative flex items-center justify-center">
-                <div className="w-full border-t border-[#E3E7DF]" />
-                <span className="absolute bg-white px-3 text-[11px] font-medium text-[#808F86]">
+            <div className="mt-5 space-y-3.5">
+              <div className="flex items-center gap-3.5 py-0.5">
+                <span className="h-px flex-1 bg-[#DCE4DA]" />
+                <span className="text-[11px] font-medium tracking-wide text-[#7A8A81]">
                   atau akses instan
                 </span>
+                <span className="h-px flex-1 bg-[#DCE4DA]" />
               </div>
 
               <div className="rounded-2xl border border-[#CBEAD6] bg-[#F4FAF6] p-3.5 space-y-2.5">
@@ -836,33 +837,15 @@ function PortalAuthPage({
 
           <div className="mt-6 flex flex-col gap-2 border-t border-[#E3E7DF] pt-4 text-center text-xs text-[#718078]">
             {mode === 'login' && effectivePortal === 'farmer' && (
-              <>
-                <p>
-                  Belum punya akun?{' '}
-                  <Link
-                    to="/register"
-                    className="font-semibold text-[#174C38] hover:underline"
-                  >
-                    Daftar di sini
-                  </Link>
-                </p>
-                <p className="text-[11px] text-[#808F86]">
-                  Login portal lain:{' '}
-                  <Link
-                    to="/admin/login"
-                    className="font-medium text-[#174C38] hover:underline"
-                  >
-                    Dinas / PPL
-                  </Link>{' '}
-                  ·{' '}
-                  <Link
-                    to="/super-admin/login"
-                    className="font-medium text-[#174C38] hover:underline"
-                  >
-                    Super Admin
-                  </Link>
-                </p>
-              </>
+              <p>
+                Belum punya akun?{' '}
+                <Link
+                  to="/register"
+                  className="font-semibold text-[#174C38] hover:underline"
+                >
+                  Daftar di sini
+                </Link>
+              </p>
             )}
             {mode === 'login' && effectivePortal === 'admin' && (
               <>
@@ -897,15 +880,34 @@ function PortalAuthPage({
               </>
             )}
             {mode === 'register' && (
-              <p>
-                Sudah punya akun?{' '}
-                <Link
-                  to="/login"
-                  className="font-semibold text-[#174C38] hover:underline"
-                >
-                  Masuk di sini
-                </Link>
-              </p>
+              <>
+                <p className="text-[11px] leading-relaxed text-[#7A8A81]">
+                  Dengan mendaftar, Anda menyetujui{' '}
+                  <Link
+                    to="/syarat-ketentuan"
+                    className="font-medium text-[#174C38] underline underline-offset-2"
+                  >
+                    Syarat &amp; Ketentuan
+                  </Link>{' '}
+                  serta{' '}
+                  <Link
+                    to="/kebijakan-privasi"
+                    className="font-medium text-[#174C38] underline underline-offset-2"
+                  >
+                    Kebijakan Privasi
+                  </Link>{' '}
+                  PANENPULSE.
+                </p>
+                <p>
+                  Sudah punya akun?{' '}
+                  <Link
+                    to="/login"
+                    className="font-semibold text-[#174C38] hover:underline"
+                  >
+                    Masuk di sini
+                  </Link>
+                </p>
+              </>
             )}
             {mode === 'forgot' && (
               <Link

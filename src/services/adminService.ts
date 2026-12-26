@@ -1360,7 +1360,7 @@ export function printAdminMonitoringReportPdf(
     <thead><tr><th>Nama Kebun</th><th>Pemilik</th><th>Lokasi</th><th>Risiko</th><th style="text-align:right">Scan</th></tr></thead>
     <tbody>${farmRows}</tbody>
   </table>
-  <div class="foot">PANENPULSE — Grow Smarter. Harvest Better. · Mode data: ${bundle.mode === 'demo' ? 'Demo Admin' : 'Supabase Live RLS'}</div>
+  <div class="foot">PANENPULSE - Grow Smarter. Harvest Better. · Mode data: ${bundle.mode === 'demo' ? 'Demo Admin' : 'Supabase Live RLS'}</div>
 </body>
 </html>`;
 

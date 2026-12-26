@@ -181,7 +181,7 @@ const FOLIAGE = [
 /** Round photo framed by foliage, so the leaf becomes one plant when the view zooms out. */
 function PlantLevel() {
   return (
-    <div className="relative flex h-full items-center justify-center">
+    <div className="relative flex h-full items-center justify-center p-4">
       <svg
         viewBox={`0 0 ${STAGE_W} ${STAGE_H}`}
         aria-hidden="true"
@@ -206,11 +206,17 @@ function PlantLevel() {
         ))}
       </svg>
       <img
-        src="/samples/early-blight.jpg"
-        alt="Daun tomat dengan bercak cokelat di bagian tepi"
+        src="/images/leaves/early-blight-hd.jpg"
+        alt="Daun tomat dengan bercak cokelat konsentris di permukaan daun"
         loading="lazy"
         decoding="async"
-        className="relative aspect-square h-[82%] rounded-full border-[6px] border-white object-cover shadow-[0_18px_44px_-10px_rgba(20,50,28,0.55)] sm:border-8"
+        onError={(e) => {
+          const img = e.currentTarget;
+          if (img.dataset.fallbackApplied) return;
+          img.dataset.fallbackApplied = '1';
+          img.src = '/samples/early-blight.jpg';
+        }}
+        className="relative aspect-square h-[84%] max-h-[320px] rounded-full border-[6px] border-white object-cover shadow-[0_20px_50px_-18px_rgba(20,38,28,0.45)] sm:border-8"
       />
     </div>
   );
@@ -410,80 +416,90 @@ export function KebunKeWilayahSection() {
   const legend = LEGENDS[active];
 
   return (
-    <section className="relative py-16 sm:py-20 lg:py-24">
-      <div
-        data-scroll-reveal
-        className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8"
-      >
-        <div className="lg:order-2 lg:col-span-4">
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-[#18231D] sm:text-4xl xl:text-[42px] xl:leading-[1.1]">
+    <section className="relative flex scroll-mt-20 items-center py-10 sm:py-12 lg:min-h-[calc(100dvh-76px)] lg:py-8">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="max-w-2xl">
+          <h2
+            data-gsap-heading
+            className="font-display text-2xl sm:text-3xl lg:text-[36px] font-semibold tracking-tight text-[#18231D]"
+          >
             Dari satu daun ke satu wilayah
           </h2>
-
-          <div
-            role="group"
-            aria-label="Pilih tampilan"
-            className="mt-7 grid grid-cols-3 gap-1 rounded-full bg-[#DFE6DA] p-1"
-          >
-            {LEVELS.map((level, i) => (
-              <button
-                key={level.title}
-                type="button"
-                aria-pressed={i === active}
-                onClick={() => setActive(i)}
-                className={cn(
-                  'h-12 cursor-pointer rounded-full text-sm sm:text-base font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9A5C]',
-                  i === active ? 'bg-[#174C38] text-white' : 'text-[#3E4D44] hover:bg-white/60'
-                )}
-              >
-                {level.title}
-              </button>
-            ))}
-          </div>
-
-          <p
-            aria-live="polite"
-            className="mt-5 min-h-[5.5rem] text-base leading-relaxed sm:text-lg text-[#4F5D55]"
-          >
-            {LEVELS[active]!.body}
+          <p data-scroll-reveal className="mt-2 text-sm sm:text-base leading-relaxed text-[#5E6D64]">
+            Satu pemeriksaan membantu petani merawat tanamannya. Jika digabung, hasilnya membantu
+            petugas melihat wilayah yang perlu perhatian.
           </p>
         </div>
 
-        {/* Zooming stage */}
-        <div className="overflow-hidden rounded-[28px] bg-[#E1EBD8] lg:col-span-8">
-          <div className="relative aspect-[8/5] w-full overflow-hidden">
-            <StageLayer index={2} active={active}>
-              <RegionLevel />
-            </StageLayer>
-            <StageLayer index={1} active={active}>
-              <FarmLevel />
-            </StageLayer>
-            <StageLayer index={0} active={active}>
-              <PlantLevel />
-            </StageLayer>
+        <div data-scroll-reveal className="mt-6 grid gap-3 sm:gap-4 lg:grid-cols-3 lg:items-stretch">
+          {/* Zooming stage (sized to fit cleanly in 1 single desktop screen without clipping) */}
+          <div className="flex flex-col overflow-hidden rounded-[28px] border border-[#D4E2CA] bg-[#E1EBD8] shadow-[0_18px_42px_-20px_rgba(20,38,28,0.18)] lg:col-span-2">
+            <div className="relative my-auto aspect-[16/10] max-h-[395px] w-full overflow-hidden">
+              <StageLayer index={2} active={active}>
+                <RegionLevel />
+              </StageLayer>
+              <StageLayer index={1} active={active}>
+                <FarmLevel />
+              </StageLayer>
+              <StageLayer index={0} active={active}>
+                <PlantLevel />
+              </StageLayer>
+            </div>
+
+            <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-5 gap-y-2 bg-white/75 px-5 py-3 text-xs text-[#3E4D44] backdrop-blur-sm sm:px-6 sm:text-sm">
+              {legend ? (
+                <ul className="flex flex-wrap gap-x-4 gap-y-1.5 font-medium">
+                  <li className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: HEALTHY }} />
+                    {legend.healthy}
+                  </li>
+                  <li className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: CHECK }} />
+                    {legend.check}
+                  </li>
+                  <li className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: FOCUS }} />
+                    {legend.focus}
+                  </li>
+                </ul>
+              ) : (
+                <span className="font-medium">Petak B2-5: Bercak Kering, perlu dicek lagi</span>
+              )}
+              <span>Data contoh</span>
+            </div>
           </div>
 
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-white/60 px-4 py-3 text-xs text-[#3E4D44] sm:px-6 sm:text-sm">
-            {legend ? (
-              <ul className="flex flex-wrap gap-x-3 gap-y-1 font-medium">
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: HEALTHY }} />
-                  {legend.healthy}
+          {/* Level tiles */}
+          <ol className="grid gap-3">
+            {LEVELS.map((level, i) => {
+              const isActive = i === active;
+              return (
+                <li key={level.title}>
+                  <button
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setActive(i)}
+                    className={cn(
+                      'flex h-full w-full cursor-pointer flex-col justify-center rounded-[24px] border px-5 py-4 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1D9A5C]/50',
+                      isActive
+                        ? 'border-[#174C38] bg-[#174C38] text-white shadow-[0_14px_32px_-12px_rgba(23,76,56,0.45)]'
+                        : 'border-[#E2E9DE] bg-white text-[#18231D] hover:border-[#C8D7C2] hover:bg-[#FAFCF8]'
+                    )}
+                  >
+                    <span className="font-display text-lg font-semibold">{level.title}</span>
+                    <span
+                      className={cn(
+                        'mt-1 text-xs sm:text-sm leading-relaxed',
+                        isActive ? 'text-white/85' : 'text-[#5E6D64]'
+                      )}
+                    >
+                      {level.body}
+                    </span>
+                  </button>
                 </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: CHECK }} />
-                  {legend.check}
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: FOCUS }} />
-                  {legend.focus}
-                </li>
-              </ul>
-            ) : (
-              <span className="font-medium">Petak B2-5: Bercak Kering</span>
-            )}
-            <span>Data contoh</span>
-          </div>
+              );
+            })}
+          </ol>
         </div>
       </div>
     </section>

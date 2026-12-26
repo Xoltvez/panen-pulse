@@ -39,7 +39,6 @@ import {
   Plus,
   ScanLine,
   Settings2,
-  Sparkles,
   Sprout,
   Trash2,
   X,
@@ -2867,7 +2866,7 @@ export function FarmPlot3DVisualizer({
                     <div className="rounded-2xl border border-[#CBE4D2] bg-white p-3.5">
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#174C38]">
-                          <Sparkles className="h-3.5 w-3.5 text-[#1D9A5C]" />
+                          <Sprout className="h-3.5 w-3.5 text-[#1D9A5C]" />
                           Estimasi Muncul Buah & Panen
                         </span>
                         <span className="text-[11px] font-semibold text-[#174C38] tabular-nums">

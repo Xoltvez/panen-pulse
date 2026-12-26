@@ -98,7 +98,7 @@ export function WateringPruningLab() {
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[#5E6D64]">
           {prunedLower
-            ? 'Memangkas daun tua 20–30 cm dari permukaan tanah mencegah jalur penularan awal jamur Target Spot & Early Blight.'
+            ? 'Memangkas daun tua 20-30 cm dari permukaan tanah mencegah jalur penularan awal jamur Target Spot & Early Blight.'
             : 'Daun yang menyentuh tanah langsung menyerap kelembapan tanah dan spora patogen.'}
         </p>
       </div>

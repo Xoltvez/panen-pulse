@@ -31,12 +31,13 @@ const FOOTER_COLUMNS: Array<{
     ],
   },
   {
-    title: 'Akun Kebun',
+    title: 'Akun & Informasi',
     span: 'lg:col-span-2',
     links: [
       { label: 'Masuk', to: '/login' },
       { label: 'Daftar Akun', to: '/register' },
-      { label: 'Manajemen Kebun', to: '/farms' },
+      { label: 'Tentang Kami', to: '/tentang' },
+      { label: 'Pusat Bantuan', to: '/bantuan' },
     ],
   },
 ];
@@ -135,9 +136,22 @@ export function SiteFooter() {
             ))}
           </div>
 
-          <div className="mt-12 flex flex-col gap-2 border-t border-white/10 pt-6 pb-8 text-xs text-white/50 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 pb-8 text-xs text-white/55 sm:flex-row sm:items-center sm:justify-between">
             <p>© {new Date().getFullYear()} PANENPULSE. Seluruh hak cipta dilindungi.</p>
-            <p>Dibuat untuk petani tomat Indonesia.</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <Link to="/tentang" className="transition-colors hover:text-[#B8E986]">
+                Tentang
+              </Link>
+              <Link to="/kebijakan-privasi" className="transition-colors hover:text-[#B8E986]">
+                Kebijakan Privasi
+              </Link>
+              <Link to="/syarat-ketentuan" className="transition-colors hover:text-[#B8E986]">
+                Syarat &amp; Ketentuan
+              </Link>
+              <Link to="/bantuan" className="transition-colors hover:text-[#B8E986]">
+                Bantuan
+              </Link>
+            </div>
           </div>
         </footer>
       </div>

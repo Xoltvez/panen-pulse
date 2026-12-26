@@ -384,7 +384,7 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
 
         navigate(redirectTarget, { replace: true });
       } else if (mode === 'register') {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
@@ -395,6 +395,10 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           },
         });
         if (error) throw error;
+        if (data.session) {
+          navigate(redirectTarget, { replace: true });
+          return;
+        }
         setSuccessMsg(
           `Pendaftaran berhasil untuk wilayah ${resolvedRegion}. Silakan periksa email Anda untuk verifikasi akun sebelum masuk.`
         );
@@ -411,9 +415,24 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
         );
       }
     } catch (err) {
-      const message =
+      const rawMsg =
         err instanceof Error ? err.message : 'Terjadi kesalahan autentikasi.';
-      setErrorMsg(message);
+      const lower = rawMsg.toLowerCase();
+      if (lower.includes('already registered') || lower.includes('already exists')) {
+        setErrorMsg(
+          'Email ini sudah terdaftar di sistem (mungkin dari Login Google atau pendaftaran sebelumnya). Silakan langsung masuk lewat halaman Login, klik Masuk dengan Google, atau gunakan email lain untuk testing akun baru.'
+        );
+      } else if (lower.includes('invalid login credentials')) {
+        setErrorMsg(
+          'Email atau kata sandi belum cocok. Jika sebelumnya masuk dengan Google, gunakan tombol Masuk dengan Google atau reset sandi.'
+        );
+      } else if (lower.includes('email not confirmed')) {
+        setErrorMsg(
+          'Email Anda belum diverifikasi. Silakan buka kotak masuk email Anda lalu klik tautan konfirmasi.'
+        );
+      } else {
+        setErrorMsg(rawMsg);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -507,14 +526,14 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
             </div>
           </div>
 
-          {/* Softly tinted greenhouse bottom visual */}
+          {/* Softly tinted greenhouse bottom visual blended seamlessly into the left panel */}
           <div className="relative mt-4 h-44 w-full overflow-hidden">
             <img
-              src="/images/greenhouse-card.webp"
+              src="/images/tomato-greenhouse-hd.jpg"
               alt="Greenhouse tanaman tomat PANENPULSE"
-              className="h-full w-full object-cover object-center opacity-55 mix-blend-multiply"
+              className="h-full w-full object-cover object-center opacity-50 mix-blend-multiply"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#DCEFE2] via-[#DCEFE2]/40 to-[#174C38]/25" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#DCEFE2] via-[#DCEFE2]/30 to-[#174C38]/20" />
           </div>
         </section>
 
@@ -896,19 +915,20 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           </form>
 
           {mode !== 'forgot' && (
-            <div className="mt-3.5 lg:mt-4 space-y-2.5 lg:space-y-3">
-              <div className="relative flex items-center justify-center">
-                <div className="w-full border-t border-[#E6ECE5]" />
-                <span className="absolute bg-white px-3 text-xs text-[#808F86]">
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center gap-3.5 py-0.5">
+                <span className="h-px flex-1 bg-[#DCE4DA]" />
+                <span className="text-[11px] font-medium tracking-wide text-[#7A8A81]">
                   atau
                 </span>
+                <span className="h-px flex-1 bg-[#DCE4DA]" />
               </div>
 
               <button
                 type="button"
                 disabled={isGoogleLoading}
                 onClick={() => void handleGoogleSignIn()}
-                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[#DCE4DA] bg-white px-4 text-sm font-semibold text-[#18231D] shadow-[0_2px_6px_rgba(16,40,28,0.04)] transition-all hover:border-[#BFD0BD] hover:bg-[#F7FAF6] active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[#D8E1D6] bg-white px-4 text-sm font-semibold text-[#18231D] shadow-[0_2px_8px_rgba(16,40,28,0.05)] transition-all hover:border-[#BFD0BD] hover:bg-[#F7FAF6] active:scale-[0.99] disabled:opacity-60 cursor-pointer"
               >
                 <GoogleIcon />
                 <span>
@@ -923,44 +943,45 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           {/* Switch mode */}
           <div className="mt-4 lg:mt-5 space-y-1.5 text-center text-xs text-[#66766D]">
             {mode === 'login' && (
+              <p>
+                Belum punya akun?{' '}
+                <Link
+                  to="/register"
+                  className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
+                >
+                  Daftar Sekarang
+                </Link>
+              </p>
+            )}
+            {mode === 'register' && (
               <>
-                <p>
-                  Belum punya akun?{' '}
+                <p className="text-[11px] leading-relaxed text-[#7A8A81]">
+                  Dengan mendaftar, Anda menyetujui{' '}
                   <Link
-                    to="/register"
+                    to="/syarat-ketentuan"
+                    className="font-medium text-[#174C38] underline underline-offset-2"
+                  >
+                    Syarat &amp; Ketentuan
+                  </Link>{' '}
+                  serta{' '}
+                  <Link
+                    to="/kebijakan-privasi"
+                    className="font-medium text-[#174C38] underline underline-offset-2"
+                  >
+                    Kebijakan Privasi
+                  </Link>{' '}
+                  PANENPULSE.
+                </p>
+                <p>
+                  Sudah punya akun?{' '}
+                  <Link
+                    to="/login"
                     className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
                   >
-                    Daftar Sekarang
-                  </Link>
-                </p>
-                <p className="text-[11px] text-[#7D8D84]">
-                  Login portal lain:{' '}
-                  <Link
-                    to="/admin/login"
-                    className="font-semibold text-[#174C38] hover:underline"
-                  >
-                    Dinas / PPL
-                  </Link>{' '}
-                  ·{' '}
-                  <Link
-                    to="/super-admin/login"
-                    className="font-semibold text-[#174C38] hover:underline"
-                  >
-                    Super Admin
+                    Masuk di sini
                   </Link>
                 </p>
               </>
-            )}
-            {mode === 'register' && (
-              <p>
-                Sudah punya akun?{' '}
-                <Link
-                  to="/login"
-                  className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
-                >
-                  Masuk di sini
-                </Link>
-              </p>
             )}
             {mode === 'forgot' && (
               <Link

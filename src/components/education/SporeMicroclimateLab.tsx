@@ -43,7 +43,7 @@ export function SporeMicroclimateLab() {
             badge: 'border-[#BFE4CE] bg-[#ECFDF5] text-[#1D9A5C]',
             summary:
               'Sirkulasi udara mengalir lancar sehingga permukaan daun cepat kering dan spora sulit menempel.',
-            action: 'Pertahankan jarak tanam 50–60 cm serta pemantauan rutin.',
+            action: 'Pertahankan jarak tanam 50-60 cm serta pemantauan rutin.',
             sporeCount: 1,
           };
 
@@ -99,7 +99,7 @@ export function SporeMicroclimateLab() {
                     : 'bg-white text-[#5E6D64] border border-[#DCE5DA]'
                 }`}
               >
-                Lega (50–60 cm)
+                Lega (50-60 cm)
               </button>
               <button
                 type="button"

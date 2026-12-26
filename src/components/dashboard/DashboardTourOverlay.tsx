@@ -15,7 +15,6 @@ import {
   LayoutGrid,
   ScanLine,
   Settings,
-  Sparkles,
   Sprout,
   X,
 } from 'lucide-react';
@@ -50,7 +49,7 @@ const TOUR_STEPS: TourStep[] = [
     ],
     howToUse:
       'Tekan "Mulai Tour" untuk berjalan otomatis dari satu halaman ke halaman berikutnya.',
-    icon: Sparkles,
+    icon: Compass,
   },
   {
     id: 'dashboard',

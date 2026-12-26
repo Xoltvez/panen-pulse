@@ -25,8 +25,8 @@ const MODES: Record<
     label: 'Cahaya Merata',
     badge: 'Ideal untuk AI',
     isGood: true,
-    title: 'Jarak 15–25 cm & Cahaya Menyebar',
-    tip: 'Helai daun mengisi 60–80% bingkai kamera tanpa bayangan keras sehingga tekstur bercak terbaca akurat.',
+    title: 'Jarak 15-25 cm & Cahaya Menyebar',
+    tip: 'Helai daun mengisi 60-80% bingkai kamera tanpa bayangan keras sehingga tekstur bercak terbaca akurat.',
   },
   backlight: {
     label: 'Lawan Matahari',

@@ -1,0 +1,23 @@
+User-agent: *
+Allow: /
+Allow: /solusi
+Allow: /cara-kerja
+Allow: /info-penyakit
+Allow: /edukasi
+Allow: /cuaca
+Allow: /tentang
+Allow: /bantuan
+Allow: /kebijakan-privasi
+Allow: /syarat-ketentuan
+
+Disallow: /dashboard
+Disallow: /diagnosis
+Disallow: /farms
+Disallow: /plants
+Disallow: /history
+Disallow: /insights
+Disallow: /settings
+Disallow: /admin
+Disallow: /super-admin
+
+Sitemap: https://panen-pulse.vercel.app/sitemap.xml

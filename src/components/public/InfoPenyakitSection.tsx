@@ -21,12 +21,9 @@ export function InfoPenyakitSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1D9A5C]">
-              Info Penyakit
-            </p>
             <h1
               data-gsap-heading
-              className="mt-2 font-display text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.1] font-semibold tracking-tight text-[#18231D]"
+              className="font-display text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.1] font-semibold tracking-tight text-[#18231D]"
             >
               6 Kondisi Daun Tomat yang Didukung
             </h1>

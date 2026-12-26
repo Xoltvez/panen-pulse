@@ -496,11 +496,33 @@ export function LandingPage() {
               <img
                 ref={heroImgRef}
                 src="/images/tomato-greenhouse-hd.jpg"
-                alt="Tanaman tomat sehat di dalam rumah kaca modern"
+                alt="Lorong rumah kaca tomat modern PANENPULSE"
                 fetchPriority="high"
                 decoding="async"
-                className="pointer-events-none absolute inset-0 h-full w-full origin-[50%_52%] object-cover object-center will-change-transform"
+                className="pointer-events-none absolute inset-0 h-full w-full origin-[50%_54%] object-cover object-center will-change-transform"
               />
+              {/* Living atmospheric sunbeam shimmer & floating sunlit dust motes on the landing hero */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden"
+              >
+                <div
+                  className="absolute -top-24 right-[12%] h-[135%] w-[36%] -rotate-18 opacity-35 blur-2xl animate-pulse"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(255,248,214,0.65) 0%, rgba(184,233,134,0.22) 48%, transparent 100%)',
+                    animationDuration: '6s',
+                  }}
+                />
+                <div
+                  className="absolute -top-16 left-[28%] h-[125%] w-[24%] -rotate-12 opacity-22 blur-2xl animate-pulse"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(255,252,232,0.55) 0%, rgba(255,240,196,0.16) 52%, transparent 100%)',
+                    animationDuration: '8.5s',
+                  }}
+                />
+              </div>
               {/* Crisp localized bottom-left text shadow keeping the rest of the 2.4K Ultra-HD glasshouse crystal clear */}
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_68%_62%_at_14%_92%,rgba(6,16,11,0.78)_0%,rgba(6,16,11,0.34)_48%,transparent_78%)]" />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06100B]/68 via-transparent to-transparent" />

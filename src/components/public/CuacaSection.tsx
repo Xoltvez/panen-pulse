@@ -34,13 +34,10 @@ export function CuacaSection() {
           <div className="lg:col-span-8">
             <div className="flex items-center gap-3">
               <WeatherIllustration conditionLabel="Cerah Berawan" size="sm" />
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1D9A5C]">
-                Cuaca
-              </p>
             </div>
             <h1
               data-gsap-heading
-              className="mt-4 font-display text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.1] font-semibold tracking-tight text-[#18231D]"
+              className="mt-3 font-display text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.1] font-semibold tracking-tight text-[#18231D]"
             >
               Antisipasi Risiko Jamur &amp; Bakteri dari Data Cuaca Nyata
             </h1>

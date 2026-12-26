@@ -51,12 +51,9 @@ export function CaraKerjaSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-5 lg:sticky lg:top-28 lg:self-start">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1D9A5C]">
-              Cara Kerja
-            </p>
             <h1
               data-gsap-heading
-              className="mt-2 font-display text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.1] font-semibold tracking-tight text-[#18231D]"
+              className="font-display text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.1] font-semibold tracking-tight text-[#18231D]"
             >
               Dari Foto Daun ke Keputusan Lapangan yang Lebih Terarah
             </h1>
