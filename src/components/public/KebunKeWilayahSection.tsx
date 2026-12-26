@@ -95,13 +95,19 @@ function StageLayer({
 /** Round photo, so the leaf visually becomes one plant marker when the view zooms out. */
 function PlantLevel() {
   return (
-    <div className="flex h-full items-center justify-center">
+    <div className="flex h-full items-center justify-center p-4">
       <img
-        src="/samples/early-blight.jpg"
-        alt="Daun tomat dengan bercak cokelat di bagian tepi"
+        src="/images/leaves/early-blight-hd.jpg"
+        alt="Daun tomat dengan bercak cokelat konsentris di permukaan daun"
         loading="lazy"
         decoding="async"
-        className="aspect-square h-[80%] rounded-full border-[6px] border-white object-cover shadow-[0_20px_50px_-18px_rgba(20,38,28,0.5)] sm:border-8"
+        onError={(e) => {
+          const img = e.currentTarget;
+          if (img.dataset.fallbackApplied) return;
+          img.dataset.fallbackApplied = '1';
+          img.src = '/samples/early-blight.jpg';
+        }}
+        className="aspect-square h-[84%] max-h-[320px] rounded-full border-[6px] border-white object-cover shadow-[0_20px_50px_-18px_rgba(20,38,28,0.45)] sm:border-8"
       />
     </div>
   );
@@ -214,25 +220,25 @@ export function KebunKeWilayahSection() {
   const legend = LEGENDS[active];
 
   return (
-    <section className="relative py-16 sm:py-20 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section className="relative flex scroll-mt-20 items-center py-10 sm:py-12 lg:min-h-[calc(100dvh-76px)] lg:py-8">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <h2
             data-gsap-heading
-            className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#18231D]"
+            className="font-display text-2xl sm:text-3xl lg:text-[36px] font-semibold tracking-tight text-[#18231D]"
           >
             Dari satu daun ke satu wilayah
           </h2>
-          <p data-scroll-reveal className="mt-3 text-base sm:text-lg leading-relaxed text-[#5E6D64]">
+          <p data-scroll-reveal className="mt-2 text-sm sm:text-base leading-relaxed text-[#5E6D64]">
             Satu pemeriksaan membantu petani merawat tanamannya. Jika digabung, hasilnya membantu
             petugas melihat wilayah yang perlu perhatian.
           </p>
         </div>
 
-        <div data-scroll-reveal className="mt-10 grid gap-3 sm:gap-4 lg:grid-cols-3">
-          {/* Zooming stage */}
-          <div className="flex flex-col overflow-hidden rounded-[28px] bg-[#E1EBD8] lg:col-span-2">
-            <div className="relative my-auto aspect-[8/5] w-full overflow-hidden">
+        <div data-scroll-reveal className="mt-6 grid gap-3 sm:gap-4 lg:grid-cols-3 lg:items-stretch">
+          {/* Zooming stage (sized to fit cleanly in 1 single desktop screen without clipping) */}
+          <div className="flex flex-col overflow-hidden rounded-[28px] border border-[#D4E2CA] bg-[#E1EBD8] shadow-[0_18px_42px_-20px_rgba(20,38,28,0.18)] lg:col-span-2">
+            <div className="relative my-auto aspect-[16/10] max-h-[395px] w-full overflow-hidden">
               <StageLayer index={2} active={active}>
                 <RegionLevel />
               </StageLayer>
@@ -244,7 +250,7 @@ export function KebunKeWilayahSection() {
               </StageLayer>
             </div>
 
-            <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-5 gap-y-2 bg-white/60 px-5 py-3.5 text-xs text-[#3E4D44] sm:px-7 sm:text-sm">
+            <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-5 gap-y-2 bg-white/75 px-5 py-3 text-xs text-[#3E4D44] backdrop-blur-sm sm:px-6 sm:text-sm">
               {legend ? (
                 <ul className="flex flex-wrap gap-x-4 gap-y-1.5 font-medium">
                   <li className="inline-flex items-center gap-1.5">
@@ -268,7 +274,7 @@ export function KebunKeWilayahSection() {
           </div>
 
           {/* Level tiles */}
-          <ol className="grid gap-3 sm:gap-4">
+          <ol className="grid gap-3">
             {LEVELS.map((level, i) => {
               const isActive = i === active;
               return (
@@ -278,14 +284,16 @@ export function KebunKeWilayahSection() {
                     aria-pressed={isActive}
                     onClick={() => setActive(i)}
                     className={cn(
-                      'flex h-full w-full cursor-pointer flex-col justify-center rounded-[28px] px-6 py-5 text-left transition-colors duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1D9A5C]/50',
-                      isActive ? 'bg-[#174C38] text-white' : 'bg-white text-[#18231D] hover:bg-[#FAFCF8]'
+                      'flex h-full w-full cursor-pointer flex-col justify-center rounded-[24px] border px-5 py-4 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1D9A5C]/50',
+                      isActive
+                        ? 'border-[#174C38] bg-[#174C38] text-white shadow-[0_14px_32px_-12px_rgba(23,76,56,0.45)]'
+                        : 'border-[#E2E9DE] bg-white text-[#18231D] hover:border-[#C8D7C2] hover:bg-[#FAFCF8]'
                     )}
                   >
-                    <span className="font-display text-xl font-semibold">{level.title}</span>
+                    <span className="font-display text-lg font-semibold">{level.title}</span>
                     <span
                       className={cn(
-                        'mt-1.5 text-sm leading-relaxed',
+                        'mt-1 text-xs sm:text-sm leading-relaxed',
                         isActive ? 'text-white/85' : 'text-[#5E6D64]'
                       )}
                     >

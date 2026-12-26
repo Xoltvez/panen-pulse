@@ -40,7 +40,7 @@ const PAIRS: LeafPair[] = [
       },
       {
         disease: 'Bacterial Spot',
-        clue: 'Bercak kecil 1–3 mm yang tidak beraturan. Bagian tengahnya bisa kering atau berlubang.',
+        clue: 'Bercak kecil 1-3 mm yang tidak beraturan. Bagian tengahnya bisa kering atau berlubang.',
       },
     ],
   },
@@ -82,8 +82,8 @@ export function BedaPenyakitSection() {
   };
 
   return (
-    <section className="relative py-16 sm:py-20 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section className="relative flex scroll-mt-20 items-center py-12 sm:py-16 lg:min-h-[calc(100dvh-76px)] lg:py-10">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <h2
             data-gsap-heading
@@ -91,13 +91,13 @@ export function BedaPenyakitSection() {
           >
             Mirip, tapi beda penyakit
           </h2>
-          <p data-scroll-reveal className="mt-3 text-base sm:text-lg leading-relaxed text-[#5E6D64]">
+          <p data-scroll-reveal className="mt-2.5 text-sm sm:text-base leading-relaxed text-[#5E6D64]">
             Penanganannya bisa berbeda, jadi penting untuk mengenali cirinya. Coba tebak dari
-            foto daun berikut.
+            foto makro daun berikut.
           </p>
         </div>
 
-        <div data-scroll-reveal className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <div data-scroll-reveal className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {/* Question and feedback */}
           <div className="col-span-2 flex flex-col justify-between gap-8 rounded-[28px] bg-gradient-to-br from-[#174C38] to-[#0D1E15] p-6 text-white sm:p-8 lg:col-span-1">
             <div
@@ -140,7 +140,7 @@ export function BedaPenyakitSection() {
             <div className="flex min-h-12 flex-wrap items-center gap-x-5 gap-y-3">
               {!revealed ? (
                 <p className="text-xs leading-relaxed text-white/70">
-                  Foto contoh dari dataset uji. Gejala di kebun bisa terlihat berbeda.
+                  Foto makro referensi gejala untuk latihan identifikasi visual. Gejala di kebun bisa terlihat berbeda.
                 </p>
               ) : isLast ? (
                 <Link
@@ -187,10 +187,16 @@ export function BedaPenyakitSection() {
               >
                 <span className="relative block aspect-square w-full overflow-hidden rounded-[20px] bg-[#E4E8E1]">
                   <img
-                    src={`/samples/${DISEASE_GUIDES[option.disease].slug}.jpg`}
+                    src={`/images/leaves/${DISEASE_GUIDES[option.disease].slug}-hd.jpg`}
                     alt=""
                     loading="lazy"
                     decoding="async"
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (img.dataset.fallbackApplied) return;
+                      img.dataset.fallbackApplied = '1';
+                      img.src = `/samples/${DISEASE_GUIDES[option.disease].slug}.jpg`;
+                    }}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                   {revealed && (isAnswer || isWrongPick) && (
