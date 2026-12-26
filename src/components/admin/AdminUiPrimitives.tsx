@@ -233,7 +233,7 @@ export function HealthIndexGauge({
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="font-display text-2xl font-bold leading-none tabular-nums text-white">
-            {percentage !== null ? `${clamped}%` : '—'}
+            {percentage !== null ? `${clamped}%` : '-'}
           </span>
           <span className="mt-1 text-[9.5px] font-medium text-white/75">
             Sehat

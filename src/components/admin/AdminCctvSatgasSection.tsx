@@ -602,7 +602,7 @@ export function AdminCctvSatgasSection({
     setDispatchingTaskId(task.id);
     try {
       const ok = await onDispatchAlert({
-        title: `[Satgas AI] ${task.title} — ${task.blockName}`,
+        title: `[Satgas AI] ${task.title} - ${task.blockName}`,
         targetRegion: selectedFarm?.location ?? effectiveRegion,
         severity:
           task.priority === 'kritis'
@@ -780,7 +780,7 @@ export function AdminCctvSatgasSection({
                   </p>
                   <div className="mt-0.5 flex items-baseline gap-2">
                     <span className="font-display text-3xl font-bold tracking-tight tabular-nums text-[#102C20]">
-                      {overallHealthPct !== null ? `${overallHealthPct}%` : '—'}
+                      {overallHealthPct !== null ? `${overallHealthPct}%` : '-'}
                     </span>
                     <span
                       className={cn(

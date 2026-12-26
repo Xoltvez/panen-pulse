@@ -15,8 +15,6 @@ import {
   ScanLine,
   Sun,
   Sunset,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { buildFirstPersonPhoneRig } from './buildFirstPersonPhoneRig';
 import {
@@ -318,9 +316,7 @@ export function LeafTunnel3DScene({
   const syncLoopRef = useRef<(() => void) | null>(null);
   const [hud, setHud] = useState<HudState>({ mode: 'intro', station: null, passed: 0 });
   const [weather, setWeather] = useState<TunnelWeatherMode>('cerah');
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const weatherRef = useRef<TunnelWeatherMode>('cerah');
-  const soundEnabledRef = useRef(true);
   const audioRef = useRef<TunnelAmbientAudioController | null>(null);
   const stormTriggerRef = useRef(false);
   const [webglUnsupported, setWebglUnsupported] = useState(false);
@@ -349,16 +345,6 @@ export function LeafTunnel3DScene({
       audio.dispose();
       audioRef.current = null;
     };
-  }, []);
-
-  const handleToggleSound = useCallback(() => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      soundEnabledRef.current = next;
-      audioRef.current?.setWeather(weatherRef.current);
-      audioRef.current?.setEnabled(next);
-      return next;
-    });
   }, []);
 
   const handleWeatherChange = useCallback((next: TunnelWeatherMode) => {
@@ -1084,9 +1070,10 @@ export function LeafTunnel3DScene({
       if (!pauseWorld) {
         const windSpeed = atmosphere.windStrength.value;
         tunnel.windTime.value = elapsed;
-        cloudYaw += dt * (0.032 + windSpeed * 0.018);
+        // Serene highland cumulus drift (natural gentle mountain breeze instead of fast racing clouds)
+        cloudYaw += dt * (0.0042 + windSpeed * 0.0022);
         tunnel.clouds.rotation.y = cloudYaw;
-        tunnel.clouds.position.x = Math.sin(elapsed * 0.14) * (3.6 + windSpeed * 0.9);
+        tunnel.clouds.position.x = Math.sin(elapsed * 0.028) * (1.1 + windSpeed * 0.35);
 
         // Specimen leaves also react subtly to stronger storm breezes
         stations.forEach((s, i) => {
@@ -1506,30 +1493,8 @@ export function LeafTunnel3DScene({
           />
         </div>
 
-        {/* Cinematic Atmosphere & Weather Switcher + Live Procedural Nature Audio Toggle */}
+        {/* Cinematic Atmosphere & Weather Switcher (ambient & scan audio run seamlessly auto-on) */}
         <div className="mx-auto mt-2.5 flex max-w-7xl items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={handleToggleSound}
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Matikan suara alam' : 'Aktifkan suara alam'}
-            className={cn(
-              'pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold shadow-[0_8px_24px_-10px_rgba(16,36,28,0.28)] backdrop-blur-md transition-all duration-200',
-              soundEnabled
-                ? 'border-[#174C38] bg-[#174C38] text-white'
-                : 'border-[#DDE5D8]/90 bg-white/92 text-[#3D4E45] hover:bg-white hover:text-[#174C38]'
-            )}
-          >
-            {soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 text-[#B8E986]" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 text-[#66766D]" />
-            )}
-            <span className="hidden sm:inline">
-              {soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
-            </span>
-          </button>
-
           <div
             role="group"
             aria-label="Simulasi suasana cuaca lorong 3D"

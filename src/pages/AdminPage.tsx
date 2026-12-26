@@ -10,7 +10,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   LogOut,
   Map as MapIcon,
-  MapPin,
   Moon,
   ShieldAlert,
   ShieldCheck,
@@ -534,13 +533,9 @@ export function AdminPage({ section }: { section: AdminSection }) {
       {section !== 'overview' && section !== 'map' && section !== 'cctv' && (
         <div className="flex flex-col gap-2.5 shrink-0 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1D8A55]">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#229B69]" />
-              <span>Wilayah Kerja · {effectiveRegion}</span>
-            </div>
             <h1
               className={cn(
-                'mt-0.5 font-display font-bold tracking-tight text-[#102C20]',
+                'font-display font-bold tracking-tight text-[#102C20]',
                 section === 'farms'
                   ? 'text-xl sm:text-2xl'
                   : 'text-2xl sm:text-[28px]'

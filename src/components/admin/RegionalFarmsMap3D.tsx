@@ -537,7 +537,7 @@ function CircularGaugeSvg({
             dark ? 'text-white' : 'text-[#102C20]'
           )}
         >
-          {percentage !== null ? `${clamped}%` : '—'}
+          {percentage !== null ? `${clamped}%` : '-'}
         </span>
         <span
           className={cn(

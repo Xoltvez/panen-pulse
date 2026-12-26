@@ -451,52 +451,121 @@ function createConcreteWallTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Soft sunlit cumulus cloud billboard texture with warm crest and cool underside shading. */
+/** Painterly sunlit cumulus cloud texture with warm ivory crest, airy wispy edges, and soft cool base. */
 function createCloudPuffTexture(): THREE.CanvasTexture {
   return createLabelTexture(
     (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
       const rand = mulberry32(6613);
-      const puffs = [
-        [0.24, 0.64, 0.18],
-        [0.39, 0.5, 0.24],
-        [0.54, 0.42, 0.26],
-        [0.68, 0.54, 0.21],
-        [0.78, 0.65, 0.15],
-        [0.46, 0.64, 0.22],
+      // Soft atmospheric under-haze bed (gives flat realistic cumulus base)
+      const baseGrad = ctx.createRadialGradient(w * 0.5, h * 0.68, w * 0.08, w * 0.5, h * 0.66, w * 0.44);
+      baseGrad.addColorStop(0.0, 'rgba(205, 224, 240, 0.52)');
+      baseGrad.addColorStop(0.62, 'rgba(222, 236, 248, 0.26)');
+      baseGrad.addColorStop(1.0, 'rgba(222, 236, 248, 0.0)');
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Multi-layered sunlit billowing cumulus towers
+      const puffs: ReadonlyArray<readonly [number, number, number, number]> = [
+        [0.18, 0.68, 0.17, 0.62],
+        [0.31, 0.56, 0.22, 0.78],
+        [0.44, 0.44, 0.26, 0.90],
+        [0.57, 0.42, 0.25, 0.88],
+        [0.69, 0.54, 0.21, 0.76],
+        [0.81, 0.66, 0.16, 0.58],
+        [0.38, 0.64, 0.21, 0.74],
+        [0.52, 0.62, 0.23, 0.76],
+        [0.64, 0.65, 0.19, 0.68],
       ];
-      puffs.forEach(([px, py, pr]) => {
-        const cx = px! * w;
-        const cy = py! * h;
-        const rad = pr! * w;
+      puffs.forEach(([px, py, pr, alpha]) => {
+        const cx = px * w;
+        const cy = py * h;
+        const rad = pr * w;
         const g = ctx.createRadialGradient(
-          cx - rad * 0.12,
-          cy - rad * 0.28,
-          rad * 0.08,
+          cx - rad * 0.14,
+          cy - rad * 0.30,
+          rad * 0.05,
           cx,
           cy,
           rad
         );
-        g.addColorStop(0, 'rgba(255, 255, 252, 0.88)');
-        g.addColorStop(0.55, 'rgba(241, 247, 249, 0.56)');
-        g.addColorStop(1, 'rgba(210, 226, 236, 0)');
+        g.addColorStop(0.0, `rgba(255, 254, 250, ${alpha})`);
+        g.addColorStop(0.45, `rgba(246, 250, 255, ${alpha * 0.72})`);
+        g.addColorStop(0.76, `rgba(226, 238, 248, ${alpha * 0.28})`);
+        g.addColorStop(1.0, 'rgba(212, 228, 242, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(cx, cy, rad, 0, Math.PI * 2);
         ctx.fill();
       });
-      // Soft cool underside haze for realistic volumetric depth
-      for (let i = 0; i < 6; i++) {
-        const cx = w * (0.28 + i * 0.09 + (rand() - 0.5) * 0.03);
-        const cy = h * 0.68;
-        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.12);
-        g.addColorStop(0, 'rgba(176, 200, 214, 0.26)');
-        g.addColorStop(1, 'rgba(176, 200, 214, 0)');
+
+      // Delicate sunlit wispy cotton edges along upper ridges
+      for (let i = 0; i < 16; i++) {
+        const cx = w * (0.2 + rand() * 0.6);
+        const cy = h * (0.34 + rand() * 0.3);
+        const rad = w * (0.04 + rand() * 0.07);
+        const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, rad);
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.fillStyle = g;
-        ctx.fillRect(0, h * 0.5, w, h * 0.5);
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
       }
     },
     512,
+    256
+  );
+}
+
+/** Feathery drooping highland conifer / cemara needle texture for organic pine silhouettes. */
+function createPineBoughTexture(): THREE.CanvasTexture {
+  return createLabelTexture(
+    (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const r = mulberry32(99173);
+      // Soft evergreen core near top/center tapering into feathery needle sprays at the bottom rim
+      const coreGrad = ctx.createLinearGradient(0, 0, 0, h);
+      coreGrad.addColorStop(0.0, '#5A9454');
+      coreGrad.addColorStop(0.45, '#3E7A48');
+      coreGrad.addColorStop(0.82, '#2B5E3A');
+      coreGrad.addColorStop(1.0, 'rgba(32, 74, 46, 0)');
+      ctx.fillStyle = coreGrad;
+      ctx.fillRect(0, 0, w, h * 0.84);
+
+      // Layered individual drooping conifer needle sprays breaking up the silhouette cleanly
+      const colors = ['#285A38', '#336E44', '#44844D', '#5B9D56', '#74B263'];
+      for (let i = 0; i < 340; i++) {
+        const bx = r() * w;
+        const by = r() * h * 0.92;
+        const len = 14 + r() * 26;
+        const spread = (r() - 0.5) * 0.55;
+        ctx.strokeStyle = colors[Math.floor(r() * colors.length)]!;
+        ctx.lineWidth = 2.2 + r() * 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + Math.sin(spread) * len, by + Math.cos(spread) * len);
+        ctx.stroke();
+      }
+
+      // Crisp feathered alpha fringe along the bottom 22% so pine tiers never look like solid cones
+      ctx.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 42; i++) {
+        const nx = (i / 41) * w + (r() - 0.5) * 8;
+        const ny = h * (0.86 + r() * 0.14);
+        const rad = 8 + r() * 14;
+        const g = ctx.createRadialGradient(nx, ny, 2, nx, ny, rad);
+        g.addColorStop(0, 'rgba(0,0,0,0.95)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(nx, ny, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    },
+    256,
     256
   );
 }
@@ -710,14 +779,14 @@ function createCanopySurfaceTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Smoothly sculpted 3D fluffy cumulus puff lobe (indexed SphereGeometry for zero faceting). */
+/** Smoothly sculpted soft atmospheric 3D cumulus cloud puff (high-segment gentle billow). */
 function createSculptedCloudLobeGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(1, 14, 10);
+  const geo = new THREE.SphereGeometry(1, 20, 14);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
   const topCol = new THREE.Color('#FFFFFF');
-  const midCol = new THREE.Color('#F8FBFF');
-  const botCol = new THREE.Color('#DCEBF7');
+  const midCol = new THREE.Color('#F5FAFF');
+  const botCol = new THREE.Color('#CFE2F4');
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -725,21 +794,22 @@ function createSculptedCloudLobeGeometry(): THREE.BufferGeometry {
     const oy = pos.getY(i);
     const oz = pos.getZ(i);
 
-    // Smooth continuous billow displacement based on unit sphere coords (keeps UV seam seamless)
+    // Multi-frequency soft cumulus billow with naturally flattened cumulus base
     const billow =
       1 +
-      0.085 * Math.sin(ox * 3.0 + oy * 2.4) +
-      0.06 * Math.cos(oz * 3.4 - ox * 2.0);
-    const x = ox * billow * 1.15;
-    const z = oz * billow * 1.05;
-    const y = (oy < 0 ? oy * 0.52 : oy * 0.84) * billow;
+      0.11 * Math.sin(ox * 2.8 + oy * 2.2) +
+      0.075 * Math.cos(oz * 3.1 - ox * 1.9) +
+      0.045 * Math.sin(oy * 4.5 + oz * 3.8);
+    const x = ox * billow * 1.32;
+    const z = oz * billow * 1.12;
+    const y = (oy < 0 ? oy * 0.38 : oy * 0.78) * billow;
     pos.setXYZ(i, x, y, z);
 
-    const hNorm = Math.min(1, Math.max(0, (oy + 0.85) / 1.75));
-    if (hNorm > 0.45) {
-      tmp.copy(midCol).lerp(topCol, (hNorm - 0.45) / 0.55);
+    const hNorm = Math.min(1, Math.max(0, (oy + 0.72) / 1.62));
+    if (hNorm > 0.42) {
+      tmp.copy(midCol).lerp(topCol, (hNorm - 0.42) / 0.58);
     } else {
-      tmp.copy(botCol).lerp(midCol, hNorm / 0.45);
+      tmp.copy(botCol).lerp(midCol, hNorm / 0.42);
     }
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
@@ -772,14 +842,14 @@ function createOrganicTrunkGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** Smoothly sculpted 3D foliage crown lobe (indexed SphereGeometry for zero triangular facets). */
+/** Smoothly sculpted 3D foliage crown core (high-segment organic canopy volume). */
 function createOrganicCanopyLobeGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(1, 12, 9);
+  const geo = new THREE.SphereGeometry(1, 18, 13);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
-  const lowCol = new THREE.Color('#4B7D42');
-  const midCol = new THREE.Color('#97CC75');
-  const highCol = new THREE.Color('#EEFABF');
+  const lowCol = new THREE.Color('#3C6E36');
+  const midCol = new THREE.Color('#86BF66');
+  const highCol = new THREE.Color('#E6F6B3');
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -787,22 +857,23 @@ function createOrganicCanopyLobeGeometry(): THREE.BufferGeometry {
     const oy = pos.getY(i);
     const oz = pos.getZ(i);
 
-    // Smooth organic canopy undulation (continuous across the sphere seam)
+    // Rich multi-octave organic canopy cluster undulation
     const ruffle =
       1 +
-      0.11 * Math.sin(ox * 3.8 + oz * 3.1) +
-      0.08 * Math.cos(oy * 4.2 - ox * 2.6);
-    const x = ox * ruffle * 1.14;
-    const z = oz * ruffle * 1.14;
-    const y = oy * ruffle * (oy < 0 ? 0.72 : 0.94);
+      0.13 * Math.sin(ox * 4.2 + oz * 3.4) +
+      0.09 * Math.cos(oy * 4.8 - ox * 3.1) +
+      0.05 * Math.sin(oz * 6.2 + oy * 5.1);
+    const x = ox * ruffle * 1.12;
+    const z = oz * ruffle * 1.12;
+    const y = oy * ruffle * (oy < 0 ? 0.68 : 0.92);
     pos.setXYZ(i, x, y, z);
 
-    // Sunlit crown gradient baked into vertex colors (multiplies cleanly with per-instance tree color)
-    const shadeT = Math.min(1, Math.max(0, (oy + 0.9) / 1.8 + ox * 0.12));
-    if (shadeT > 0.52) {
-      tmp.copy(midCol).lerp(highCol, (shadeT - 0.52) / 0.48);
+    // Sunlit crown gradient baked into vertex colors
+    const shadeT = Math.min(1, Math.max(0, (oy + 0.88) / 1.78 + ox * 0.14));
+    if (shadeT > 0.5) {
+      tmp.copy(midCol).lerp(highCol, (shadeT - 0.5) / 0.5);
     } else {
-      tmp.copy(lowCol).lerp(midCol, shadeT / 0.52);
+      tmp.copy(lowCol).lerp(midCol, shadeT / 0.5);
     }
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
@@ -814,31 +885,33 @@ function createOrganicCanopyLobeGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** Smooth scalloped drooping 3D evergreen pine/cemara tier geometry for Indonesian highland silhouette. */
+/** Organic drooping scalloped evergreen pine/cemara tier geometry (open bottom for feathery foliage edge). */
 function createPineTierGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.ConeGeometry(1.18, 1.55, 18, 4, false);
-  geo.translate(0, 0.775, 0);
+  const geo = new THREE.ConeGeometry(1.22, 1.48, 22, 5, true);
+  geo.translate(0, 0.74, 0);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
-  const lowCol = new THREE.Color('#477848');
-  const highCol = new THREE.Color('#DCF2BA');
+  const lowCol = new THREE.Color('#3A6D42');
+  const highCol = new THREE.Color('#D5EEB2');
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    const t = Math.min(1, Math.max(0, y / 1.55));
+    const t = Math.min(1, Math.max(0, y / 1.48));
     const ang = Math.atan2(z, x);
-    // Softly scalloped drooping bough fringe near bottom rim
-    const scallop = 1 + (1 - t) * 0.14 * Math.sin(ang * 7.0);
-    const droop = (1 - t) * (1 - t) * 0.14 * Math.cos(ang * 5.0);
-    x *= scallop;
-    z *= scallop;
+    // Natural drooping evergreen bough scallops around circumference
+    const scallop = 1 + (1 - t) * (0.2 * Math.sin(ang * 8.0) + 0.1 * Math.cos(ang * 5.0));
+    const droop = (1 - t) * (1 - t) * (0.22 + 0.12 * Math.cos(ang * 6.0));
+    // Slight concave bell curve (real cemara branches flare outward gracefully at tips)
+    const flare = 1 + Math.pow(1 - t, 2.2) * 0.22;
+    x *= scallop * flare;
+    z *= scallop * flare;
     y -= Math.max(0, droop);
     pos.setXYZ(i, x, y, z);
 
-    tmp.copy(lowCol).lerp(highCol, Math.min(1, t * 0.9 + 0.14));
+    tmp.copy(lowCol).lerp(highCol, Math.min(1, t * 0.88 + 0.14));
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
     colors[i * 3 + 2] = tmp.b;
@@ -1823,16 +1896,19 @@ export function buildLeafTunnel(opts: {
   mountainNear.position.set(0, -0.5, tunnelMidZ - 12);
   group.add(mountainNear);
 
-  // ---------- Clean, airy sunlit 3D cumulus clouds (sparse & breathable open blue sky) ----------
+  // ---------- Airy sunlit layered cumulus clouds (painterly atmospheric depth, zero blocky blobs) ----------
   const clouds = new THREE.Group();
   clouds.position.set(0, 0, tunnelMidZ);
+  const cloudTex = createCloudPuffTexture();
+  textures.push(cloudTex);
   const cloudLobeGeo = createSculptedCloudLobeGeometry();
   const cloudLobeMat = new THREE.MeshLambertMaterial({
     vertexColors: true,
-    emissive: new THREE.Color('#EAF4FC'),
-    emissiveIntensity: 0.58,
+    emissive: new THREE.Color('#EDF6FD'),
+    emissiveIntensity: 0.62,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.52,
+    depthWrite: false,
     fog: false,
   });
 
@@ -1844,18 +1920,18 @@ export function buildLeafTunnel(opts: {
     puffs: number;
   }
   const rearCloudBaseZ = zExit - tunnelMidZ;
-  // Intentionally sparse & well-spaced so the azure sky, sun, mountains, birds, and drone shine cleanly
+  // Softly spaced high-altitude cumulus banks across the open highland valley
   const cloudSpecs: CloudClusterSpec[] = [
-    { x: -34, y: 18.5, z: -18, scale: 1.45, puffs: 5 },
-    { x: 36, y: 19.2, z: -24, scale: 1.5, puffs: 5 },
-    { x: -19, y: 17.8, z: rearCloudBaseZ - 36, scale: 1.6, puffs: 5 },
-    { x: 22, y: 16.5, z: rearCloudBaseZ - 42, scale: 1.65, puffs: 5 },
-    { x: 3, y: 20.5, z: rearCloudBaseZ - 58, scale: 1.75, puffs: 6 },
+    { x: -38, y: 21.5, z: -22, scale: 1.8, puffs: 4 },
+    { x: 40, y: 22.0, z: -28, scale: 1.85, puffs: 4 },
+    { x: -24, y: 20.5, z: rearCloudBaseZ - 42, scale: 2.1, puffs: 5 },
+    { x: 26, y: 19.5, z: rearCloudBaseZ - 48, scale: 2.15, puffs: 5 },
+    { x: 2, y: 23.0, z: rearCloudBaseZ - 66, scale: 2.35, puffs: 5 },
   ];
   if (!compact) {
     cloudSpecs.push(
-      { x: -38, y: 17.5, z: 16, scale: 1.35, puffs: 5 },
-      { x: 34, y: 18.0, z: 22, scale: 1.4, puffs: 5 }
+      { x: -42, y: 20.0, z: 18, scale: 1.7, puffs: 4 },
+      { x: 38, y: 20.8, z: 24, scale: 1.75, puffs: 4 }
     );
   }
 
@@ -1869,14 +1945,14 @@ export function buildLeafTunnel(opts: {
     const sinY = Math.sin(yaw);
     for (let p = 0; p < c.puffs; p++) {
       const frac = c.puffs === 1 ? 0 : p / (c.puffs - 1) - 0.5;
-      const lx = frac * 3.1 * c.scale + (rand() - 0.5) * 0.35 * c.scale;
-      const lz = (rand() - 0.5) * 1.1 * c.scale;
-      const dome = Math.max(0, 1 - Math.abs(frac) * 1.75);
-      const ly = dome * 0.58 * c.scale + (rand() - 0.35) * 0.18 * c.scale;
+      const lx = frac * 3.8 * c.scale + (rand() - 0.5) * 0.45 * c.scale;
+      const lz = (rand() - 0.5) * 1.25 * c.scale;
+      const dome = Math.max(0, 1 - Math.abs(frac) * 1.65);
+      const ly = dome * 0.52 * c.scale + (rand() - 0.35) * 0.16 * c.scale;
 
-      const rx = (1.0 + dome * 0.52 + rand() * 0.25) * c.scale;
-      const ry = (0.48 + dome * 0.38 + rand() * 0.14) * c.scale;
-      const rz = (0.82 + dome * 0.36 + rand() * 0.22) * c.scale;
+      const rx = (1.2 + dome * 0.58 + rand() * 0.25) * c.scale;
+      const ry = (0.38 + dome * 0.32 + rand() * 0.12) * c.scale;
+      const rz = (0.95 + dome * 0.36 + rand() * 0.22) * c.scale;
 
       cloudDummy.position.set(
         c.x + lx * cosY - lz * sinY,
@@ -1884,9 +1960,9 @@ export function buildLeafTunnel(opts: {
         c.z + lx * sinY + lz * cosY
       );
       cloudDummy.rotation.set(
-        (rand() - 0.5) * 0.14,
+        (rand() - 0.5) * 0.1,
         rand() * Math.PI * 2,
-        (rand() - 0.5) * 0.12
+        (rand() - 0.5) * 0.08
       );
       cloudDummy.scale.set(rx, ry, rz);
       cloudDummy.updateMatrix();
@@ -1898,30 +1974,31 @@ export function buildLeafTunnel(opts: {
   clouds.add(cloudMeshes);
   group.add(clouds);
 
-  // Just 4 ultra-soft distant horizon wisps for airy atmospheric depth
-  const cloudTex = createCloudPuffTexture();
-  textures.push(cloudTex);
+  // Soft painterly cumulus sky banks layered around the highland horizon for genuine photographic depth
   const farCloudMat = new THREE.MeshBasicMaterial({
     map: cloudTex,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.72,
     fog: false,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const farCloudGeo = new THREE.PlaneGeometry(34, 13);
-  const farCloudCount = 4;
-  for (let i = 0; i < farCloudCount; i++) {
+  const farCloudGeo = new THREE.PlaneGeometry(38, 15);
+  const farCloudSpecs: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-46, 19.5, -56, 1.15],
+    [12, 22.5, -78, 1.35],
+    [52, 18.8, -52, 1.12],
+    [-22, 17.5, -92, 1.42],
+    [42, 20.5, 48, 1.1],
+    [-48, 19.0, 44, 1.1],
+  ];
+  farCloudSpecs.forEach(([fx, fy, fz, fsc]) => {
     const fc = new THREE.Mesh(farCloudGeo, farCloudMat);
-    const ang = (i / farCloudCount) * Math.PI * 2 + 0.45;
-    fc.position.set(
-      Math.cos(ang) * 92,
-      17 + (i % 2) * 5,
-      Math.sin(ang) * 102
-    );
-    fc.lookAt(0, fc.position.y * 0.78, 0);
+    fc.position.set(fx, fy, fz);
+    fc.scale.setScalar(fsc);
+    fc.lookAt(0, fy * 0.75, 0);
     clouds.add(fc);
-  }
+  });
 
   // Wide sunlit meadow grass terrain meeting the open blue sky & cloud horizon cleanly
   const meadowTex = createMeadowGrassTexture();
@@ -2438,26 +2515,30 @@ export function buildLeafTunnel(opts: {
   });
   attachTreeWind(canopyVolMat, 'tree-vol-wind', 0.09);
 
-  const treeBoughGeo = createCurvedBoughCardGeometry(2.55);
+  const treeBoughGeo = createCurvedBoughCardGeometry(3.15);
   const treeBoughMat = new THREE.MeshStandardMaterial({
     map: foliageClusterTex,
-    alphaTest: 0.4,
+    alphaTest: 0.34,
     side: THREE.DoubleSide,
-    roughness: 0.68,
+    roughness: 0.64,
     metalness: 0.02,
-    emissive: new THREE.Color('#214D1D'),
-    emissiveIntensity: 0.22,
+    emissive: new THREE.Color('#245420'),
+    emissiveIntensity: 0.24,
   });
-  attachTreeWind(treeBoughMat, 'tree-bough-wind', 0.115);
+  attachTreeWind(treeBoughMat, 'tree-bough-wind', 0.12);
 
+  const pineBoughTex = createPineBoughTexture();
+  textures.push(pineBoughTex);
   const pineTierGeo = createPineTierGeometry();
   const pineMat = new THREE.MeshStandardMaterial({
-    map: canopySurfTex,
+    map: pineBoughTex,
+    alphaTest: 0.28,
     vertexColors: true,
-    roughness: 0.8,
+    side: THREE.DoubleSide,
+    roughness: 0.78,
     metalness: 0.02,
-    emissive: new THREE.Color('#1B4223'),
-    emissiveIntensity: 0.2,
+    emissive: new THREE.Color('#1B4525'),
+    emissiveIntensity: 0.22,
   });
   attachTreeWind(pineMat, 'tree-pine-wind', 0.075);
 
@@ -2469,9 +2550,9 @@ export function buildLeafTunnel(opts: {
   const pineCount = sidePineCount + rearPineCount;
   const totalTrees = broadleafCount + pineCount;
   const lobesPerBroadleaf = compact ? 4 : 5;
-  const boughsPerBroadleaf = compact ? 5 : 6;
+  const boughsPerBroadleaf = compact ? 9 : 13;
   const branchesPerBroadleaf = 3;
-  const tiersPerPine = 4;
+  const tiersPerPine = 5;
 
   const extTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, totalTrees);
   const extBranches = new THREE.InstancedMesh(
@@ -2565,7 +2646,7 @@ export function buildLeafTunnel(opts: {
       const ly = isCrownApex
         ? trunkH + 1.08 * sc
         : trunkH + (0.28 + (l % 2) * 0.42 + (rand() - 0.4) * 0.22) * sc;
-      const lobeSc = (isCrownApex ? 1.28 : 0.95 + rand() * 0.42) * sc;
+      const lobeSc = (isCrownApex ? 1.06 : 0.78 + rand() * 0.34) * sc;
 
       treeDummy.position.set(tx + Math.cos(lAng) * rad, ly, tz + Math.sin(lAng) * rad);
       treeDummy.rotation.set(
@@ -2573,28 +2654,33 @@ export function buildLeafTunnel(opts: {
         rand() * Math.PI * 2,
         (rand() - 0.5) * 0.3
       );
-      treeDummy.scale.set(lobeSc * 1.08, lobeSc * 0.88, lobeSc * 1.08);
+      treeDummy.scale.set(lobeSc * 1.08, lobeSc * 0.84, lobeSc * 1.08);
       treeDummy.updateMatrix();
       extCanopyVolumes.setMatrixAt(volIdx, treeDummy.matrix);
       const col = baseCol
         .clone()
-        .offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.08, isCrownApex ? 0.08 : (rand() - 0.5) * 0.05);
+        .offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.08, isCrownApex ? 0.06 : (rand() - 0.5) * 0.05);
       extCanopyVolumes.setColorAt(volIdx, col);
       volIdx++;
     }
 
-    // Outer cupped leafy bough sprays wrapping the crown for crisp leaf-by-leaf silhouettes
+    // Lush outer cupped leafy bough sprays completely breaking up sphere edges into authentic foliage
     for (let c = 0; c < boughsPerBroadleaf; c++) {
-      const ang = (c / boughsPerBroadleaf) * Math.PI * 2 + rand() * 0.4;
-      const rOut = (1.05 + rand() * 0.45) * sc;
-      const by = trunkH + (0.45 + (c % 2) * 0.55 + (rand() - 0.5) * 0.25) * sc;
+      const ring = c < Math.ceil(boughsPerBroadleaf * 0.62) ? 0 : 1;
+      const ang = (c / boughsPerBroadleaf) * Math.PI * 2 + rand() * 0.48;
+      const rOut = (ring === 0 ? 1.08 + rand() * 0.52 : 0.42 + rand() * 0.45) * sc;
+      const by = trunkH + (ring === 0 ? 0.35 + (c % 2) * 0.48 : 1.15 + rand() * 0.42) * sc;
       treeDummy.position.set(tx + Math.cos(ang) * rOut, by, tz + Math.sin(ang) * rOut);
-      treeDummy.rotation.set(0.28 + (rand() - 0.5) * 0.3, ang + Math.PI / 2, (rand() - 0.5) * 0.25);
-      const bSc = sc * (0.92 + rand() * 0.36);
-      treeDummy.scale.set(bSc, bSc * 0.9, bSc);
+      treeDummy.rotation.set(
+        (ring === 0 ? 0.25 : -0.35) + (rand() - 0.5) * 0.36,
+        ang + Math.PI / 2,
+        (rand() - 0.5) * 0.32
+      );
+      const bSc = sc * (0.96 + rand() * 0.44);
+      treeDummy.scale.set(bSc, bSc * 0.92, bSc);
       treeDummy.updateMatrix();
       extCanopies.setMatrixAt(boughIdx, treeDummy.matrix);
-      const col = baseCol.clone().offsetHSL(0, (rand() - 0.5) * 0.06, 0.05);
+      const col = baseCol.clone().offsetHSL((rand() - 0.5) * 0.025, (rand() - 0.5) * 0.06, ring === 1 ? 0.08 : 0.03);
       extCanopies.setColorAt(boughIdx, col);
       boughIdx++;
     }

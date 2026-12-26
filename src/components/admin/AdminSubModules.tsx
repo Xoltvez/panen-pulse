@@ -362,7 +362,7 @@ export function AdminFarmsSection({
                         {farm.latestTemperatureC !== null &&
                         farm.latestHumidity !== null
                           ? `${farm.latestTemperatureC.toFixed(1)}°C · ${Math.round(farm.latestHumidity)}%`
-                          : '—'}
+                          : '-'}
                       </td>
                       <td className="px-4 py-3.5 text-right">
                         <button
@@ -1356,7 +1356,7 @@ export function AdminDiseasesSection({
                 <div className="flex items-center gap-3 rounded-2xl border border-[#E4ECE5] bg-[#F7FAF7] p-2.5">
                   <img
                     src={firstTreatment.imageUrl ?? treatmentVisual.imageUrl}
-                    alt={`${firstTreatment.category} — ${treatmentVisual.packagingType}`}
+                    alt={`${firstTreatment.category} - ${treatmentVisual.packagingType}`}
                     className="h-12 w-12 shrink-0 rounded-xl object-cover border border-[#DCE5DA]"
                     loading="lazy"
                   />
