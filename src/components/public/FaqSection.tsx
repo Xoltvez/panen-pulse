@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -51,22 +51,36 @@ const GARDEN_SLIDES = [
 export function FaqSection() {
   const [open, setOpen] = useState<number | null>(0);
   const [slideIdx, setSlideIdx] = useState(0);
+  const [isSlidePaused, setIsSlidePaused] = useState(false);
   const dragStartXRef = useRef<number | null>(null);
 
   const stepSlide = (delta: number) => {
     setSlideIdx((cur) => (cur + delta + GARDEN_SLIDES.length) % GARDEN_SLIDES.length);
   };
 
+  // Smooth auto-advance every 3.5 seconds (pauses politely when hovering or dragging the photo)
+  useEffect(() => {
+    if (isSlidePaused) return;
+    const timer = window.setInterval(() => {
+      setSlideIdx((cur) => (cur + 1) % GARDEN_SLIDES.length);
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [isSlidePaused, slideIdx]);
+
   return (
     <section className="relative py-14 sm:py-16 lg:py-20">
       <div className="mx-auto grid max-w-7xl gap-3 px-4 sm:gap-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-        {/* 3-Option Swipeable Garden Photo Card carrying the section heading */}
+        {/* 3-Option Auto-Sliding & Swipeable Garden Photo Card carrying the section heading */}
         <div
           data-scroll-reveal
+          onMouseEnter={() => setIsSlidePaused(true)}
+          onMouseLeave={() => setIsSlidePaused(false)}
           onPointerDown={(e) => {
+            setIsSlidePaused(true);
             dragStartXRef.current = e.clientX;
           }}
           onPointerUp={(e) => {
+            setIsSlidePaused(false);
             if (dragStartXRef.current === null) return;
             const dx = e.clientX - dragStartXRef.current;
             dragStartXRef.current = null;
@@ -75,6 +89,7 @@ export function FaqSection() {
             }
           }}
           onPointerCancel={() => {
+            setIsSlidePaused(false);
             dragStartXRef.current = null;
           }}
           className="group relative isolate flex min-h-[340px] cursor-grab select-none flex-col justify-between overflow-hidden rounded-[28px] p-6 text-white shadow-[0_20px_50px_-18px_rgba(14,34,24,0.35)] active:cursor-grabbing sm:min-h-[420px] sm:p-8 lg:col-span-5"
