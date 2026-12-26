@@ -12,12 +12,29 @@ import {
 import { Button } from '@/components/ui/Button';
 import { WeatherIllustration } from '@/components/ui/WeatherIllustration';
 import {
+  WeatherPointIllustration,
   WeatherGardenScene,
   type SceneWeather,
 } from '@/components/public/SolusiIllustrations';
 import { assessEnvironmentalDiseaseRisk } from '@/services/weatherService';
 import { cn } from '@/lib/utils';
 
+const WEATHER_POINTS = [
+  {
+    title: 'Kondisi sekarang dan prakiraan dipisah',
+    body: 'Cuaca saat ini dan prakiraan beberapa jam ke depan ditampilkan terpisah, jadi tidak tertukar saat Anda mengambil keputusan.',
+  },
+  {
+    title: 'Tanda waspada dari data cuaca',
+    body: 'Aplikasi menilai suhu, kelembapan, dan hujan. Hasilnya adalah peringatan awal, bukan kepastian bahwa tanaman sakit.',
+  },
+  {
+    title: 'Setiap kebun dipantau sendiri',
+    body: 'Kelola beberapa kebun sekaligus, lalu lihat cuaca dan riwayat pemeriksaan untuk tiap lokasi.',
+  },
+] as const;
+
+/** Example readings; the alert level is computed by the same rule the app uses. */
 const WEATHER_EXAMPLES: Array<{
   id: SceneWeather;
   label: string;
@@ -506,6 +523,18 @@ export function SolusiSection() {
               </div>
             </div>
           </div>
+
+          <ul className="mt-10 grid gap-x-8 gap-y-10 sm:mt-12 md:grid-cols-3">
+            {WEATHER_POINTS.map((point, i) => (
+              <li key={point.title} data-scroll-reveal>
+                <WeatherPointIllustration point={i as 0 | 1 | 2} />
+                <h3 className="mt-5 font-display text-xl font-semibold leading-snug text-[#18231D]">
+                  {point.title}
+                </h3>
+                <p className="mt-2 text-base leading-relaxed text-[#4F5D55]">{point.body}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
     </>

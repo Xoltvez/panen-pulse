@@ -394,3 +394,102 @@ export function LeafStepIllustration({ step }: { step: 0 | 1 | 2 }) {
     </svg>
   );
 }
+
+/** Banner illustrations for the three weather explanations. */
+export function WeatherPointIllustration({ point }: { point: 0 | 1 | 2 }) {
+  return (
+    <svg viewBox="0 0 400 210" aria-hidden="true" className="h-auto w-full rounded-[24px]">
+      {point === 0 && (
+        <>
+          {/* Current sky on the left, forecast hours on the right */}
+          <rect width={400} height={210} fill="#C6E5F0" />
+          <rect x={190} width={210} height={210} fill="#DCE6E2" />
+          <circle cx={94} cy={74} r={46} fill="#FBE7A3" fillOpacity={0.55} />
+          <circle cx={94} cy={74} r={30} fill="#F5C54B" />
+          <path d="M0 166 C60 136 120 150 190 140 V210 H0 Z" fill="#97C488" />
+          <Bush x={52} y={186} scale={0.6} />
+          <Bush x={134} y={184} scale={0.6} />
+          <path d="M190 0 V210" stroke="#FFFFFF" strokeWidth={6} />
+          {[
+            { x: 214, h: 58, rain: false },
+            { x: 272, h: 84, rain: true },
+            { x: 330, h: 112, rain: true },
+          ].map((slot) => (
+            <g key={slot.x}>
+              <rect x={slot.x} y={186 - slot.h} width={46} height={slot.h} rx={12} fill="#6FA9BC" />
+              <Cloud x={slot.x + 27} y={164 - slot.h} scale={0.3} fill="#5F7882" />
+              {slot.rain && (
+                <path
+                  d={`M${slot.x + 14} ${200 - slot.h} v10 M${slot.x + 24} ${204 - slot.h} v10 M${slot.x + 34} ${200 - slot.h} v10`}
+                  stroke="#E6F2F5"
+                  strokeWidth={4}
+                  strokeLinecap="round"
+                />
+              )}
+            </g>
+          ))}
+        </>
+      )}
+      {point === 1 && (
+        <>
+          {/* Temperature and humidity feeding one gauge */}
+          <rect width={400} height={210} fill="#F3E3B8" />
+          <rect x={52} y={34} width={34} height={112} rx={17} fill="#FFFFFF" />
+          <circle cx={69} cy={152} r={27} fill="#FFFFFF" />
+          <circle cx={69} cy={152} r={18} fill="#D9482F" />
+          <path d="M69 150 V78" stroke="#D9482F" strokeWidth={13} strokeLinecap="round" />
+          <path d="M98 58 h12 M98 80 h12 M98 102 h12" stroke="#B59A55" strokeWidth={5} strokeLinecap="round" />
+          <path d="M158 44 C184 82 198 100 198 122 A40 40 0 0 1 118 122 C118 100 132 82 158 44 Z" fill="#5B9DB4" />
+          <path d="M134 124 A24 24 0 0 0 156 147" fill="none" stroke="#CDE7EF" strokeWidth={7} strokeLinecap="round" />
+          <g fill="none" strokeWidth={22}>
+            <path d="M236 150 A66 66 0 0 1 266.6 94" stroke="#2C8B52" strokeLinecap="round" />
+            <path d="M273 90.5 A66 66 0 0 1 331 90.5" stroke="#E08A1E" />
+            <path d="M337.4 94 A66 66 0 0 1 368 150" stroke="#C9402F" strokeLinecap="round" />
+          </g>
+          <path d="M302 150 L326 112" stroke="#174C38" strokeWidth={9} strokeLinecap="round" />
+          <circle cx={302} cy={150} r={13} fill="#174C38" />
+        </>
+      )}
+      {point === 2 && (
+        <>
+          {/* Two separate farms, each with its own marker and sky */}
+          <rect width={400} height={210} fill="#B5D6AE" />
+          <path d="M186 -10 C216 60 172 130 214 220" fill="none" stroke="#FBF6E6" strokeWidth={20} />
+          {[
+            { x: 26, y: 88 },
+            { x: 244, y: 88 },
+          ].map((farm) => (
+            <g key={farm.x} transform={`translate(${farm.x} ${farm.y})`}>
+              <rect width={130} height={100} rx={16} fill="#A98A5F" />
+              {[24, 65, 106].map((cx) =>
+                [28, 72].map((cy) => (
+                  <g key={`${cx}-${cy}`}>
+                    <circle cx={cx} cy={cy} r={14} fill="#1F6E40" />
+                    <circle cx={cx} cy={cy} r={8} fill="#58A968" />
+                  </g>
+                ))
+              )}
+            </g>
+          ))}
+          {[91, 309].map((x) => (
+            <g key={x}>
+              <path
+                d={`M${x} 104 C${x - 26} 74 ${x - 32} 62 ${x - 32} 46 A32 32 0 0 1 ${x + 32} 46 C${x + 32} 62 ${x + 26} 74 ${x} 104 Z`}
+                fill="#174C38"
+              />
+              <circle cx={x} cy={46} r={22} fill="#F3F6F0" />
+            </g>
+          ))}
+          <circle cx={91} cy={46} r={12} fill="#F5C54B" />
+          <Cloud x={312} y={42} scale={0.21} fill="#5F7882" />
+          <path
+            d="M302 54 v6 M310 56 v6 M318 54 v6"
+            stroke="#5B9DB4"
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
