@@ -751,7 +751,7 @@ export function BantuanPage() {
                   <Mail className="h-4.5 w-4.5 shrink-0 text-[#B8E986]" />
                   <div className="min-w-0">
                     <p className="text-[11px] text-white/65">Email Dukungan</p>
-                    <p className="truncate font-semibold text-white">
+                    <p className="text-xs font-semibold text-white break-all">
                       panenpulse.team@gmail.com
                     </p>
                   </div>

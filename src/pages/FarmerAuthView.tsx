@@ -361,7 +361,7 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
 
         navigate(redirectTarget, { replace: true });
       } else if (mode === 'register') {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
@@ -372,6 +372,10 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           },
         });
         if (error) throw error;
+        if (data.session) {
+          navigate(redirectTarget, { replace: true });
+          return;
+        }
         setSuccessMsg(
           `Pendaftaran berhasil untuk wilayah ${resolvedRegion}. Silakan periksa email Anda untuk verifikasi akun sebelum masuk.`
         );
@@ -388,9 +392,24 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
         );
       }
     } catch (err) {
-      const message =
+      const rawMsg =
         err instanceof Error ? err.message : 'Terjadi kesalahan autentikasi.';
-      setErrorMsg(message);
+      const lower = rawMsg.toLowerCase();
+      if (lower.includes('already registered') || lower.includes('already exists')) {
+        setErrorMsg(
+          'Email ini sudah terdaftar di sistem (mungkin dari Login Google atau pendaftaran sebelumnya). Silakan langsung masuk lewat halaman Login, klik Masuk dengan Google, atau gunakan email lain untuk testing akun baru.'
+        );
+      } else if (lower.includes('invalid login credentials')) {
+        setErrorMsg(
+          'Email atau kata sandi belum cocok. Jika sebelumnya masuk dengan Google, gunakan tombol Masuk dengan Google atau reset sandi.'
+        );
+      } else if (lower.includes('email not confirmed')) {
+        setErrorMsg(
+          'Email Anda belum diverifikasi. Silakan buka kotak masuk email Anda lalu klik tautan konfirmasi.'
+        );
+      } else {
+        setErrorMsg(rawMsg);
+      }
     } finally {
       setIsSubmitting(false);
     }
