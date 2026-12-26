@@ -234,7 +234,7 @@ export function AdminOverviewSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="hidden lg:flex flex-wrap items-center gap-2 shrink-0">
           <Link to="/admin/map">
             <Button
               type="button"

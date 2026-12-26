@@ -2,7 +2,7 @@
 .sage-app>aside{background:#f8f9f7;color:#52665b;border-right:1px solid #e6e8e3}
 .sage-app>aside nav>div>p{display:block}
 .sage-app>aside nav a[aria-current=page]{color:white}
-.sage-app>aside[data-expanded=true]>div:first-of-type{height:86px;padding:16px}
+.sage-app>aside[data-expanded=true]>div:first-of-type{height:68px;padding:12px 16px}
 .sage-app>aside[data-expanded=true]>div:first-of-type>a{flex-direction:row}
 .sage-app>aside[data-expanded=true]>div:first-of-type>a>div:last-child>span{display:block}
 .sidebar-garden{display:none}
@@ -19,6 +19,8 @@
 .sage-app>aside nav>div>p { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: #52665b; }
 .sage-app>aside nav a:not([aria-current=page]) { color: #52665b; }
 .sage-app :is(a,button):focus-visible { outline: 3px solid #1d9a5c; outline-offset: 4px; }
+.sage-app .farmer-global-search-input:focus,
+.sage-app .farmer-global-search-input:focus-visible { outline: none !important; box-shadow: none !important; }
 
 @media(max-width:1023px) {
   .sage-dock {

@@ -1,22 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  ScanLine,
   ArrowUpRight,
   MapPin,
-  Compass,
-  Search,
-  ChevronDown,
   ChevronRight,
   ArrowRight,
   Droplets,
   Wind,
   CloudSun,
-  Leaf,
   Sprout,
   ChartNoAxesColumnIncreasing,
-  BookOpen,
-  History,
   Clock,
   Sunrise,
   Sun,
@@ -27,6 +20,7 @@ import {
 } from "lucide-react";
 import { WeatherIllustration } from "@/components/ui/WeatherIllustration";
 import { DiseaseLeafIllustration } from "@/components/ui/DiseaseLeafIllustration";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import {
   MetricIllustration,
   type MetricIllustrationKind,
@@ -228,16 +222,7 @@ export function DashboardPage() {
       )
     : null;
 
-  const [query, setQuery] = useState("");
   const [period, setPeriod] = useState(7);
-  const shortcuts = [
-    ["Diagnosis AI", "/diagnosis", ScanLine],
-    ["Kebun 3D", "/farms", Sprout],
-    ["Cuaca kebun", "/weather", CloudSun],
-    ["Info penyakit", "/diseases", BookOpen],
-    ["Riwayat diagnosis", "/history", History],
-    ["Edukasi", "/education", Leaf],
-  ] as const;
   const days = Array.from({ length: period }, (_, i) => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
@@ -264,55 +249,6 @@ export function DashboardPage() {
   const hasChartData = days.some((d) => d.healthy + d.suspected > 0);
   return (
     <div className="farmer-dashboard" ref={containerRef}>
-      <div className="dashboard-toolbar" data-tour="dashboard-header-actions">
-        <div className="dashboard-search">
-          <Search size={18} />
-          <input
-            aria-label="Cari fitur atau informasi"
-            placeholder="Cari fitur atau informasi..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setQuery("");
-            }}
-          />
-          {query && (
-            <div className="dashboard-search-results">
-              {shortcuts
-                .filter(([label]) =>
-                  label.toLowerCase().includes(query.toLowerCase()),
-                )
-                .map(([label, to, Icon]) => (
-                  <Link key={to} to={to} onClick={() => setQuery("")}>
-                    <Icon size={17} />
-                    {label}
-                    <ArrowUpRight size={14} />
-                  </Link>
-                ))}
-              {!shortcuts.some(([label]) =>
-                label.toLowerCase().includes(query.toLowerCase()),
-              ) && <p>Fitur tidak ditemukan.</p>}
-            </div>
-          )}
-        </div>
-        <div className="dashboard-toolbar-actions">
-          <button
-            onClick={() => triggerAppTour()}
-            title="Panduan aplikasi"
-            aria-label="Panduan aplikasi"
-          >
-            <Compass size={20} />
-          </button>
-          <Link
-            to="/settings"
-            className="dashboard-account"
-            aria-label="Pengaturan akun"
-          >
-            <span>{greetingName.slice(0, 1).toUpperCase()}</span>
-            <ChevronDown size={15} />
-          </Link>
-        </div>
-      </div>
       {isDemo && (
         <div className="dashboard-demo">
           Akun demo <span>Denah dan catatan tersimpan di browser ini.</span>
@@ -605,14 +541,17 @@ export function DashboardPage() {
               <ChartNoAxesColumnIncreasing size={18} />
               Tren Diagnosis
             </h2>
-            <select
-              aria-label="Periode tren diagnosis"
-              value={period}
-              onChange={(e) => setPeriod(+e.target.value)}
-            >
-              <option value={7}>7 hari terakhir</option>
-              <option value={14}>14 hari terakhir</option>
-            </select>
+            <SelectDropdown
+              ariaLabel="Periode tren diagnosis"
+              value={String(period)}
+              onChange={(val) => setPeriod(Number(val))}
+              options={[
+                { value: "7", label: "7 hari terakhir" },
+                { value: "14", label: "14 hari terakhir" },
+              ]}
+              triggerClassName="h-8 rounded-full border border-[#E6E8E3] bg-[#F8F9F7] px-3 text-xs font-medium text-[#173F2D] hover:border-[#C5D2C3]"
+              menuClassName="min-w-[152px]"
+            />
           </div>
           <div className="dashboard-chart-key">
             <span>Sehat</span>

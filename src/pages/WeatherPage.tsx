@@ -331,6 +331,30 @@ export function WeatherPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <SelectDropdown
+              ariaLabel="Pilih Kota BMKG"
+              placeholder="Pilih Kota BMKG"
+              leftIcon={<MapPin className="h-3.5 w-3.5 text-[#1D9A5C]" />}
+              value={
+                BMKG_PRESET_REGIONS.some((region) => region.adm4 === adm4Input)
+                  ? adm4Input
+                  : ''
+              }
+              onChange={(adm4) => {
+                if (!adm4) return;
+                setSelectedFarmId('');
+                setLocationQuery('');
+                setLogMessage(null);
+                void loadBmkg(adm4);
+              }}
+              options={BMKG_PRESET_REGIONS.map((region) => ({
+                value: region.adm4,
+                label: region.shortLabel,
+              }))}
+              triggerClassName="h-9 min-w-[155px] rounded-full border border-[#E6E8E3] bg-[#F6F7F4] px-3.5 text-xs font-medium text-[#18231D] hover:border-[#C5D2C3]"
+              menuClassName="min-w-[200px]"
+            />
+
             {farms.length > 0 && (
               <SelectDropdown
                 ariaLabel="Cuaca Kebun Saya"
@@ -360,30 +384,6 @@ export function WeatherPage() {
               </Button>
             )}
           </div>
-        </div>
-
-        {/* Verified Local Indonesian Regions (BMKG ADM4) */}
-        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {BMKG_PRESET_REGIONS.map((region) => {
-            const active = adm4Input === region.adm4;
-            return (
-              <button
-                key={region.adm4}
-                type="button"
-                onClick={() => {
-                  setLocationQuery('');
-                  void loadBmkg(region.adm4);
-                }}
-                className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'border-[#174C38] bg-[#174C38] text-white'
-                    : 'border-[#DCE4DA] bg-[#F7FAF6] text-[#4C6055] hover:border-[#B6C8B4] hover:text-[#18231D]'
-                }`}
-              >
-                {region.shortLabel}
-              </button>
-            );
-          })}
         </div>
 
         {logMessage && (

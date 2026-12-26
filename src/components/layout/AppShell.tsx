@@ -18,12 +18,16 @@ import {
   User,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Compass,
+  Search,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { FarmerGlobalSearch } from "./FarmerGlobalSearch";
 import { Button } from "@/components/ui/Button";
 import { ResponsiveModal } from "@/components/ui/ResponsiveModal";
 import { DashboardTourOverlay } from "@/components/dashboard/DashboardTourOverlay";
-import { APP_TOUR_START_EVENT } from "@/lib/appTour";
+import { APP_TOUR_START_EVENT, triggerAppTour } from "@/lib/appTour";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -157,6 +161,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const [expanded, setExpanded] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [appTourOpen, setAppTourOpen] = useState(false);
   const [pressedBottomBtn, setPressedBottomBtn] = useState<
@@ -205,6 +210,11 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
   const isSettingsActive = isRouteMatch(pathname, "/settings");
   const isLoginActive =
     isRouteMatch(pathname, "/login") || pressedBottomBtn === "auth";
+  const greetingName =
+    (user?.user_metadata?.full_name as string | undefined) ||
+    user?.email?.split("@")[0] ||
+    "Petani";
+  const greetingInitial = greetingName.slice(0, 1).toUpperCase();
 
   return (
     <LayoutGroup id="panenpulse-shell-nav">
@@ -236,7 +246,7 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
 
           <div
             className={cn(
-              "flex h-[62px] items-center border-b border-[#E6E8E3]/70 px-4",
+              "flex h-[68px] items-center border-b border-[#E6E8E3]/80 px-4",
               expanded ? "justify-start" : "justify-center",
             )}
           >
@@ -437,27 +447,40 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
         {/* Mobile Top Header */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/80 bg-white/84 px-4 shadow-[0_4px_20px_rgba(16,36,26,0.06)] backdrop-blur-xl lg:hidden">
           <BrandLogo to="/" />
-          {!user ? (
-            <Link
-              to="/login"
-              className="rounded-full border border-[#CFDAD0] bg-gradient-to-b from-white to-[#F2F6F1] px-4 py-1.5 text-xs font-semibold text-[#18231D] shadow-[0_2px_8px_rgba(20,38,28,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 active:bg-[#174C38] active:text-white transition-all"
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setMobileSearchOpen(true);
+              }}
+              aria-label="Cari kebun, tanaman, atau penyakit"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#CFDAD0] bg-gradient-to-b from-white to-[#F2F6F1] text-[#18231D] shadow-[0_2px_8px_rgba(20,38,28,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all cursor-pointer"
             >
-              Masuk
-            </Link>
-          ) : (
-            <Link
-              to="/settings"
-              className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full border transition-all active:scale-95",
-                isSettingsActive
-                  ? "border-[#14B8A6]/50 bg-[#E7F6F5] text-[#0D9488] shadow-[0_3px_10px_rgba(13,148,136,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]"
-                  : "border-[#CFDAD0] bg-gradient-to-b from-white to-[#F2F6F1] text-[#18231D] shadow-[0_2px_8px_rgba(20,38,28,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]",
-              )}
-              aria-label="Pengaturan Akun"
-            >
-              <User className="h-4 w-4" />
-            </Link>
-          )}
+              <Search className="h-4 w-4" />
+            </button>
+            {!user ? (
+              <Link
+                to="/login"
+                className="rounded-full border border-[#CFDAD0] bg-gradient-to-b from-white to-[#F2F6F1] px-4 py-1.5 text-xs font-semibold text-[#18231D] shadow-[0_2px_8px_rgba(20,38,28,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 active:bg-[#174C38] active:text-white transition-all"
+              >
+                Masuk
+              </Link>
+            ) : (
+              <Link
+                to="/settings"
+                className={cn(
+                  "flex h-9 w-9 items-center justify-center rounded-full border transition-all active:scale-95",
+                  isSettingsActive
+                    ? "border-[#14B8A6]/50 bg-[#E7F6F5] text-[#0D9488] shadow-[0_3px_10px_rgba(13,148,136,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]"
+                    : "border-[#CFDAD0] bg-gradient-to-b from-white to-[#F2F6F1] text-[#18231D] shadow-[0_2px_8px_rgba(20,38,28,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]",
+                )}
+                aria-label="Pengaturan Akun"
+              >
+                <User className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
         </header>
 
         {/* Main Canvas */}
@@ -467,7 +490,59 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             expanded ? "lg:pl-[256px]" : "lg:pl-[76px]",
           )}
         >
-          <main className="mx-auto w-full min-w-0 max-w-[1440px] px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:py-7 lg:pb-10">
+          {/* Desktop Persistent Sticky Top Bar */}
+          <header
+            data-tour="dashboard-header-actions"
+            className="sticky top-0 z-20 hidden h-[68px] w-full items-center border-b border-[#E6E8E3]/80 bg-[#F8F9F7]/92 backdrop-blur-xl lg:flex"
+          >
+            <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-6 lg:px-8">
+              <FarmerGlobalSearch variant="desktop" />
+
+              <div className="flex shrink-0 items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => triggerAppTour()}
+                  title="Panduan tur aplikasi"
+                  aria-label="Panduan tur aplikasi"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-[#485E50] transition-colors hover:border-[#DCE3DA] hover:bg-white hover:text-[#174C38] cursor-pointer"
+                >
+                  <Compass className="h-[19px] w-[19px]" />
+                </button>
+
+                {user ? (
+                  <Link
+                    to="/settings"
+                    aria-label="Pengaturan profil dan akun"
+                    title={`Profil & Pengaturan (${greetingName})`}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-full border py-1 pl-1 pr-3 transition-all",
+                      isSettingsActive
+                        ? "border-[#174C38]/30 bg-[#EAF4EE] text-[#174C38]"
+                        : "border-[#E2E7DF] bg-white/90 text-[#18231D] hover:border-[#C5D2C3] hover:bg-white",
+                    )}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E3EAD7] text-xs font-bold text-[#174C38]">
+                      {greetingInitial}
+                    </span>
+                    <span className="hidden max-w-[140px] truncate text-xs font-semibold xl:inline">
+                      {greetingName}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-[#66766D]" />
+                  </Link>
+                ) : (
+                  <Link
+                    to="/login"
+                    className="inline-flex h-9 items-center gap-2 rounded-full bg-[#174C38] px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1D7A52]"
+                  >
+                    <User className="h-3.5 w-3.5" />
+                    <span>Masuk</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </header>
+
+          <main className="mx-auto w-full min-w-0 max-w-[1440px] px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:py-6 lg:pb-10">
             {children}
           </main>
         </div>
@@ -512,6 +587,19 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
             <span>Lainnya</span>
           </button>
         </nav>
+
+        <ResponsiveModal
+          open={mobileSearchOpen}
+          onClose={() => setMobileSearchOpen(false)}
+          title="Pencarian Cepat"
+          subtitle="Cari kebun, tanaman, jenis penyakit, riwayat, atau menu."
+        >
+          <FarmerGlobalSearch
+            variant="mobile"
+            autoFocus
+            onSelect={() => setMobileSearchOpen(false)}
+          />
+        </ResponsiveModal>
 
         <ResponsiveModal
           open={mobileMenuOpen}
