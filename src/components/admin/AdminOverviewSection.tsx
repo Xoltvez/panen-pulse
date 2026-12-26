@@ -337,7 +337,7 @@ export function AdminOverviewSection({
             </div>
 
             <div className="hidden sm:inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#0C1D14]/50 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md">
-              <span className="h-2 w-2 rounded-full bg-[#B8E986] animate-pulse" />
+              <span className="h-2 w-2 rounded-full bg-[#B8E986]" />
               <span>BMKG Terhubung · {regionPrimary}</span>
             </div>
           </div>
@@ -619,9 +619,8 @@ export function AdminOverviewSection({
                 Kamera CCTV 1
               </h3>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF8DF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D7A46]">
-              <span className="h-2 w-2 rounded-full bg-[#22C55E] animate-pulse" />
-              Live
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECF8DF] px-2.5 py-0.5 text-[11px] font-semibold text-[#174C38]">
+              Feed 1080p
             </span>
           </div>
 

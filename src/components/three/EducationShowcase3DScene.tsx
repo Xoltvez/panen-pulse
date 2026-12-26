@@ -18,7 +18,7 @@ const LESSON_OVERLAY: Record<
   { badgeTop: string; badgeBottom?: string }
 > = {
   photo: {
-    badgeTop: 'Jarak Ideal 15–25 cm',
+    badgeTop: 'Jarak Ideal 15-25 cm',
     badgeBottom: 'Cahaya Samping Merata',
   },
   humidity: {

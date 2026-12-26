@@ -1382,10 +1382,10 @@ export function AdminCctvSatgasSection({
             </div>
 
             <div className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-black/52 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-xl">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-red-500 shadow-[0_0_8px_#EF4444]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               <span className="font-mono">
                 {cameraSource === 'webcam'
-                  ? 'LIVE WEBCAM'
+                  ? 'WEBCAM AKTIF'
                   : `${cameraSource.toUpperCase()} · SIMULASI`}
               </span>
               <span className="text-white/45">|</span>

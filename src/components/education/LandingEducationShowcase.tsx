@@ -28,7 +28,7 @@ const LESSONS: Array<{
   {
     id: 'photo',
     num: '01',
-    title: 'Foto Daun Jarak 15–25 cm',
+    title: 'Foto Daun Jarak 15-25 cm',
     summary: 'Gunakan cahaya merata tanpa membelakangi matahari agar bercak terlihat tajam.',
     kind: 'leaf-scan',
   },
@@ -125,11 +125,6 @@ export function LandingEducationShowcase({ asPage = false }: { asPage?: boolean 
           className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
         >
           <div className="max-w-2xl">
-            {asPage && (
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1D9A5C]">
-                Edukasi
-              </p>
-            )}
             <Heading className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#18231D]">
               Pahami Perawatan Kebun Lewat Simulasi Visual
             </Heading>

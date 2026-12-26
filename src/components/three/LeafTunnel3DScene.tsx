@@ -1690,10 +1690,7 @@ export function LeafTunnel3DScene({
             className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-4"
           >
             <div className="pointer-events-auto w-full max-w-lg rounded-[28px] border border-[#E1E9DC] bg-white/96 p-7 text-center shadow-[0_24px_60px_-18px_rgba(20,38,28,0.28)] sm:p-9">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1D9A5C]">
-                Inspeksi selesai · 6 dari 6 titik
-              </p>
-              <h2 className="mt-2 font-display text-2xl font-semibold leading-tight tracking-tight text-[#18231D] sm:text-3xl">
+              <h2 className="font-display text-2xl font-semibold leading-tight tracking-tight text-[#18231D] sm:text-3xl">
                 Sekarang giliran daun di kebun Anda.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#5E6D64] sm:text-base">

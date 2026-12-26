@@ -20,8 +20,8 @@ import {
   RotateCcw,
   Save,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
-  Sparkles,
   Sun,
   Trash2,
   User,
@@ -1112,7 +1112,7 @@ export function SettingsPage() {
 
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E6E8E3] bg-[#F6F7F4] px-4 py-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <Sparkles className="h-4 w-4 shrink-0 text-[#1D9A5C]" />
+                    <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#1D9A5C]" />
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-[#18231D]">
                         Mode Hemat Baterai / Kurangi Animasi
