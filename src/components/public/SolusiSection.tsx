@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import {
   LeafStepIllustration,
+  WeatherPointIllustration,
   PlantOverviewIllustration,
   WeatherGardenScene,
   type SceneWeather,
@@ -13,15 +14,30 @@ import { cn } from '@/lib/utils';
 const LEAF_STEPS = [
   {
     title: 'Foto daunnya',
-    body: 'Pakai kamera ponsel atau pilih foto dari galeri.',
+    body: 'Pakai kamera ponsel atau pilih foto dari galeri. Usahakan satu daun terlihat jelas dan cukup cahaya.',
   },
   {
     title: 'Kenali gejalanya',
-    body: 'Lihat kemungkinan penyakit dan langkah penanganan awal.',
+    body: 'AI mencocokkan foto dengan 6 kondisi daun, lalu menampilkan kemungkinan penyakit, tingkat keyakinan, dan langkah penanganan awal.',
   },
   {
     title: 'Tandai tanamannya',
-    body: 'Simpan hasilnya ke petak supaya mudah dicek lagi.',
+    body: 'Simpan hasilnya ke petak di denah kebun. Riwayatnya membantu Anda tahu tanaman mana yang perlu dicek lagi.',
+  },
+] as const;
+
+const WEATHER_POINTS = [
+  {
+    title: 'Kondisi sekarang dan prakiraan dipisah',
+    body: 'Cuaca saat ini dan prakiraan beberapa jam ke depan ditampilkan terpisah, jadi tidak tertukar saat Anda mengambil keputusan.',
+  },
+  {
+    title: 'Tanda waspada dari data cuaca',
+    body: 'Aplikasi menilai suhu, kelembapan, dan hujan. Hasilnya adalah peringatan awal, bukan kepastian bahwa tanaman sakit.',
+  },
+  {
+    title: 'Setiap kebun dipantau sendiri',
+    body: 'Kelola beberapa kebun sekaligus, lalu lihat cuaca dan riwayat pemeriksaan untuk tiap lokasi.',
   },
 ] as const;
 
@@ -81,8 +97,9 @@ export function SolusiSection() {
               data-scroll-reveal
               className="mt-4 max-w-md text-base leading-relaxed text-[#4F5D55] sm:text-lg"
             >
-              PANENPULSE membantu Anda mengenali gejala di daun dan lebih waspada saat cuaca
-              mendukung penyakit.
+              PANENPULSE menjaga kebun tomat dengan dua cara. Foto daun membantu Anda mengenali
+              gejala di tiap tanaman, sedangkan data cuaca memberi tahu kapan seluruh kebun perlu
+              lebih diwaspadai.
             </p>
             <div data-scroll-reveal className="mt-7 flex flex-wrap gap-3">
               <Link
@@ -147,8 +164,9 @@ export function SolusiSection() {
               <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
                 Kenali gejala sejak dini
               </h2>
-              <p className="mt-3 max-w-lg text-base leading-relaxed text-white/80">
-                Satu foto daun cukup untuk skrining awal 6 kondisi daun tomat, langsung di kebun.
+              <p className="mt-3 max-w-xl text-base leading-relaxed text-white/80">
+                Penyakit lebih mudah ditangani saat gejalanya masih sedikit. Cukup foto satu helai
+                daun tomat untuk skrining awal, langsung di kebun.
               </p>
               <ol className="mt-8 space-y-5">
                 {LEAF_STEPS.map((step, i) => (
@@ -156,7 +174,7 @@ export function SolusiSection() {
                     <LeafStepIllustration step={i as 0 | 1 | 2} />
                     <div>
                       <h3 className="font-display text-lg font-semibold sm:text-xl">{step.title}</h3>
-                      <p className="mt-1 text-sm leading-relaxed text-white/80 sm:text-base">
+                      <p className="mt-1 max-w-lg text-sm leading-relaxed text-white/80 sm:text-base">
                         {step.body}
                       </p>
                     </div>
@@ -241,6 +259,18 @@ export function SolusiSection() {
               </div>
             </div>
           </div>
+
+          <ul className="mt-10 grid gap-x-8 gap-y-10 sm:mt-12 md:grid-cols-3">
+            {WEATHER_POINTS.map((point, i) => (
+              <li key={point.title} data-scroll-reveal>
+                <WeatherPointIllustration point={i as 0 | 1 | 2} />
+                <h3 className="mt-5 font-display text-xl font-semibold leading-snug text-[#18231D]">
+                  {point.title}
+                </h3>
+                <p className="mt-2 text-base leading-relaxed text-[#4F5D55]">{point.body}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
     </>
