@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
+  Building2,
   CheckCircle2,
   ChevronDown,
   Circle,
@@ -14,6 +15,7 @@ import {
   Mail,
   MapPin,
   ScanLine,
+  ShieldCheck,
   Sprout,
   User,
 } from 'lucide-react';
@@ -941,17 +943,41 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           )}
 
           {/* Switch mode */}
-          <div className="mt-4 lg:mt-5 space-y-1.5 text-center text-xs text-[#66766D]">
+          <div className="mt-4 lg:mt-5 space-y-3 text-center text-xs text-[#66766D]">
             {mode === 'login' && (
-              <p>
-                Belum punya akun?{' '}
-                <Link
-                  to="/register"
-                  className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
-                >
-                  Daftar Sekarang
-                </Link>
-              </p>
+              <>
+                <p>
+                  Belum punya akun?{' '}
+                  <Link
+                    to="/register"
+                    className="font-semibold text-[#174C38] underline underline-offset-2 hover:text-[#123D2D]"
+                  >
+                    Daftar Sekarang
+                  </Link>
+                </p>
+
+                <div className="border-t border-[#E6ECE5] pt-3">
+                  <p className="mb-2 text-[11px] font-medium text-[#7A8A81]">
+                    Masuk sebagai petugas atau pengelola sistem:
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Link
+                      to="/admin/login"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D4E2D6] bg-[#F5FAF6] px-3 py-1.5 text-[11.5px] font-semibold text-[#174C38] transition-colors hover:border-[#174C38]/40 hover:bg-[#EAF4EE]"
+                    >
+                      <Building2 className="h-3.5 w-3.5" />
+                      <span>Portal Dinas / PPL</span>
+                    </Link>
+                    <Link
+                      to="/super-admin/login"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D4E2D6] bg-[#F5FAF6] px-3 py-1.5 text-[11.5px] font-semibold text-[#174C38] transition-colors hover:border-[#174C38]/40 hover:bg-[#EAF4EE]"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>Super Admin</span>
+                    </Link>
+                  </div>
+                </div>
+              </>
             )}
             {mode === 'register' && (
               <>

@@ -148,13 +148,6 @@ export interface TunnelWindmill {
   speedMul: number;
 }
 
-export interface TunnelAgriDrone {
-  group: THREE.Group;
-  rotors: THREE.Mesh[];
-  beaconMat: THREE.MeshBasicMaterial;
-  beamMat: THREE.MeshBasicMaterial;
-}
-
 export interface TunnelSprinkler {
   head: THREE.Group;
   sprayMat: THREE.MeshBasicMaterial;
@@ -204,7 +197,6 @@ export interface TunnelAtmosphereAssets {
   butterflies: TunnelButterfly[];
   bees: TunnelBee[];
   windmills: TunnelWindmill[];
-  drone: TunnelAgriDrone;
   sprinklers: TunnelSprinkler[];
   windLeaves: THREE.InstancedMesh;
   windLeafSpecs: Array<{
@@ -4188,87 +4180,6 @@ export function buildLeafTunnel(opts: {
     windmills.push({ rotor, speedMul: ws.speedMul });
   });
 
-  // ---------- Living exterior world: autonomous 3D agricultural patrol drone ----------
-  const droneGroup = new THREE.Group();
-  const droneBodyMat = new THREE.MeshStandardMaterial({
-    color: '#F4F7F2',
-    roughness: 0.3,
-    metalness: 0.35,
-  });
-  const droneDarkMat = new THREE.MeshStandardMaterial({
-    color: '#1E2D27',
-    roughness: 0.42,
-    metalness: 0.55,
-  });
-  const droneGreenMat = new THREE.MeshStandardMaterial({
-    color: '#1D9A5C',
-    roughness: 0.32,
-    metalness: 0.2,
-  });
-  const droneHull = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.52), droneBodyMat);
-  const droneStripe = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.045, 0.22), droneGreenMat);
-  droneStripe.position.y = 0.05;
-  const droneCameraPod = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), droneDarkMat);
-  droneCameraPod.position.set(0, -0.1, 0.12);
-  droneGroup.add(droneHull, droneStripe, droneCameraPod);
-
-  const droneRotors: THREE.Mesh[] = [];
-  const armGeo = new THREE.BoxGeometry(0.55, 0.035, 0.045);
-  const rotorGeo = new THREE.BoxGeometry(0.38, 0.012, 0.045);
-  const rotorMat = new THREE.MeshBasicMaterial({
-    color: '#2C3D35',
-    transparent: true,
-    opacity: 0.72,
-  });
-  const droneArmOffsets: ReadonlyArray<readonly [number, number]> = [
-    [-0.36, -0.36],
-    [0.36, -0.36],
-    [-0.36, 0.36],
-    [0.36, 0.36],
-  ];
-  droneArmOffsets.forEach(([ax, az]) => {
-    const arm = new THREE.Mesh(armGeo, droneDarkMat);
-    arm.position.set(ax * 0.55, 0.02, az * 0.55);
-    arm.rotation.y = Math.atan2(ax, az);
-    droneGroup.add(arm);
-    const motor = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.04, 0.045, 0.08, 8),
-      droneDarkMat
-    );
-    motor.position.set(ax, 0.06, az);
-    droneGroup.add(motor);
-    const blade = new THREE.Mesh(rotorGeo, rotorMat);
-    blade.position.set(ax, 0.11, az);
-    droneGroup.add(blade);
-    droneRotors.push(blade);
-  });
-  const droneBeaconMat = new THREE.MeshBasicMaterial({ color: '#6BF593' });
-  const droneBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), droneBeaconMat);
-  droneBeacon.position.set(0, 0.1, -0.18);
-  droneGroup.add(droneBeacon);
-  const droneBeamMat = new THREE.MeshBasicMaterial({
-    color: '#8FF5B0',
-    transparent: true,
-    opacity: 0.16,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const droneBeam = new THREE.Mesh(
-    new THREE.ConeGeometry(0.95, 2.8, 14, 1, true),
-    droneBeamMat
-  );
-  droneBeam.position.set(0, -1.5, 0.08);
-  droneGroup.add(droneBeam);
-  droneGroup.position.set(-5.8, 4.9, -14);
-  group.add(droneGroup);
-  const drone: TunnelAgriDrone = {
-    group: droneGroup,
-    rotors: droneRotors,
-    beaconMat: droneBeaconMat,
-    beamMat: droneBeamMat,
-  };
-
   // ---------- Living exterior world: animated rotary farm irrigation sprinklers ----------
   const sprinklers: TunnelSprinkler[] = [];
   const sprinklerStandMat = new THREE.MeshStandardMaterial({
@@ -4695,7 +4606,6 @@ export function buildLeafTunnel(opts: {
     butterflies,
     bees,
     windmills,
-    drone,
     sprinklers,
     windLeaves,
     windLeafSpecs,

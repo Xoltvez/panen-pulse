@@ -418,8 +418,11 @@
   transform: translateY(-3px);
 }
 .dashboard-stat > svg:first-child {
-  color: #348b50;
-  fill: #e1f0d5;
+  display: block;
+  width: 38px;
+  height: 38px;
+  position: relative;
+  z-index: 1;
 }
 .dashboard-stat p {
   font-size: 12px;
@@ -436,24 +439,8 @@
   position: relative;
   z-index: 1;
 }
-.dashboard-stat.warning > svg:first-child {
-  color: #df8b27;
-  fill: #fff0d1;
-}
 .dashboard-stat.risk strong {
   font-size: 23px;
-}
-.dashboard-spark {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 80%;
-  height: 45px;
-  color: #86b678;
-  opacity: 0.7;
-}
-.dashboard-stat.warning .dashboard-spark {
-  color: #e6bc62;
 }
 .dashboard-risk-track {
   height: 7px;
@@ -1010,8 +997,8 @@
     border-radius: 17px;
   }
   .dashboard-stat > svg:first-child {
-    width: 22px;
-    height: 22px;
+    width: 34px;
+    height: 34px;
   }
   .dashboard-stat p {
     font-size: 12px;
@@ -1022,9 +1009,6 @@
   }
   .dashboard-stat.risk strong {
     font-size: 20px;
-  }
-  .dashboard-spark {
-    display: none;
   }
   .dashboard-risk-track {
     width: 27%;
@@ -1176,8 +1160,8 @@ html[data-admin-theme="dark"] .dashboard-scope select {
     padding: 13px 16px;
   }
   .dashboard-stat > svg:first-child {
-    width: 20px;
-    height: 20px;
+    width: 32px;
+    height: 32px;
   }
   .dashboard-stat p {
     margin: 6px 0;

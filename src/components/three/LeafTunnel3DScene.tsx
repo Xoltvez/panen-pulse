@@ -949,26 +949,6 @@ export function LeafTunnel3DScene({
           wm.rotor.rotation.z -= dt * (1.85 + windSpd * 1.45) * wm.speedMul;
         });
 
-        // Living exterior world: autonomous 3D agricultural patrol drone flying right past the clear side arches
-        const droneT = elapsed * 0.34;
-        const dX = Math.sin(droneT) * 5.6;
-        const dZ = -22 + Math.cos(droneT * 0.65) * 19.5;
-        const dY = (wet > 0.5 ? 5.2 : 3.75) + Math.sin(elapsed * 1.9) * 0.36;
-        const dVx = Math.cos(droneT) * 5.6;
-        const dVz = -Math.sin(droneT * 0.65) * 12.6;
-        atmosphere.drone.group.position.set(dX, dY, dZ);
-        atmosphere.drone.group.rotation.set(
-          0.09,
-          Math.atan2(dVx, dVz),
-          -Math.cos(droneT) * 0.18
-        );
-        atmosphere.drone.rotors.forEach((r, ri) => {
-          r.rotation.y += dt * (ri % 2 === 0 ? 38 : -38);
-        });
-        const beaconOn = Math.sin(elapsed * 5.5) > -0.15;
-        atmosphere.drone.beaconMat.color.setHex(beaconOn ? 0x6bf593 : 0x1e5c35);
-        atmosphere.drone.beamMat.opacity = (1 - wet * 0.35) * (0.14 + 0.06 * Math.sin(elapsed * 3.4));
-
         // Living exterior world: tumbling sunlit wind-blown leaves drifting outside the glasshouse walls
         for (let li = 0; li < atmosphere.windLeafSpecs.length; li++) {
           const lf = atmosphere.windLeafSpecs[li]!;

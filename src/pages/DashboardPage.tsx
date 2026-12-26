@@ -14,8 +14,6 @@ import {
   CloudSun,
   Leaf,
   Sprout,
-  ShieldCheck,
-  TriangleAlert,
   ChartNoAxesColumnIncreasing,
   BookOpen,
   History,
@@ -29,6 +27,10 @@ import {
 } from "lucide-react";
 import { WeatherIllustration } from "@/components/ui/WeatherIllustration";
 import { DiseaseLeafIllustration } from "@/components/ui/DiseaseLeafIllustration";
+import {
+  MetricIllustration,
+  type MetricIllustrationKind,
+} from "@/components/ui/MetricIllustration";
 import { DashboardGardenAtmosphere } from "@/components/dashboard/DashboardGardenAtmosphere";
 import {
   resolveGardenScene,
@@ -529,50 +531,58 @@ export function DashboardPage() {
         <span>Ringkasan pemeriksaan tersimpan</span>
       </div>
       <div className="dashboard-stat-grid" data-tour="dashboard-metrics">
-        {[
-          {
-            label: "Total Diagnosis",
-            value: stats.total,
-            Icon: Leaf,
-            kind: "total",
-            to: "/history",
-          },
-          {
-            label: "Daun Sehat",
-            value: stats.healthy,
-            Icon: ShieldCheck,
-            kind: "healthy",
-            to: "/history",
-          },
-          {
-            label: "Gejala Terdeteksi",
-            value: stats.suspected,
-            Icon: TriangleAlert,
-            kind: "warning",
-            to: "/history",
-          },
-          {
-            label: "Risiko Cuaca",
-            value: risk
-              ? risk.level[0]!.toUpperCase() + risk.level.slice(1)
-              : "Belum ada",
-            Icon: ShieldCheck,
-            kind: "risk",
-            to: "/weather",
-          },
-        ].map(({ label, value, Icon, kind, to }) => (
+        {(
+          [
+            {
+              label: "Total Diagnosis",
+              value: stats.total,
+              illustration: "leaf-scan",
+              kind: "total",
+              to: "/history",
+            },
+            {
+              label: "Daun Sehat",
+              value: stats.healthy,
+              illustration: "shield-safe",
+              kind: "healthy",
+              to: "/history",
+            },
+            {
+              label: "Gejala Terdeteksi",
+              value: stats.suspected,
+              illustration: "shield-warn",
+              kind: "warning",
+              to: "/history",
+            },
+            {
+              label: "Risiko Cuaca",
+              value: risk
+                ? risk.level[0]!.toUpperCase() + risk.level.slice(1)
+                : "Belum ada",
+              illustration: "rain",
+              kind: "risk",
+              to: "/weather",
+            },
+          ] as Array<{
+            label: string;
+            value: string | number;
+            illustration: MetricIllustrationKind;
+            kind: "total" | "healthy" | "warning" | "risk";
+            to: string;
+          }>
+        ).map(({ label, value, illustration, kind, to }) => (
           <Link
             className={"dashboard-stat " + kind}
             to={to}
             key={label}
             data-bento
           >
-            <Icon size={25} strokeWidth={1.8} />
+            <MetricIllustration kind={illustration} size="sm" />
             <p>{label}</p>
             <strong>
               {!accountReady && kind !== "risk" ? "Memuat…" : value}
             </strong>
-            {kind === "risk" ? (
+            {kind === "risk" && (
               <div className="dashboard-risk-track">
                 <i
                   style={{
@@ -584,35 +594,6 @@ export function DashboardPage() {
                   }}
                 />
               </div>
-            ) : (
-              <svg
-                className="dashboard-spark"
-                viewBox="0 0 200 50"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path
-                  d={days
-                    .map((d, i) => {
-                      const n =
-                        kind === "total"
-                          ? d.healthy + d.suspected
-                          : kind === "healthy"
-                            ? d.healthy
-                            : d.suspected;
-                      return (
-                        (i ? "L" : "M") +
-                        (i * 200) / (period - 1) +
-                        "," +
-                        (46 - (n / peak) * 36)
-                      );
-                    })
-                    .join(" ")}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                />
-              </svg>
             )}
           </Link>
         ))}
