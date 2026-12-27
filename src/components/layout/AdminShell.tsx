@@ -5,13 +5,11 @@ import { LayoutGroup, motion } from 'framer-motion';
 import {
   ArrowUpRight,
   BarChart3,
-  Bell,
   BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Clock,
   FileSpreadsheet,
   LogOut,
   Map,
@@ -132,19 +130,6 @@ function isAdminRouteMatch(
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
-function formatHeaderClock(date: Date): string {
-  const dayMonth = new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-  }).format(date);
-  const time = new Intl.DateTimeFormat('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-  return `${dayMonth} · ${time}`;
-}
-
 export function AdminShell({ children }: { children: ReactNode }) {
   const { user, isDemo, assignedRegion, signOut } = useAuth();
   const navigate = useNavigate();
@@ -154,9 +139,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [regionMenuOpen, setRegionMenuOpen] = useState(false);
-  const [clockLabel, setClockLabel] = useState(() =>
-    formatHeaderClock(new Date())
-  );
 
   const effectiveRegion = assignedRegion?.trim() || ALL_REGIONS_LABEL;
   const demoAgencies = useMemo(
@@ -169,13 +151,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
     setSearchQuery('');
     setRegionMenuOpen(false);
   }, [pathname]);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setClockLabel(formatHeaderClock(new Date()));
-    }, 30_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const handleConfirmSignOut = () => {
     setLogoutConfirmOpen(false);
@@ -241,20 +216,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           </motion.button>
 
-          {/* Brand Header + Institutional Identity */}
+          {/* Brand Header */}
           <div
             className={cn(
-              'flex min-h-[68px] flex-col justify-center border-b border-[#E6E8E3]/80 px-4 py-2.5',
-              expanded ? 'items-start' : 'items-center'
+              'flex h-[62px] items-center border-b border-[#E6E8E3]/80 px-4',
+              expanded ? 'justify-start' : 'justify-center'
             )}
           >
             <BrandLogo to="/" compact={!expanded} className="min-w-0" />
-            {expanded && (
-              <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#EAF4EE] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#174C38]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#229B69]" />
-                Agricultural Intelligence
-              </span>
-            )}
           </div>
 
           {/* Admin Navigation Links */}
@@ -420,13 +389,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link
-              to="/admin/alerts"
-              aria-label="Peringatan Dini"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D5DDD2] bg-[#F5F7F3] text-[#18231D]"
-            >
-              <Bell className="h-4 w-4" />
-            </Link>
-            <Link
               to="/admin/settings"
               className={cn(
                 'flex h-9 w-9 items-center justify-center rounded-full border transition-colors',
@@ -511,7 +473,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            {/* Right: Region Selector, Live Clock, Notification Bell, Role & Profile */}
+            {/* Right: Region Selector, Role & Profile */}
             <div className="flex items-center gap-2.5 shrink-0">
               {/* Region Pill (interactive switcher in Demo mode) */}
               <div className="relative">
@@ -580,22 +542,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   </div>
                 )}
               </div>
-
-              {/* Live Operational Date & Time */}
-              <div className="hidden 2xl:inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E4E8E1] bg-white px-3 text-[11.5px] font-medium text-[#5E6D64] tabular-nums">
-                <Clock className="h-3.5 w-3.5 text-[#7D8C84]" />
-                <span>{clockLabel}</span>
-              </div>
-
-              {/* Early Warning Notification Shortcut */}
-              <Link
-                to="/admin/alerts"
-                title="Pusat Peringatan Dini"
-                aria-label="Pusat Peringatan Dini"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE5DA] bg-white text-[#4E5E55] hover:border-[#174C38]/40 hover:text-[#174C38] transition-colors"
-              >
-                <Bell className="h-4 w-4" />
-              </Link>
 
               {/* Profile & Role Pill */}
               <Link

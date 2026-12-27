@@ -187,9 +187,9 @@ export function AdminOverviewSection({
         title: `${DISEASE_GUIDES[cls].indonesianName.split(' (')[0]} (${Math.round(review.confidence * 100)}%)`,
         subtitle: `${review.farmerName}${review.farmName ? ` · ${review.farmName}` : ''}`,
         tag: isVerified ? 'Terkurasi' : 'Scan Baru',
-        tagClass: isVerified ? 'text-[#177A49]' : 'text-[#0E7490]',
-        iconBg: isVerified ? 'bg-[#E6F7EE]' : 'bg-[#E8F4FA]',
-        iconColor: isVerified ? 'text-[#1D9A5C]' : 'text-[#0284C7]',
+        tagClass: 'text-[#174C38]',
+        iconBg: 'bg-[#EAF4EE]',
+        iconColor: 'text-[#174C38]',
         icon: isVerified ? ShieldCheck : ScanLine,
         to: '/admin/curation',
       });
@@ -201,9 +201,9 @@ export function AdminOverviewSection({
         title: alert.title,
         subtitle: `Target: ${alert.targetRegion}`,
         tag: alert.isActive ? 'Aktif' : 'Arsip',
-        tagClass: alert.severity === 'danger' ? 'text-rose-600' : 'text-amber-700',
-        iconBg: alert.severity === 'danger' ? 'bg-rose-50' : 'bg-amber-50',
-        iconColor: alert.severity === 'danger' ? 'text-rose-600' : 'text-amber-600',
+        tagClass: 'text-[#174C38]',
+        iconBg: 'bg-[#EAF4EE]',
+        iconColor: 'text-[#174C38]',
         icon: AlertTriangle,
         to: '/admin/alerts',
       });
@@ -725,12 +725,8 @@ export function AdminOverviewSection({
                       <Sprout className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 truncate text-sm font-bold text-[#102C20] group-hover:text-[#1D9A5C] transition-colors">
-                        <span
-                          className="h-2 w-2 rounded-full shrink-0"
-                          style={{ backgroundColor: risk.color }}
-                        />
-                        <span className="truncate">{farm.name}</span>
+                      <p className="truncate text-sm font-bold text-[#102C20] group-hover:text-[#1D9A5C] transition-colors">
+                        {farm.name}
                       </p>
                       <p className="mt-0.5 truncate text-[11.5px] text-[#73837A]">
                         {farm.location} · Pemilik: {farm.ownerName}
@@ -764,9 +760,8 @@ export function AdminOverviewSection({
                   <Droplets className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-sm font-bold text-[#102C20] group-hover:text-[#1D9A5C] transition-colors">
-                    <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
-                    <span>Kelembapan Udara BMKG</span>
+                  <p className="text-sm font-bold text-[#102C20] group-hover:text-[#1D9A5C] transition-colors">
+                    Kelembapan Udara BMKG
                   </p>
                   <p className="mt-0.5 truncate text-[11.5px] text-[#73837A]">
                     Stasiun {regionPrimary} · Pemantauan Risiko Spora Jamur
@@ -792,9 +787,8 @@ export function AdminOverviewSection({
                   <Thermometer className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-sm font-bold text-[#102C20] group-hover:text-[#1D9A5C] transition-colors">
-                    <span className="h-2 w-2 rounded-full bg-[#0EA5E9]" />
-                    <span>Suhu &amp; Sirkulasi Angin</span>
+                  <p className="text-sm font-bold text-[#102C20] group-hover:text-[#1D9A5C] transition-colors">
+                    Suhu &amp; Sirkulasi Angin
                   </p>
                   <p className="mt-0.5 truncate text-[11.5px] text-[#73837A]">
                     {currentWeather ? `${currentWeather.conditionLabel} · Angin ${windMs} m/s` : 'Sinkronisasi data BMKG'}
@@ -883,7 +877,7 @@ export function AdminOverviewSection({
                     className="group flex items-center justify-between gap-3 rounded-2xl p-2.5 transition-colors hover:bg-[#F7FAF6]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F7EE] text-[#1D9A5C]">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EAF4EE] text-[#174C38]">
                         <Video className="h-4.5 w-4.5" />
                       </span>
                       <div className="min-w-0">
@@ -895,7 +889,7 @@ export function AdminOverviewSection({
                         </p>
                       </div>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-semibold text-[#177A49]">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-semibold text-[#174C38]">
                       Mulai
                       <ChevronRight className="h-3.5 w-3.5" />
                     </span>
@@ -906,7 +900,7 @@ export function AdminOverviewSection({
                     className="group flex items-center justify-between gap-3 rounded-2xl p-2.5 transition-colors hover:bg-[#F7FAF6]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E8F4FA] text-[#0284C7]">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EAF4EE] text-[#174C38]">
                         <BarChart3 className="h-4.5 w-4.5" />
                       </span>
                       <div className="min-w-0">
@@ -918,7 +912,7 @@ export function AdminOverviewSection({
                         </p>
                       </div>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-semibold text-[#0284C7]">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-semibold text-[#174C38]">
                       Buka
                       <ChevronRight className="h-3.5 w-3.5" />
                     </span>
@@ -929,7 +923,7 @@ export function AdminOverviewSection({
                     className="group flex items-center justify-between gap-3 rounded-2xl p-2.5 transition-colors hover:bg-[#F7FAF6]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EAF4EE] text-[#174C38]">
                         <Leaf className="h-4.5 w-4.5" />
                       </span>
                       <div className="min-w-0">
@@ -941,7 +935,7 @@ export function AdminOverviewSection({
                         </p>
                       </div>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-semibold text-amber-700">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-semibold text-[#174C38]">
                       Lihat
                       <ChevronRight className="h-3.5 w-3.5" />
                     </span>
@@ -951,14 +945,14 @@ export function AdminOverviewSection({
             </div>
           </div>
 
-          {/* Crisp Lime-Bordered Bottom Callout Pill (exact PlantX Signal Issue / Resolve visual signature) */}
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#C6EC9E] bg-[#F6FCEB] px-4 py-3">
+          {/* Unified Forest Emerald Bottom Callout Pill */}
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#DCE5DA] bg-[#F5F9F6] px-4 py-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ECF8DF] text-[#3F7A1C] ring-1 ring-[#B8E986]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EAF4EE] text-[#174C38] ring-1 ring-[#D4E6DB]">
                 {activeAlertsCount > 0 ? (
-                  <AlertTriangle className="h-4.5 w-4.5 text-amber-600" />
+                  <AlertTriangle className="h-4.5 w-4.5 text-[#174C38]" />
                 ) : (
-                  <ShieldCheck className="h-4.5 w-4.5 text-[#177A49]" />
+                  <ShieldCheck className="h-4.5 w-4.5 text-[#174C38]" />
                 )}
               </span>
               <div className="min-w-0">
@@ -976,7 +970,7 @@ export function AdminOverviewSection({
             </div>
             <Link
               to="/admin/alerts"
-              className="shrink-0 rounded-full bg-[#B8E986] px-4 py-1.5 text-xs font-bold text-[#0C1C14] shadow-xs transition-colors hover:bg-[#a6de6e]"
+              className="shrink-0 rounded-full bg-[#174C38] px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1D7A52]"
             >
               {activeAlertsCount > 0 ? 'Pantau' : 'Kelola'}
             </Link>

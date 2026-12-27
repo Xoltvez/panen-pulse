@@ -19,8 +19,6 @@ import {
   Minimize2,
   Minus,
   Plus,
-  Rotate3d,
-  RotateCcw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -620,11 +618,8 @@ export function RegionalFarmsMap3D({
   const standardStyleRef = useRef<StyleSpecification | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const hubMarkersRef = useRef<maplibregl.Marker[]>([]);
-  const rafOrbitRef = useRef<number | null>(null);
 
   const [mapReady, setMapReady] = useState(false);
-  const [isOrbiting, setIsOrbiting] = useState(false);
-  const [is3DPitch, setIs3DPitch] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [baseLayer, setBaseLayer] = useState<MapBaseLayer>('satellite');
   const [layerMenuOpen, setLayerMenuOpen] = useState(false);
@@ -811,19 +806,10 @@ export function RegionalFarmsMap3D({
       .join(' ');
   }, [overview]);
 
-  const stopOrbit = useCallback(() => {
-    setIsOrbiting(false);
-    if (rafOrbitRef.current !== null) {
-      window.cancelAnimationFrame(rafOrbitRef.current);
-      rafOrbitRef.current = null;
-    }
-  }, []);
-
   const fitAllFarms = useCallback(
     (targetFarms: FarmWithCoords[]) => {
       const map = mapRef.current;
       if (!map) return;
-      stopOrbit();
 
       if (regionBoundary) {
         map.fitBounds(regionBoundary.bounds, {
@@ -837,7 +823,6 @@ export function RegionalFarmsMap3D({
           bearing: isNational ? -6 : -18,
           duration: 950,
         });
-        setIs3DPitch(true);
         return;
       }
 
@@ -849,7 +834,6 @@ export function RegionalFarmsMap3D({
           bearing: -18,
           duration: 950,
         });
-        setIs3DPitch(true);
         return;
       }
 
@@ -867,47 +851,36 @@ export function RegionalFarmsMap3D({
         bearing: -18,
         duration: 950,
       });
-      setIs3DPitch(true);
     },
-    [isNational, isOverview, regionBoundary, regionCenter, regionScope, stopOrbit]
+    [isNational, isOverview, regionBoundary, regionCenter, regionScope]
   );
 
-  const focusFarm3D = useCallback(
-    (farm: FarmWithCoords) => {
-      const map = mapRef.current;
-      if (!map) return;
-      stopOrbit();
-      setSelectedAgencyId(null);
-      setSelectedFarmId(farm.id);
-      setIs3DPitch(true);
-      map.flyTo({
-        center: [farm.lng, farm.lat],
-        zoom: 14.8,
-        pitch: 66,
-        bearing: 20,
-        duration: 1100,
-      });
-    },
-    [stopOrbit]
-  );
+  const focusFarm3D = useCallback((farm: FarmWithCoords) => {
+    const map = mapRef.current;
+    if (!map) return;
+    setSelectedAgencyId(null);
+    setSelectedFarmId(farm.id);
+    map.flyTo({
+      center: [farm.lng, farm.lat],
+      zoom: 14.8,
+      pitch: 66,
+      bearing: 20,
+      duration: 1100,
+    });
+  }, []);
 
-  const focusAgency3D = useCallback(
-    (agency: AgencyWithCoords) => {
-      const map = mapRef.current;
-      if (!map) return;
-      stopOrbit();
-      setSelectedAgencyId(agency.id);
-      setIs3DPitch(true);
-      map.flyTo({
-        center: [agency.lng, agency.lat],
-        zoom: Math.min(agency.zoom, 11.8),
-        pitch: 60,
-        bearing: -14,
-        duration: 1100,
-      });
-    },
-    [stopOrbit]
-  );
+  const focusAgency3D = useCallback((agency: AgencyWithCoords) => {
+    const map = mapRef.current;
+    if (!map) return;
+    setSelectedAgencyId(agency.id);
+    map.flyTo({
+      center: [agency.lng, agency.lat],
+      zoom: Math.min(agency.zoom, 11.8),
+      pitch: 60,
+      bearing: -14,
+      duration: 1100,
+    });
+  }, []);
 
   // Initialize MapLibre GL immediately on Real 3D Satellite Terrain (Esri World Imagery + AWS Terrarium DEM)
   useEffect(() => {
@@ -931,23 +904,12 @@ export function RegionalFarmsMap3D({
       isOverview ? 'bottom-left' : 'bottom-right'
     );
 
-    const handleUserInteract = () => {
-      setIsOrbiting(false);
-    };
-    map.on('dragstart', handleUserInteract);
-    map.on('wheel', handleUserInteract);
-    map.on('touchstart', handleUserInteract);
-
     map.on('load', () => setMapReady(true));
     map.on('style.load', () => setMapReady(true));
 
     mapRef.current = map;
 
     return () => {
-      if (rafOrbitRef.current !== null) {
-        window.cancelAnimationFrame(rafOrbitRef.current);
-        rafOrbitRef.current = null;
-      }
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       hubMarkersRef.current.forEach((m) => m.remove());
@@ -1214,7 +1176,6 @@ export function RegionalFarmsMap3D({
           ev.stopPropagation();
           setSelectedAgencyId(null);
           setSelectedFarmId(farm.id);
-          stopOrbit();
           map.easeTo({
             center: [farm.lng, farm.lat],
             duration: 650,
@@ -1257,58 +1218,12 @@ export function RegionalFarmsMap3D({
     baseLayer,
     isOverview,
     focusAgency3D,
-    stopOrbit,
   ]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!isOrbiting || !map) {
-      if (rafOrbitRef.current !== null) {
-        window.cancelAnimationFrame(rafOrbitRef.current);
-        rafOrbitRef.current = null;
-      }
-      return;
-    }
-
-    if (map.getPitch() < 46) {
-      map.easeTo({ pitch: 62, duration: 500 });
-      setIs3DPitch(true);
-    }
-
-    let lastTime = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(now - lastTime, 50);
-      lastTime = now;
-      map.setBearing(map.getBearing() + dt * 0.011);
-      rafOrbitRef.current = window.requestAnimationFrame(tick);
-    };
-
-    rafOrbitRef.current = window.requestAnimationFrame(tick);
-    return () => {
-      if (rafOrbitRef.current !== null) {
-        window.cancelAnimationFrame(rafOrbitRef.current);
-        rafOrbitRef.current = null;
-      }
-    };
-  }, [isOrbiting]);
 
   const handleZoom = (delta: number) => {
     const map = mapRef.current;
     if (!map) return;
-    stopOrbit();
     map.easeTo({ zoom: map.getZoom() + delta, duration: 280 });
-  };
-
-  const handleSet2D3D = (want3D: boolean) => {
-    const map = mapRef.current;
-    if (!map) return;
-    stopOrbit();
-    setIs3DPitch(want3D);
-    map.easeTo({
-      pitch: want3D ? 62 : 0,
-      bearing: want3D ? -18 : 0,
-      duration: 550,
-    });
   };
 
   /* ==========================================================================
@@ -1374,19 +1289,6 @@ export function RegionalFarmsMap3D({
             <span className="h-2 w-2 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399]" />
             Satelit 3D · {regionScope}
           </span>
-          <button
-            type="button"
-            onClick={() => setIsOrbiting((p) => !p)}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur-md transition-colors cursor-pointer',
-              isOrbiting
-                ? 'border-[#B8E986]/50 bg-[#174C38] text-[#B8E986]'
-                : 'border-white/20 bg-[#0B1E17]/70 text-white/90 hover:bg-[#0B1E17]/90'
-            )}
-          >
-            <Rotate3d className={cn('h-3.5 w-3.5', isOrbiting && 'animate-spin')} />
-            <span className="hidden sm:inline">{isOrbiting ? 'Stop' : 'Orbit'}</span>
-          </button>
         </div>
 
         {/* Right Docked White Frosted "Ringkasan Wilayah" Card (exact Image 7 Swiss Luxury GIS) */}
@@ -1549,36 +1451,8 @@ export function RegionalFarmsMap3D({
             </div>
           </div>
 
-          {/* Right: 2D | 3D Toggle + Layer Switcher + Orbit + Reset + Analysis Toggle + Fullscreen */}
+          {/* Right: Layer Switcher + Analysis Toggle + Fullscreen */}
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-            {/* Segmented 2D | 3D Pill (Design #3 signature control) */}
-            <div className="inline-flex h-9 items-center rounded-full border border-white/15 bg-[#0A1D16]/82 p-1 shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl">
-              <button
-                type="button"
-                onClick={() => handleSet2D3D(false)}
-                className={cn(
-                  'h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors cursor-pointer',
-                  !is3DPitch
-                    ? 'bg-[#229B69] text-white shadow-sm'
-                    : 'text-emerald-100/70 hover:text-white'
-                )}
-              >
-                2D
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSet2D3D(true)}
-                className={cn(
-                  'h-7 rounded-full px-2.5 text-[11px] font-bold transition-colors cursor-pointer',
-                  is3DPitch
-                    ? 'bg-[#229B69] text-white shadow-sm'
-                    : 'text-emerald-100/70 hover:text-white'
-                )}
-              >
-                3D
-              </button>
-            </div>
-
             {/* Layer Selector */}
             <div className="relative">
               <button
@@ -1657,31 +1531,6 @@ export function RegionalFarmsMap3D({
                 </div>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setIsOrbiting((p) => !p)}
-              title="Putar kamera 3D otomatis"
-              className={cn(
-                'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl transition-colors cursor-pointer',
-                isOrbiting
-                  ? 'border-[#B8E986]/50 bg-[#174C38] text-[#B8E986]'
-                  : 'border-white/15 bg-[#0A1D16]/82 text-white hover:bg-[#123126]'
-              )}
-            >
-              <Rotate3d className={cn('h-3.5 w-3.5', isOrbiting && 'animate-spin')} />
-              <span className="hidden sm:inline">{isOrbiting ? 'Stop' : 'Putar 3D'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => fitAllFarms(visibleFarms)}
-              title="Reset sudut pandang wilayah"
-              aria-label="Reset sudut pandang"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#0A1D16]/82 text-white shadow-[0_10px_28px_rgba(0,0,0,0.38)] backdrop-blur-xl hover:bg-[#123126] transition-colors cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
 
             <button
               type="button"
