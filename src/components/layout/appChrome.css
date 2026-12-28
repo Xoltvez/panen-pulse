@@ -18,6 +18,20 @@
 .sage-app>aside nav a { min-height: 44px; }
 .sage-app>aside nav>div>p { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: #52665b; }
 .sage-app>aside nav a:not([aria-current=page]) { color: #52665b; }
+html[data-admin-theme="dark"] .sage-app>aside {
+  background: #101814;
+  color: #9fb0a6;
+  border-right-color: #25362d;
+}
+html[data-admin-theme="dark"] .sage-app>aside nav>div>p {
+  color: #7c8f84;
+}
+html[data-admin-theme="dark"] .sage-app>aside nav a:not([aria-current=page]) {
+  color: #9fb0a6;
+}
+html[data-admin-theme="dark"] .sage-app>aside nav a:not([aria-current=page]):hover {
+  color: #edf3ee;
+}
 .sage-app :is(a,button):focus-visible { outline: 3px solid #1d9a5c; outline-offset: 4px; }
 .sage-app .farmer-global-search-input:focus,
 .sage-app .farmer-global-search-input:focus-visible { outline: none !important; box-shadow: none !important; }

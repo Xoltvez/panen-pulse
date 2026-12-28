@@ -943,19 +943,60 @@
   }
 }
 html[data-admin-theme="dark"] .farmer-dashboard {
-  --dash-ink: #e5f2df;
-  --dash-quiet: #b4c5b5;
-  --dash-card: #192d20;
-  --dash-line: #354d3a;
+  --dash-ink: #edf3ee;
+  --dash-quiet: #9fb0a6;
+  --dash-card: #15201a;
+  --dash-line: #25362d;
+}
+html[data-admin-theme="dark"] .dashboard-weather {
+  background: rgba(18, 30, 24, 0.92);
+  border-color: rgba(184, 233, 134, 0.16);
+  color: #edf3ee;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 30px -10px rgba(0, 0, 0, 0.5);
+}
+html[data-admin-theme="dark"] .dashboard-weather-values {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+html[data-admin-theme="dark"] .dashboard-weather-source {
+  color: #9fb0a6;
+}
+html[data-admin-theme="dark"] .dashboard-risk-track {
+  background: #24352c;
+}
+html[data-admin-theme="dark"] .chart-lines > div {
+  border-top-color: #25362d;
 }
 html[data-admin-theme="dark"] .dashboard-chart-empty {
-  background: #192d20e0;
+  background: rgba(21, 32, 26, 0.9);
+}
+html[data-admin-theme="dark"] .dashboard-history-row > span {
+  background: rgba(29, 154, 92, 0.18);
+  color: #7ce6ad;
+}
+html[data-admin-theme="dark"] .dashboard-history-row > span.attention {
+  background: rgba(217, 154, 53, 0.2);
+  color: #fcd34d;
 }
 html[data-admin-theme="dark"] .dashboard-values {
-  background: #243e2c;
+  background: linear-gradient(105deg, #16241d, #121d17);
+  border: 1px solid #25362d;
+}
+html[data-admin-theme="dark"] .dashboard-values > div {
+  border-right-color: #25362d;
+}
+html[data-admin-theme="dark"] .dashboard-values > div > span {
+  background: rgba(29, 154, 92, 0.18);
+  color: #7ce6ad;
 }
 html[data-admin-theme="dark"] .dashboard-scope select {
-  color: #dcebd4;
+  color: #edf3ee;
+}
+html[data-admin-theme="dark"] .dashboard-data-error {
+  background: rgba(217, 154, 53, 0.16);
+  border: 1px solid rgba(217, 154, 53, 0.34);
+  color: #fcd34d;
 }
 
 @media (max-width: 600px) {

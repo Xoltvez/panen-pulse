@@ -418,3 +418,27 @@ html[data-admin-theme="dark"] .treatment-product-chip {
     padding: 16px;
   }
 }
+
+html[data-admin-theme="dark"] .disease-library {
+  --pine: #7ce6ad;
+  --line: #25362d;
+}
+html[data-admin-theme="dark"] .library-icon {
+  background: rgba(29, 154, 92, 0.16);
+}
+html[data-admin-theme="dark"] .disease-pills button[aria-pressed="true"] {
+  background: #174c38;
+  color: #edf3ee;
+}
+html[data-admin-theme="dark"] .disease-entry.is-open {
+  border-color: rgba(52, 184, 118, 0.42);
+}
+html[data-admin-theme="dark"] .treatment-option img,
+html[data-admin-theme="dark"] .treatment-thumb,
+html[data-admin-theme="dark"] .treatment-photo {
+  background: #1b2821;
+  border-color: #27392f;
+}
+html[data-admin-theme="dark"] .treatment-caption {
+  color: #9fb0a6 !important;
+}

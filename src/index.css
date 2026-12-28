@@ -336,11 +336,13 @@ html[data-admin-theme="dark"] .bg-\[\#F5F7F3\],
 html[data-admin-theme="dark"] .bg-\[\#F5F7F3\]\/95,
 html[data-admin-theme="dark"] .bg-\[\#F5F7F4\],
 html[data-admin-theme="dark"] .bg-\[\#F5F8F5\],
+html[data-admin-theme="dark"] .bg-\[\#F5F9F4\],
 html[data-admin-theme="dark"] .bg-\[\#F5F9F6\],
 html[data-admin-theme="dark"] .bg-\[\#F6F7F4\],
 html[data-admin-theme="dark"] .bg-\[\#F6F7F4\]\/70,
 html[data-admin-theme="dark"] .bg-\[\#F6F7F4\]\/60,
 html[data-admin-theme="dark"] .bg-\[\#F6F8F5\],
+html[data-admin-theme="dark"] .bg-\[\#F6FAF5\],
 html[data-admin-theme="dark"] .bg-\[\#F7F8F5\],
 html[data-admin-theme="dark"] .bg-\[\#F7F9F6\],
 html[data-admin-theme="dark"] .bg-\[\#F7FAF5\],
@@ -358,6 +360,7 @@ html[data-admin-theme="dark"] .bg-\[\#F3F5F1\],
 html[data-admin-theme="dark"] .bg-\[\#F3F6F2\],
 html[data-admin-theme="dark"] .bg-\[\#F2F4EE\],
 html[data-admin-theme="dark"] .bg-\[\#F2F4F2\],
+html[data-admin-theme="dark"] .bg-\[\#F2F5F0\],
 html[data-admin-theme="dark"] .bg-\[\#F2F5F3\],
 html[data-admin-theme="dark"] .bg-\[\#F2F6F3\],
 html[data-admin-theme="dark"] .bg-\[\#F2FAF5\],
@@ -374,6 +377,7 @@ html[data-admin-theme="dark"] .bg-\[\#EEF5F0\] {
 }
 
 html[data-admin-theme="dark"] .bg-\[\#EAF1EC\],
+html[data-admin-theme="dark"] .bg-\[\#EAEFE9\],
 html[data-admin-theme="dark"] .bg-\[\#EAECE6\],
 html[data-admin-theme="dark"] .bg-\[\#EAECE7\],
 html[data-admin-theme="dark"] .bg-\[\#EAECE7\]\/80,
@@ -388,6 +392,7 @@ html[data-admin-theme="dark"] .bg-\[\#E2E6DF\],
 html[data-admin-theme="dark"] .bg-\[\#DDE6DC\],
 html[data-admin-theme="dark"] .bg-\[\#DCE3D9\],
 html[data-admin-theme="dark"] .bg-\[\#DCE0D8\],
+html[data-admin-theme="dark"] .bg-\[\#D3E4CB\],
 html[data-admin-theme="dark"] .bg-\[\#CBD5CE\],
 html[data-admin-theme="dark"] .before\:bg-\[\#E2E8DF\]::before,
 html[data-admin-theme="dark"] .before\:bg-\[\#E2E9E3\]::before {
@@ -404,6 +409,7 @@ html[data-admin-theme="dark"] .bg-\[\#E6F7EE\],
 html[data-admin-theme="dark"] .bg-\[\#E6F5EC\],
 html[data-admin-theme="dark"] .bg-\[\#EAF4EE\],
 html[data-admin-theme="dark"] .bg-\[\#EAF7F1\],
+html[data-admin-theme="dark"] .bg-\[\#ECF5E6\],
 html[data-admin-theme="dark"] .bg-\[\#ECF8DF\],
 html[data-admin-theme="dark"] .bg-\[\#ECF8F1\],
 html[data-admin-theme="dark"] .bg-\[\#EDF8F2\],
@@ -431,6 +437,7 @@ html[data-admin-theme="dark"] .bg-\[\#E7F6F5\] {
 html[data-admin-theme="dark"] .bg-\[\#E8F4FA\],
 html[data-admin-theme="dark"] .bg-\[\#EBF4FD\],
 html[data-admin-theme="dark"] .bg-\[\#EDF5FC\],
+html[data-admin-theme="dark"] .bg-\[\#EFF6FF\],
 html[data-admin-theme="dark"] .bg-\[\#E6F2FF\],
 html[data-admin-theme="dark"] .bg-\[\#E6F4FE\] {
   background-color: rgba(59, 130, 246, 0.16);
@@ -475,6 +482,7 @@ html[data-admin-theme="dark"] .bg-\[\#18231D\] {
 }
 
 /* 5. Light Gradient Card, Selected Row & Disease Tile Remaps */
+html[data-admin-theme="dark"] .from-white,
 html[data-admin-theme="dark"] .from-\[\#FFFFFF\],
 html[data-admin-theme="dark"] .from-\[\#F8FBF7\],
 html[data-admin-theme="dark"] .from-\[\#F9FCF6\] {
@@ -551,23 +559,29 @@ html[data-admin-theme="dark"] .border-\[\#E8EFEA\],
 html[data-admin-theme="dark"] .border-\[\#E7EFE9\],
 html[data-admin-theme="dark"] .border-\[\#E7EEE8\],
 html[data-admin-theme="dark"] .border-\[\#E6ECE7\],
+html[data-admin-theme="dark"] .border-\[\#E6ECE5\],
+html[data-admin-theme="dark"] .border-\[\#E6EAE3\],
 html[data-admin-theme="dark"] .border-\[\#E6E8E3\],
 html[data-admin-theme="dark"] .border-\[\#E6E8E3\]\/80,
 html[data-admin-theme="dark"] .border-\[\#E6E8E3\]\/70,
 html[data-admin-theme="dark"] .border-\[\#E5ECE6\],
+html[data-admin-theme="dark"] .border-\[\#E5ECE3\],
 html[data-admin-theme="dark"] .border-\[\#E5EAE2\],
 html[data-admin-theme="dark"] .border-\[\#E4ECE6\],
 html[data-admin-theme="dark"] .border-\[\#E4ECE5\],
+html[data-admin-theme="dark"] .border-\[\#E4ECE2\],
 html[data-admin-theme="dark"] .border-\[\#E4E8E1\],
 html[data-admin-theme="dark"] .border-\[\#E4E7E0\],
 html[data-admin-theme="dark"] .border-\[\#E3EAE1\],
 html[data-admin-theme="dark"] .border-\[\#E3E7DF\],
+html[data-admin-theme="dark"] .border-\[\#E2EAE0\],
 html[data-admin-theme="dark"] .border-\[\#E2E8DF\],
 html[data-admin-theme="dark"] .border-\[\#E2E7DF\],
 html[data-admin-theme="dark"] .border-\[\#DCE6DF\],
 html[data-admin-theme="dark"] .border-\[\#DCE6DE\],
 html[data-admin-theme="dark"] .border-\[\#DCE5DF\],
 html[data-admin-theme="dark"] .border-\[\#DCE5DA\],
+html[data-admin-theme="dark"] .border-\[\#DCE4DA\],
 html[data-admin-theme="dark"] .border-\[\#DCE3DD\],
 html[data-admin-theme="dark"] .border-\[\#DCE3DA\],
 html[data-admin-theme="dark"] .border-\[\#DCE3D9\],
@@ -588,6 +602,7 @@ html[data-admin-theme="dark"] .border-\[\#B6C8B4\] {
   border-color: #25362d;
 }
 
+html[data-admin-theme="dark"] .border-\[\#BBF7D0\],
 html[data-admin-theme="dark"] .border-\[\#BFE4CE\],
 html[data-admin-theme="dark"] .border-\[\#C3E9D3\],
 html[data-admin-theme="dark"] .border-\[\#C4E4D1\],
@@ -610,18 +625,23 @@ html[data-admin-theme="dark"] .border-l-\[\#174C38\] {
   border-left-color: #2ca56a;
 }
 
+html[data-admin-theme="dark"] .border-\[\#BFDBFE\],
 html[data-admin-theme="dark"] .border-\[\#CBE0F5\] {
   border-color: rgba(59, 130, 246, 0.36);
 }
 
 html[data-admin-theme="dark"] .border-\[\#F3C5C4\],
 html[data-admin-theme="dark"] .border-\[\#F5C7C7\],
+html[data-admin-theme="dark"] .border-\[\#FCA5A5\],
+html[data-admin-theme="dark"] .border-\[\#FECACA\],
 html[data-admin-theme="dark"] .border-\[\#EECECE\],
 html[data-admin-theme="dark"] .border-\[\#EED3C7\] {
   border-color: rgba(214, 91, 88, 0.35);
 }
 
 html[data-admin-theme="dark"] .border-\[\#F6DFB1\],
+html[data-admin-theme="dark"] .border-\[\#FCD34D\],
+html[data-admin-theme="dark"] .border-\[\#FDE68A\],
 html[data-admin-theme="dark"] .border-\[\#F2DDB6\],
 html[data-admin-theme="dark"] .border-\[\#F2DFB6\],
 html[data-admin-theme="dark"] .border-\[\#F3DEB4\],
@@ -673,6 +693,8 @@ html[data-admin-theme="dark"] .divide-\[\#F0F4EF\] > :not(:last-child) {
 
 /* 7. Typography & High-Contrast Semantic Text */
 html[data-admin-theme="dark"] .text-\[\#102C20\],
+html[data-admin-theme="dark"] .text-\[\#14231B\],
+html[data-admin-theme="dark"] .text-\[\#173F2D\],
 html[data-admin-theme="dark"] .text-\[\#18231D\],
 html[data-admin-theme="dark"] .text-\[\#18231E\],
 html[data-admin-theme="dark"] .text-\[\#2D3B33\],
@@ -682,7 +704,12 @@ html[data-admin-theme="dark"] .text-\[\#45544B\] {
   color: #edf3ee;
 }
 
+html[data-admin-theme="dark"] .text-\[\#3E4C44\] {
+  color: #cfe0d6;
+}
+
 html[data-admin-theme="dark"] .text-\[\#485E50\],
+html[data-admin-theme="dark"] .text-\[\#4C5C53\],
 html[data-admin-theme="dark"] .text-\[\#4C5E53\],
 html[data-admin-theme="dark"] .text-\[\#4E5E55\],
 html[data-admin-theme="dark"] .text-\[\#526058\],
@@ -759,6 +786,7 @@ html[data-admin-theme="dark"] .text-\[\#0284C7\],
 html[data-admin-theme="dark"] .text-\[\#0369A1\],
 html[data-admin-theme="dark"] .text-\[\#1D4ED8\],
 html[data-admin-theme="dark"] .text-\[\#1D5B96\],
+html[data-admin-theme="dark"] .text-\[\#1E40AF\],
 html[data-admin-theme="dark"] .text-\[\#244670\],
 html[data-admin-theme="dark"] .text-\[\#2563EB\],
 html[data-admin-theme="dark"] .text-\[\#336098\],
@@ -800,6 +828,7 @@ html[data-admin-theme="dark"] .text-\[\#C53929\],
 html[data-admin-theme="dark"] .text-\[\#C6423F\],
 html[data-admin-theme="dark"] .text-\[\#D65B58\],
 html[data-admin-theme="dark"] .text-\[\#DC2626\],
+html[data-admin-theme="dark"] .text-red-700,
 html[data-admin-theme="dark"] .text-rose-700 {
   color: #fca5a5;
 }
@@ -832,6 +861,7 @@ html[data-admin-theme="dark"] .hover\:bg-white:hover {
 }
 
 html[data-admin-theme="dark"] .hover\:bg-\[\#ECFDF5\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#E8F5EE\]:hover,
 html[data-admin-theme="dark"] .hover\:bg-\[\#DFF3E8\]:hover {
   background-color: rgba(29, 154, 92, 0.24);
 }
@@ -862,10 +892,12 @@ html[data-admin-theme="dark"] .hover\:bg-\[\#D5DDD1\]:hover {
 html[data-admin-theme="dark"] .hover\:border-\[\#B6C8B4\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#B8CABA\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#B9C8BA\]:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#BFCFBE\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#C5D1C1\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#C5D2C3\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#C5D5C4\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#C5D3C2\]:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#C7D6C8\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#D0DED4\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#DCE3DA\]:hover,
 html[data-admin-theme="dark"] .hover\:border-\[\#E2EAE3\]:hover {

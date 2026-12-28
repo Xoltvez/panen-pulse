@@ -16,6 +16,16 @@
   --mist: #1c3025;
   --edge: #354c40;
 }
+[data-admin-theme='dark'] .view-tools,
+[data-admin-theme='dark'] .plot-name {
+  background: rgba(20, 36, 27, 0.92);
+  color: #edf3ee;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+[data-admin-theme='dark'] .view-tools button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
 .garden-studio.garden-shell {
   background: none;
   border: none;

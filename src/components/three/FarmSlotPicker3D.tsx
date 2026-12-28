@@ -4,13 +4,29 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { AlertTriangle, MousePointerClick } from 'lucide-react';
 import {
-  buildOuterFarmBackdrop,
-  buildPlantingTent,
+  TRUSS_FRUIT_LOCAL_OFFSETS,
   createCurvedTomatoLeafGeometry,
+  createSoilTexture,
   createTomatoCalyxGeometry,
   createTomatoFlowerGeometry,
   createTomatoFruitGeometry,
+  createTomatoLeafletTexture,
+  createTomatoTrussStemGeometry,
+  createWoodGrainTexture,
 } from './buildFarmPlotEnvironment';
+import { buildDiorama, createLivingGardenWorld } from './farmDiorama';
+import { createGardenWind } from './gardenWind';
+import {
+  BRANCH_NODES,
+  DISEASED_CLASSES,
+  DISEASE_VISUALS,
+  FLOWER_OFFSETS,
+  LEAF_NODES,
+  STAGE_RANK,
+  createDiseaseBadgeSpriteTexture,
+  disposeGroupResources,
+  type DiseasedClass,
+} from './gardenPlantShared';
 import {
   TOMATO_VARIETIES,
   getPlantPlacement,
@@ -27,39 +43,6 @@ interface FarmSlotPicker3DProps {
   selectedSlotIndex: number | null;
   onSelectSlot: (index: number | null) => void;
   previewDisease?: TomatoDiseaseClass;
-}
-
-const DISEASE_FOLIAGE_HEX: Record<TomatoDiseaseClass, number> = {
-  Healthy: 0x2f8a48,
-  'Early Blight': 0x7b8036,
-  'Late Blight': 0x566446,
-  'Bacterial Spot': 0x697c3e,
-  'Leaf Mold': 0x6f8735,
-  'Target Spot': 0x8c7738,
-};
-
-function createBedSignTexture(label: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 200;
-  canvas.height = 72;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = 'rgba(23, 76, 56, 0.92)';
-    ctx.beginPath();
-    ctx.roundRect(6, 6, 188, 60, 30);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(184, 233, 134, 0.9)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 26px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, 100, 37);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 function createSlotBadgeTexture(
@@ -90,38 +73,6 @@ function createSlotBadgeTexture(
   return tex;
 }
 
-function disposePlotTree(
-  root: THREE.Object3D,
-  sharedTextures: Set<THREE.Texture>
-) {
-  const disposedGeos = new Set<THREE.BufferGeometry>();
-  const disposedMats = new Set<THREE.Material>();
-
-  root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
-      disposedGeos.add(mesh.geometry);
-      mesh.geometry.dispose();
-    }
-    const rawMat = (mesh as { material?: THREE.Material | THREE.Material[] })
-      .material;
-    const mats = Array.isArray(rawMat) ? rawMat : rawMat ? [rawMat] : [];
-    for (const m of mats) {
-      if (disposedMats.has(m)) continue;
-      disposedMats.add(m);
-      const map = (m as { map?: THREE.Texture | null }).map;
-      if (map && !sharedTextures.has(map)) {
-        map.dispose();
-      }
-      const bumpMap = (m as { bumpMap?: THREE.Texture | null }).bumpMap;
-      if (bumpMap && !sharedTextures.has(bumpMap)) {
-        bumpMap.dispose();
-      }
-      m.dispose();
-    }
-  });
-}
-
 export function FarmSlotPicker3D({
   layout,
   selectedSlotIndex,
@@ -138,6 +89,7 @@ export function FarmSlotPicker3D({
   hoveredIdxRef.current = hoveredIndex;
   const onSelectRef = useRef(onSelectSlot);
   onSelectRef.current = onSelectSlot;
+  const syncRingsRef = useRef<(() => void) | null>(null);
 
   const { bedCount, rowsPerBed, totalSlots } = useMemo(
     () => getPlotGridMetrics(layout.bedCount, layout.rowsPerBed),
@@ -153,44 +105,54 @@ export function FarmSlotPicker3D({
   );
 
   const hoveredPlacement =
-    hoveredIndex !== null ? placements[hoveredIndex] ?? null : null;
+    hoveredIndex !== null ? (placements[hoveredIndex] ?? null) : null;
   const hoveredSlot =
-    hoveredIndex !== null ? layout.slots[hoveredIndex] ?? null : null;
+    hoveredIndex !== null ? (layout.slots[hoveredIndex] ?? null) : null;
   const selectedPlacement =
-    selectedSlotIndex !== null ? placements[selectedSlotIndex] ?? null : null;
+    selectedSlotIndex !== null ? (placements[selectedSlotIndex] ?? null) : null;
 
   const flyTargetRef = useRef<{ active: boolean; pos: THREE.Vector3 }>({
     active: false,
-    pos: new THREE.Vector3(0, 0.55, 0),
+    pos: new THREE.Vector3(0, 0.74, 0),
   });
 
   useEffect(() => {
+    syncRingsRef.current?.();
     if (selectedSlotIndex !== null && placements[selectedSlotIndex]) {
       const p = placements[selectedSlotIndex]!;
-      flyTargetRef.current.pos.set(p.x, 0.6, p.z);
+      flyTargetRef.current.pos.set(
+        p.x,
+        layout.slots[selectedSlotIndex] ? 0.72 : 0.42,
+        p.z
+      );
       flyTargetRef.current.active = true;
     }
-  }, [selectedSlotIndex, placements]);
+  }, [selectedSlotIndex, placements, layout.slots]);
+
+  useEffect(() => {
+    syncRingsRef.current?.();
+  }, [hoveredIndex]);
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
+
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: false,
-        powerPreference: 'default',
+        powerPreference: 'high-performance',
       });
     } catch {
       setWebglUnsupported(true);
       return;
     }
 
-    const isMobile = window.innerWidth < 768;
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2)
+      Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5)
     );
     renderer.setSize(
       Math.max(1, container.clientWidth),
@@ -203,86 +165,135 @@ export function FarmSlotPicker3D({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.04;
     container.appendChild(renderer.domElement);
 
+    // Match Kebun Saya 3D sunlit atmosphere (sky dome + 34 cloud clusters + 360° trees + meadow)
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xd8ead6);
-    scene.fog = new THREE.Fog(0xd8ead6, 34, 80);
+    scene.background = new THREE.Color(0xd8f0fc);
+    scene.fog = new THREE.Fog(0xd8f0fc, 48, 140);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envTarget = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.36;
+    scene.environmentIntensity = 0.34;
     roomEnv.dispose();
     pmrem.dispose();
 
-    const camera = new THREE.PerspectiveCamera(
-      44,
-      Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
-      0.1,
-      130
-    );
-
-    const span = Math.max(bedCount * 2.4, rowsPerBed * 0.92, 4.4);
-    const camDist = span * 0.92 + 2.6;
-    camera.position.set(camDist * 0.62, camDist * 0.34 + 1.1, camDist * 0.78);
+    const aspect =
+      Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
+    const camera = new THREE.PerspectiveCamera(48, aspect, 0.1, 280);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
+    controls.enablePan = false;
     controls.minDistance = 2.4;
     controls.maxDistance = 30;
     controls.maxPolarAngle = Math.PI / 2 - 0.06;
-    controls.target.set(0, 0.72, 0);
+
+    // Exact Kebun Saya camera framing so sky, clouds, trees, and raised beds align identically
+    const look = new THREE.Vector3(0, 0.74, 0);
+    const dir = new THREE.Vector3(0.44, 0.24, 1.0).normalize();
+    const right = new THREE.Vector3().crossVectors(camera.up, dir).normalize();
+    const up = new THREE.Vector3().crossVectors(dir, right);
+    const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const xMax = (bedCount - 1) * 1.2 + 1.85;
+    const zMax = rowsPerBed * 0.46 + 1.35;
+    let camDistance = 0;
+    for (const x of [-xMax, xMax]) {
+      for (const z of [-zMax, zMax]) {
+        for (const y of [-0.2, 1.45]) {
+          const corner = new THREE.Vector3(x, y, z).sub(look);
+          const size = Math.max(
+            Math.abs(corner.dot(right)) / aspect,
+            Math.abs(corner.dot(up))
+          );
+          camDistance = Math.max(
+            camDistance,
+            corner.dot(dir) + (size / tangent) * 1.06
+          );
+        }
+      }
+    }
+    camera.position
+      .copy(dir)
+      .multiplyScalar(camDistance * (aspect > 1.25 ? 0.92 : 1.0))
+      .add(look);
+    controls.target.copy(look);
     controls.update();
 
-    const hemi = new THREE.HemisphereLight(0xf3faf5, 0x4f6d44, 1.1);
-    scene.add(hemi);
+    const hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x5c8742, 1.38);
+    scene.add(hemiLight);
 
-    const sun = new THREE.DirectionalLight(0xfff4de, 1.5);
-    sun.position.set(9, 15, 8);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
-    sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 42;
-    sun.shadow.camera.left = -12;
-    sun.shadow.camera.right = 12;
-    sun.shadow.camera.top = 12;
-    sun.shadow.camera.bottom = -12;
-    sun.shadow.bias = -0.0005;
-    scene.add(sun);
+    const bedLength = Math.max(1.8, rowsPerBed * 0.92 + 0.55);
+    const bedWidth = 1.48;
+    const bedPitch = 2.4;
+    const shadowExtent = Math.max(8, bedCount * 1.9, bedLength * 1.15);
 
-    // Rich highland farm environment (meadow, rolling hills, wooden fences, trees, water tank, clouds)
-    const outerBackdrop = buildOuterFarmBackdrop();
-    scene.add(outerBackdrop.group);
+    const sunLight = new THREE.DirectionalLight(0xfff6e2, 2.08);
+    sunLight.position.set(8, 15, -13);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 48;
+    sunLight.shadow.camera.left = -shadowExtent;
+    sunLight.shadow.camera.right = shadowExtent;
+    sunLight.shadow.camera.top = shadowExtent;
+    sunLight.shadow.camera.bottom = -shadowExtent;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.018;
+    scene.add(sunLight);
 
+    const fillLight = new THREE.DirectionalLight(0xdff0ff, 0.72);
+    fillLight.position.set(-7, 7, 10);
+    scene.add(fillLight);
+
+    // Living 360° highland garden world (identical to Kebun Saya)
+    const livingWorld = createLivingGardenWorld();
+    scene.add(livingWorld.group);
+
+    const woodTex = createWoodGrainTexture();
+    const soilTex = createSoilTexture();
+    const leafletTex = createTomatoLeafletTexture();
     const sharedTextures = new Set<THREE.Texture>([
-      outerBackdrop.woodTex,
-      outerBackdrop.soilTex,
-      outerBackdrop.weedmatTex,
-      outerBackdrop.leafletTex,
+      woodTex,
+      soilTex,
+      leafletTex,
+      livingWorld.shared.barkTex,
+      livingWorld.shared.canopyTex,
     ]);
 
+    const diseaseSpriteMats = Object.fromEntries(
+      DISEASED_CLASSES.map((cls) => [
+        cls,
+        new THREE.SpriteMaterial({
+          map: createDiseaseBadgeSpriteTexture(cls),
+          transparent: true,
+          depthTest: true,
+          depthWrite: false,
+        }),
+      ])
+    ) as Record<DiseasedClass, THREE.SpriteMaterial>;
+
+    const wind = createGardenWind();
     const plotGroup = new THREE.Group();
     scene.add(plotGroup);
 
-    // Dynamic greenhouse planting tent sized to the user's bedengan layout
-    buildPlantingTent(plotGroup, bedCount, rowsPerBed, {
-      weedmatTex: outerBackdrop.weedmatTex,
-    });
+    // Identical Kebun Saya diorama (warm timber courtyard, walkways, beds, props)
+    buildDiorama(plotGroup, bedCount, bedLength, livingWorld.shared);
 
     const woodMat = new THREE.MeshStandardMaterial({
-      map: outerBackdrop.woodTex,
-      bumpMap: outerBackdrop.woodTex,
+      map: woodTex,
+      bumpMap: woodTex,
       bumpScale: 0.014,
-      color: 0x9b7954,
+      color: 0xfedcb2,
       roughness: 0.8,
     });
     const soilMat = new THREE.MeshStandardMaterial({
-      map: outerBackdrop.soilTex,
-      bumpMap: outerBackdrop.soilTex,
+      map: soilTex,
+      bumpMap: soilTex,
       bumpScale: 0.02,
       roughness: 0.95,
     });
@@ -295,254 +306,438 @@ export function FarmSlotPicker3D({
       roughness: 0.4,
       metalness: 0.25,
     });
-    const stakeMat = new THREE.MeshStandardMaterial({
-      color: 0xb79964,
-      roughness: 0.85,
-    });
-    const stemMat = new THREE.MeshStandardMaterial({
-      color: 0x357a3a,
-      roughness: 0.72,
-    });
-    const calyxMat = new THREE.MeshStandardMaterial({
-      color: 0x2f6d31,
-      roughness: 0.7,
-    });
-    const flowerMat = new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
-      emissive: 0xca8a04,
-      emissiveIntensity: 0.18,
-      roughness: 0.45,
-      side: THREE.DoubleSide,
-    });
-
-    const bedW = 1.48;
-    const bedH = 0.28;
-    const bedL = Math.max(1.8, rowsPerBed * 0.92 + 0.55);
-    const bedPitch = 2.4;
 
     for (let b = 0; b < bedCount; b++) {
       const bx = (b - (bedCount - 1) / 2) * bedPitch;
 
       const frame = new THREE.Mesh(
-        new THREE.BoxGeometry(bedW, bedH, bedL),
+        new THREE.BoxGeometry(bedWidth, 0.28, bedLength),
         woodMat
       );
-      frame.position.set(bx, bedH / 2, 0);
+      frame.position.set(bx, 0.14, 0);
       frame.castShadow = true;
       frame.receiveShadow = true;
       plotGroup.add(frame);
 
-      const soilTop = new THREE.Mesh(
-        new THREE.BoxGeometry(bedW - 0.1, 0.04, bedL - 0.1),
+      const soil = new THREE.Mesh(
+        new THREE.BoxGeometry(bedWidth - 0.14, 0.04, bedLength - 0.14),
         soilMat
       );
-      soilTop.position.set(bx, bedH + 0.005, 0);
-      soilTop.receiveShadow = true;
-      plotGroup.add(soilTop);
+      soil.position.set(bx, 0.285, 0);
+      soil.receiveShadow = true;
+      plotGroup.add(soil);
 
-      // Drip irrigation line down center of each raised bed
-      const dripPipe = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.016, 0.016, bedL - 0.16, 8),
-        pipeMat
-      );
-      dripPipe.rotation.x = Math.PI / 2;
-      dripPipe.position.set(bx, bedH + 0.036, 0);
-      plotGroup.add(dripPipe);
-
-      const signSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: createBedSignTexture(`Bedengan ${b + 1}`),
-          transparent: true,
-          depthTest: false,
-        })
-      );
-      signSprite.position.set(bx, 0.56, bedL / 2 + 0.42);
-      signSprite.scale.set(0.95, 0.34, 1);
-      plotGroup.add(signSprite);
+      [-0.42, 0.42].forEach((colX) => {
+        const drip = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.014, 0.014, bedLength - 0.2, 6),
+          pipeMat
+        );
+        drip.rotation.x = Math.PI / 2;
+        drip.position.set(bx + colX, 0.312, 0);
+        plotGroup.add(drip);
+      });
     }
 
-    const leafGeo = createCurvedTomatoLeafGeometry();
-    const fruitGeo = createTomatoFruitGeometry();
-    const calyxGeo = createTomatoCalyxGeometry();
-    const flowerGeo = createTomatoFlowerGeometry();
-    const holeGeo = new THREE.CylinderGeometry(0.165, 0.165, 0.025, 20);
-    const emptyRingGeo = new THREE.RingGeometry(0.17, 0.215, 24);
-    const stakeGeo = new THREE.CylinderGeometry(0.018, 0.022, 1.12, 8);
-    const stemGeo = new THREE.CylinderGeometry(0.024, 0.034, 0.72, 8);
-    const hitGeo = new THREE.CylinderGeometry(0.36, 0.36, 1.4, 12);
+    // Instanced botanical tomato plants matching Kebun Saya 1-to-1
+    const holeInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.14, 0.15, 0.024, 14),
+      holeSoilMat,
+      totalSlots
+    );
 
-    const emptyRingMat = new THREE.MeshBasicMaterial({
-      color: 0xd9ccb8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.85,
+    const stakeInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.016, 0.02, 1.32, 6),
+      new THREE.MeshStandardMaterial({ color: 0xb59663, roughness: 0.8 }),
+      totalSlots
+    );
+
+    const stemMat = new THREE.MeshStandardMaterial({
+      color: 0x2e753d,
+      roughness: 0.65,
     });
-    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const hitInst = new THREE.InstancedMesh(hitGeo, hitMat, totalSlots);
+    const stemInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.018, 0.026, 1.12, 7),
+      stemMat,
+      totalSlots
+    );
+    stemInst.castShadow = true;
 
+    const branchInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.007, 0.012, 0.24, 6),
+      stemMat,
+      totalSlots * 4
+    );
+    branchInst.castShadow = true;
+
+    const leafMat = new THREE.MeshStandardMaterial({
+      map: leafletTex,
+      alphaTest: 0.42,
+      color: 0xffffff,
+      roughness: 0.48,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const leafInst = new THREE.InstancedMesh(
+      createCurvedTomatoLeafGeometry(0.39, 0.245),
+      leafMat,
+      totalSlots * 18
+    );
+    leafInst.castShadow = true;
+
+    const vineMat = new THREE.MeshStandardMaterial({
+      color: 0x2c6e38,
+      roughness: 0.56,
+    });
+    const trussStemInst = new THREE.InstancedMesh(
+      createTomatoTrussStemGeometry(),
+      vineMat,
+      totalSlots * 2
+    );
+    const calyxInst = new THREE.InstancedMesh(
+      createTomatoCalyxGeometry(),
+      vineMat,
+      totalSlots * 6
+    );
+    const flowerInst = new THREE.InstancedMesh(
+      createTomatoFlowerGeometry(),
+      new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0x4d3c00,
+        roughness: 0.38,
+      }),
+      totalSlots * 5
+    );
+    const tomatoInst = new THREE.InstancedMesh(
+      createTomatoFruitGeometry(),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.18,
+        metalness: 0.06,
+      }),
+      totalSlots * 6
+    );
+    tomatoInst.castShadow = true;
+
+    const ringInst = new THREE.InstancedMesh(
+      new THREE.RingGeometry(0.268, 0.305, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        side: THREE.DoubleSide,
+      }),
+      totalSlots
+    );
+
+    const hitInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(1, 1, 1, 12),
+      new THREE.MeshBasicMaterial({ visible: false }),
+      totalSlots
+    );
+
+    const alertSprites: THREE.Sprite[] = [];
     const dummy = new THREE.Object3D();
-    const diseasePins: THREE.Sprite[] = [];
+    const colorTmp = new THREE.Color();
 
     for (let i = 0; i < totalSlots; i++) {
       const p = placements[i]!;
       const slot = layout.slots[i];
 
-      // Clickable hit collider
-      dummy.position.set(p.x, bedH + 0.65, p.z);
+      dummy.position.set(p.x, 0.302, p.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
+      dummy.scale.setScalar(1);
       dummy.updateMatrix();
-      hitInst.setMatrixAt(i, dummy.matrix);
+      holeInst.setMatrixAt(i, dummy.matrix);
 
-      // Soil hole
-      const hole = new THREE.Mesh(holeGeo, holeSoilMat);
-      hole.position.set(p.x, bedH + 0.024, p.z);
-      hole.receiveShadow = true;
-      plotGroup.add(hole);
+      colorTmp.setHex(0xffffff);
+      for (let l = 0; l < 18; l++) leafInst.setColorAt(i * 18 + l, colorTmp);
+      for (let t = 0; t < 6; t++) tomatoInst.setColorAt(i * 6 + t, colorTmp);
 
       if (!slot) {
-        const ring = new THREE.Mesh(emptyRingGeo, emptyRingMat);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(p.x, bedH + 0.042, p.z);
-        plotGroup.add(ring);
+        dummy.position.set(p.x, 0, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(0.0001);
+        dummy.updateMatrix();
+        stakeInst.setMatrixAt(i, dummy.matrix);
+        stemInst.setMatrixAt(i, dummy.matrix);
+        for (let b = 0; b < 4; b++) branchInst.setMatrixAt(i * 4 + b, dummy.matrix);
+        for (let l = 0; l < 18; l++) leafInst.setMatrixAt(i * 18 + l, dummy.matrix);
+        for (let tr = 0; tr < 2; tr++) trussStemInst.setMatrixAt(i * 2 + tr, dummy.matrix);
+        for (let f = 0; f < 5; f++) flowerInst.setMatrixAt(i * 5 + f, dummy.matrix);
+        for (let t = 0; t < 6; t++) {
+          tomatoInst.setMatrixAt(i * 6 + t, dummy.matrix);
+          calyxInst.setMatrixAt(i * 6 + t, dummy.matrix);
+        }
+
+        dummy.position.set(p.x, 0.315, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(0.32, 0.08, 0.32);
+        dummy.updateMatrix();
+        hitInst.setMatrixAt(i, dummy.matrix);
         continue;
       }
 
-      const phenology = predictPlantPhenology(slot);
-      const heightFactor =
-        phenology.stage === 'seedling'
-          ? 0.48
-          : phenology.stage === 'vegetative'
-            ? 0.76
-            : 1.05;
+      const pred = predictPlantPhenology(slot);
+      const stageRank = STAGE_RANK[pred.stage];
+      const vis = DISEASE_VISUALS[slot.disease];
+      const plantYaw = (i * 1.97) % (Math.PI * 2);
 
-      // Bamboo stake
-      const stake = new THREE.Mesh(stakeGeo, stakeMat);
-      stake.position.set(p.x - 0.07, bedH + 0.56, p.z - 0.05);
-      stake.castShadow = true;
-      plotGroup.add(stake);
+      const hitSpec: [number, number, number] =
+        pred.stage === 'seedling'
+          ? [0.28, 0.44, 0.5]
+          : pred.stage === 'vegetative'
+            ? [0.32, 0.8, 0.68]
+            : [0.34, 1.12, 0.84];
+      dummy.position.set(p.x, hitSpec[2], p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(hitSpec[0], hitSpec[1], hitSpec[0]);
+      dummy.updateMatrix();
+      hitInst.setMatrixAt(i, dummy.matrix);
 
-      // Main stem
-      const stem = new THREE.Mesh(stemGeo, stemMat);
-      stem.scale.set(1, heightFactor, 1);
-      stem.position.set(p.x, bedH + 0.36 * heightFactor, p.z);
-      stem.castShadow = true;
-      plotGroup.add(stem);
+      const stakeScaleY = pred.stage === 'seedling' ? 0.55 : 1.0;
+      const stemScaleY =
+        pred.stage === 'seedling'
+          ? 0.28
+          : pred.stage === 'vegetative'
+            ? 0.64
+            : pred.stage === 'flowering'
+              ? 0.88
+              : 1.0;
 
-      // Realistic veined compound tomato leaves
-      const leafMat = new THREE.MeshStandardMaterial({
-        map: outerBackdrop.leafletTex,
-        color: DISEASE_FOLIAGE_HEX[slot.disease] ?? 0x2f8a48,
-        roughness: 0.58,
-        side: THREE.DoubleSide,
-      });
-      const leafTiers = phenology.stage === 'seedling' ? 5 : 9;
-      for (let l = 0; l < leafTiers; l++) {
-        const angle = (l / leafTiers) * Math.PI * 2 + i * 0.75;
-        const tierY = bedH + (0.16 + (l / leafTiers) * 0.58) * heightFactor;
-        const leaf = new THREE.Mesh(leafGeo, leafMat);
-        leaf.position.set(p.x, tierY, p.z);
-        leaf.rotation.set(0.3 + (l % 2) * 0.12, angle, 0.12);
-        const s = (0.4 + (l % 3) * 0.09) * Math.max(0.68, heightFactor);
-        leaf.scale.set(s, s, s);
-        leaf.castShadow = true;
-        plotGroup.add(leaf);
-      }
+      dummy.position.set(p.x - 0.045, 0.3 + 0.66 * stakeScaleY, p.z - 0.04);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, stakeScaleY, 1);
+      dummy.updateMatrix();
+      stakeInst.setMatrixAt(i, dummy.matrix);
 
-      // Flowers when flowering or fruiting
-      if (
-        phenology.stage === 'flowering' ||
-        phenology.stage === 'fruiting'
-      ) {
-        for (let fl = 0; fl < 3; fl++) {
-          const fa = fl * 2.1 + i * 0.9;
-          const flower = new THREE.Mesh(flowerGeo, flowerMat);
-          flower.position.set(
-            p.x + Math.cos(fa) * 0.14,
-            bedH + (0.48 + fl * 0.08) * heightFactor,
-            p.z + Math.sin(fa) * 0.14
-          );
-          flower.scale.setScalar(0.55);
-          plotGroup.add(flower);
+      dummy.position.set(p.x, 0.3 + 0.56 * stemScaleY, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, stemScaleY, 1);
+      dummy.updateMatrix();
+      stemInst.setMatrixAt(i, dummy.matrix);
+
+      BRANCH_NODES.forEach(([by, bYaw, bPitch, minRank], bIdx) => {
+        const slotIdx = i * 4 + bIdx;
+        if (stageRank < minRank) {
+          dummy.position.set(p.x, 0.3, p.z);
+          dummy.scale.setScalar(0.0001);
+          dummy.updateMatrix();
+          branchInst.setMatrixAt(slotIdx, dummy.matrix);
+          return;
         }
-      }
-
-      // Fruit trusses when fruiting or harvest
-      if (phenology.stage === 'fruiting' || phenology.stage === 'harvest') {
-        const fruitMat = new THREE.MeshStandardMaterial({
-          color: phenology.stage === 'harvest' ? 0xd93829 : 0x7bc244,
-          roughness: 0.26,
-          metalness: 0.04,
-        });
-        for (let f = 0; f < 4; f++) {
-          const fa = f * 1.58 + i;
-          const fx = p.x + Math.cos(fa) * 0.15;
-          const fy = bedH + 0.32 + f * 0.085;
-          const fz = p.z + Math.sin(fa) * 0.15;
-
-          const fruit = new THREE.Mesh(fruitGeo, fruitMat);
-          fruit.position.set(fx, fy, fz);
-          fruit.scale.setScalar(0.062);
-          fruit.castShadow = true;
-          plotGroup.add(fruit);
-
-          const calyx = new THREE.Mesh(calyxGeo, calyxMat);
-          calyx.position.set(fx, fy + 0.055, fz);
-          calyx.scale.setScalar(0.55);
-          plotGroup.add(calyx);
-        }
-      }
-
-      // Floating alert badge if currently diseased
-      if (slot.disease !== 'Healthy') {
-        const pin = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: createSlotBadgeTexture('!', '#DC2626'),
-            transparent: true,
-            depthTest: false,
-          })
+        const yaw = plantYaw + bYaw;
+        const sc = stageRank === minRank ? 0.8 : 1.0;
+        dummy.position.set(
+          p.x + Math.cos(yaw) * 0.1 * sc,
+          0.3 + by,
+          p.z - Math.sin(yaw) * 0.1 * sc
         );
-        pin.position.set(p.x, bedH + 1.15, p.z);
-        pin.scale.set(0.36, 0.17, 1);
-        pin.userData = { baseY: bedH + 1.15, phase: i * 0.8 };
-        plotGroup.add(pin);
-        diseasePins.push(pin);
+        dummy.rotation.set(0, yaw, -Math.PI / 2 + bPitch);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        branchInst.setMatrixAt(slotIdx, dummy.matrix);
+      });
+
+      LEAF_NODES.forEach(([ly, lYaw, lPitch, lRoll, lScale, minRank], lIdx) => {
+        const slotIdx = i * 18 + lIdx;
+        if (stageRank < minRank) {
+          dummy.position.set(p.x, 0.3, p.z);
+          dummy.scale.setScalar(0.0001);
+          dummy.updateMatrix();
+          leafInst.setMatrixAt(slotIdx, dummy.matrix);
+          return;
+        }
+        const yaw = plantYaw + lYaw;
+        const stageBoost =
+          stageRank >= 3 ? 1.06 : stageRank === 2 ? 0.98 : 0.92;
+        const leafColorHex =
+          pred.stage === 'seedling'
+            ? vis.seedlingHex
+            : ly >= 0.65
+              ? vis.foliageTopHex
+              : vis.foliageHex;
+        colorTmp.setHex(leafColorHex);
+        colorTmp.offsetHSL(
+          ((lIdx % 3) - 1) * 0.008,
+          0,
+          ((lIdx % 4) - 1.5) * 0.025
+        );
+        leafInst.setColorAt(slotIdx, colorTmp);
+
+        dummy.position.set(
+          p.x + Math.cos(yaw) * 0.02,
+          0.3 + ly,
+          p.z - Math.sin(yaw) * 0.02
+        );
+        dummy.rotation.set(lRoll + 1.01, yaw, lPitch, 'YZX');
+        dummy.scale.setScalar(lScale * stageBoost);
+        dummy.updateMatrix();
+        leafInst.setMatrixAt(slotIdx, dummy.matrix);
+      });
+
+      const showFlowers =
+        pred.stage === 'flowering' || pred.stage === 'fruiting';
+      FLOWER_OFFSETS.forEach(([fx, fy, fz], fIdx) => {
+        const rx = fx * Math.cos(plantYaw) + fz * Math.sin(plantYaw);
+        const rz = -fx * Math.sin(plantYaw) + fz * Math.cos(plantYaw);
+        dummy.position.set(p.x + rx, fy, p.z + rz);
+        dummy.rotation.set(0.32, plantYaw + fIdx * 1.25, 0.24);
+        dummy.scale.setScalar(showFlowers ? 1.0 : 0.0001);
+        dummy.updateMatrix();
+        flowerInst.setMatrixAt(i * 5 + fIdx, dummy.matrix);
+      });
+
+      const showFruits = pred.stage === 'fruiting' || pred.stage === 'harvest';
+      const trussConfigs: ReadonlyArray<readonly [number, number]> = [
+        [0.72, plantYaw + 0.5],
+        [0.95, plantYaw + 3.55],
+      ];
+      const fruitScaleBase = pred.stage === 'fruiting' ? 1.22 : 1.62;
+
+      trussConfigs.forEach(([trY, trYaw], trIdx) => {
+        const trussSlot = i * 2 + trIdx;
+        if (!showFruits) {
+          dummy.position.set(p.x, 0.3, p.z);
+          dummy.scale.setScalar(0.0001);
+          dummy.updateMatrix();
+          trussStemInst.setMatrixAt(trussSlot, dummy.matrix);
+          for (let f = 0; f < 3; f++) {
+            const fSlot = i * 6 + trIdx * 3 + f;
+            tomatoInst.setMatrixAt(fSlot, dummy.matrix);
+            calyxInst.setMatrixAt(fSlot, dummy.matrix);
+          }
+          return;
+        }
+
+        dummy.position.set(p.x, trY, p.z);
+        dummy.rotation.set(0, trYaw, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        trussStemInst.setMatrixAt(trussSlot, dummy.matrix);
+
+        const cosY = Math.cos(trYaw);
+        const sinY = Math.sin(trYaw);
+
+        TRUSS_FRUIT_LOCAL_OFFSETS.forEach(([lx, ly, lz, relScale], fIdx) => {
+          const fSlot = i * 6 + trIdx * 3 + fIdx;
+          const sc = fruitScaleBase * relScale;
+          const wx = p.x + lx * cosY + lz * sinY;
+          const wy = trY + ly;
+          const wz = p.z - lx * sinY + lz * cosY;
+
+          if (pred.stage === 'harvest') {
+            colorTmp.setHex(
+              slot.disease === 'Healthy' && fIdx === 2
+                ? 0xe86a24
+                : vis.ripeFruitHex
+            );
+          } else {
+            colorTmp.setHex(
+              slot.disease === 'Healthy' && fIdx === 0
+                ? 0x9bd14b
+                : vis.youngFruitHex
+            );
+          }
+          tomatoInst.setColorAt(fSlot, colorTmp);
+
+          dummy.position.set(wx, wy, wz);
+          dummy.rotation.set(0.06, trYaw + fIdx * 0.9, -0.05);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          tomatoInst.setMatrixAt(fSlot, dummy.matrix);
+
+          dummy.position.set(wx, wy + 0.042 * sc, wz);
+          dummy.rotation.set(0, trYaw + fIdx * 0.7, 0);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          calyxInst.setMatrixAt(fSlot, dummy.matrix);
+        });
+      });
+
+      if (slot.disease !== 'Healthy') {
+        const sprite = new THREE.Sprite(diseaseSpriteMats[slot.disease]);
+        sprite.position.set(p.x, 1.54, p.z);
+        sprite.scale.set(0.32, 0.32, 1);
+        sprite.userData = { baseY: 1.54, phase: i * 0.8 };
+        plotGroup.add(sprite);
+        alertSprites.push(sprite);
       }
     }
 
+    const syncRingHighlight = () => {
+      const sel = selectedIdxRef.current;
+      const hov = hoveredIdxRef.current;
+      for (let i = 0; i < totalSlots; i++) {
+        const p = placements[i]!;
+        const slot = layout.slots[i];
+        const isSelected = i === sel;
+        const isHovered = i === hov && !isSelected;
+
+        if (!slot) {
+          colorTmp.setHex(
+            isSelected ? 0xb8e986 : isHovered ? 0xeaffb7 : 0xa38f78
+          );
+          dummy.scale.setScalar(isSelected ? 1.24 : isHovered ? 1.14 : 0.92);
+        } else {
+          const vis = DISEASE_VISUALS[slot.disease];
+          colorTmp.setHex(
+            isSelected ? 0xd1ff54 : isHovered ? 0xebffb3 : vis.ringHex
+          );
+          dummy.scale.setScalar(isSelected ? 1.28 : isHovered ? 1.14 : 1.0);
+        }
+        ringInst.setColorAt(i, colorTmp);
+        dummy.position.set(p.x, 0.308, p.z);
+        dummy.rotation.set(-Math.PI / 2, 0, 0);
+        dummy.updateMatrix();
+        ringInst.setMatrixAt(i, dummy.matrix);
+      }
+      ringInst.instanceMatrix.needsUpdate = true;
+      if (ringInst.instanceColor) ringInst.instanceColor.needsUpdate = true;
+    };
+    syncRingsRef.current = syncRingHighlight;
+    syncRingHighlight();
+
+    holeInst.instanceMatrix.needsUpdate = true;
+    stakeInst.instanceMatrix.needsUpdate = true;
+    stemInst.instanceMatrix.needsUpdate = true;
+    branchInst.instanceMatrix.needsUpdate = true;
+    leafInst.instanceMatrix.needsUpdate = true;
+    trussStemInst.instanceMatrix.needsUpdate = true;
+    calyxInst.instanceMatrix.needsUpdate = true;
+    flowerInst.instanceMatrix.needsUpdate = true;
+    tomatoInst.instanceMatrix.needsUpdate = true;
     hitInst.instanceMatrix.needsUpdate = true;
-    plotGroup.add(hitInst);
+    hitInst.computeBoundingSphere();
+    if (leafInst.instanceColor) leafInst.instanceColor.needsUpdate = true;
+    if (tomatoInst.instanceColor) tomatoInst.instanceColor.needsUpdate = true;
 
-    // Interactive Hover Ring
-    const hoverRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.24, 0.31, 32),
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.92,
-      })
+    plotGroup.add(
+      holeInst,
+      stakeInst,
+      stemInst,
+      branchInst,
+      leafInst,
+      trussStemInst,
+      calyxInst,
+      flowerInst,
+      tomatoInst,
+      ringInst,
+      hitInst
     );
-    hoverRing.rotation.x = -Math.PI / 2;
-    hoverRing.visible = false;
-    plotGroup.add(hoverRing);
 
-    // Interactive Selected Ring + Floating Pin Beacon + Label
-    const selectedRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.25, 0.35, 36),
-      new THREE.MeshBasicMaterial({
-        color: 0x1d9a5c,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.96,
-      })
-    );
-    selectedRing.rotation.x = -Math.PI / 2;
-    selectedRing.visible = false;
-    plotGroup.add(selectedRing);
+    for (const mesh of [
+      stemInst,
+      branchInst,
+      trussStemInst,
+      calyxInst,
+      flowerInst,
+      tomatoInst,
+    ]) {
+      wind.attach(mesh);
+    }
+    wind.attach(leafInst, 0.009);
 
+    // Selected slot floating pin beacon & label
     const selectedBeacon = new THREE.Mesh(
-      new THREE.ConeGeometry(0.11, 0.24, 16),
+      new THREE.ConeGeometry(0.1, 0.22, 16),
       new THREE.MeshStandardMaterial({
         color: 0xb8e986,
         emissive: 0x1d9a5c,
@@ -577,7 +772,7 @@ export function FarmSlotPicker3D({
       selectedLabelSprite.visible = true;
     };
 
-    // Pointer raycasting (distinguishing tap vs orbit drag)
+    // Pointer raycasting (distinguishing click vs orbit drag)
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     let downX = 0;
@@ -650,26 +845,16 @@ export function FarmSlotPicker3D({
       const elapsed = clock.elapsedTime;
       clock.getDelta();
 
-      outerBackdrop.updateAtmosphere(elapsed);
-
-      const hov = hoveredIdxRef.current;
-      if (hov !== null && placements[hov]) {
-        const hp = placements[hov]!;
-        hoverRing.position.set(hp.x, bedH + 0.048, hp.z);
-        hoverRing.visible = true;
-      } else {
-        hoverRing.visible = false;
-      }
+      livingWorld.update(elapsed);
+      wind.time.value = elapsed;
 
       const sel = selectedIdxRef.current;
       syncSelectedBadgeTexture(sel);
       if (sel !== null && placements[sel]) {
         const sp = placements[sel]!;
-        selectedRing.position.set(sp.x, bedH + 0.052, sp.z);
-        selectedRing.scale.setScalar(1.0 + Math.sin(elapsed * 4.5) * 0.08);
-        selectedRing.visible = true;
-
-        const bounceY = bedH + 1.24 + Math.sin(elapsed * 4) * 0.07;
+        const hasPlant = Boolean(layout.slots[sel]);
+        const bounceBase = hasPlant ? 1.66 : 0.72;
+        const bounceY = bounceBase + Math.sin(elapsed * 4) * 0.06;
         selectedBeacon.position.set(sp.x, bounceY, sp.z);
         selectedBeacon.rotation.y = elapsed * 2.2;
         selectedBeacon.visible = true;
@@ -677,17 +862,16 @@ export function FarmSlotPicker3D({
         selectedLabelSprite.position.set(sp.x, bounceY + 0.3, sp.z);
         selectedLabelSprite.visible = true;
       } else {
-        selectedRing.visible = false;
         selectedBeacon.visible = false;
         selectedLabelSprite.visible = false;
       }
 
-      for (const pin of diseasePins) {
-        const { baseY, phase } = pin.userData as {
+      for (const sprite of alertSprites) {
+        const { baseY, phase } = sprite.userData as {
           baseY: number;
           phase: number;
         };
-        pin.position.y = baseY + Math.sin(elapsed * 3 + phase) * 0.04;
+        sprite.position.y = baseY + Math.sin(elapsed * 2.6 + phase) * 0.035;
       }
 
       if (flyTargetRef.current.active) {
@@ -727,6 +911,7 @@ export function FarmSlotPicker3D({
     syncLoop();
 
     return () => {
+      syncRingsRef.current = null;
       running = false;
       cancelAnimationFrame(rafId);
       io.disconnect();
@@ -737,8 +922,21 @@ export function FarmSlotPicker3D({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
-      disposePlotTree(plotGroup, sharedTextures);
-      outerBackdrop.dispose();
+      const selMat = selectedLabelSprite.material as THREE.SpriteMaterial;
+      selMat.map?.dispose();
+      selMat.dispose();
+      Object.values(diseaseSpriteMats).forEach((m) => {
+        m.map?.dispose();
+        m.dispose();
+      });
+      disposeGroupResources(plotGroup, sharedTextures);
+      stemMat.dispose();
+      vineMat.dispose();
+      leafMat.dispose();
+      livingWorld.dispose();
+      woodTex.dispose();
+      soilTex.dispose();
+      leafletTex.dispose();
       envTarget.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -762,7 +960,7 @@ export function FarmSlotPicker3D({
   }
 
   return (
-    <div className="relative h-[270px] sm:h-[310px] w-full overflow-hidden rounded-xl border border-[#DCE3D9] bg-[#D8EAD6]">
+    <div className="relative h-[270px] sm:h-[310px] w-full overflow-hidden rounded-xl border border-[#DCE3D9] bg-[#D8F0FC]">
       <div
         ref={mountRef}
         aria-label="Pemilih posisi tanaman kebun 3D"
