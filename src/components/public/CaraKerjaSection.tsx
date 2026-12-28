@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { CaraKerjaVideo } from '@/components/public/CaraKerjaVideo';
 import {
   MetricIllustration,
   type MetricIllustrationKind,
@@ -49,19 +50,25 @@ export function CaraKerjaSection() {
   return (
     <section className="relative py-16 sm:py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-5 lg:sticky lg:top-28 lg:self-start">
-            <h1
-              data-gsap-heading
-              className="font-display text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.1] font-semibold tracking-tight text-[#18231D]"
-            >
-              Dari Foto Daun ke Keputusan Lapangan yang Lebih Terarah
-            </h1>
-            <p data-scroll-reveal className="mt-4 text-base leading-relaxed text-[#5E6D64]">
-              Alur tiga langkah yang dirancang agar ringkas digunakan langsung di tengah
-              kebun, baik melalui ponsel maupun desktop.
-            </p>
-            <div className="mt-7">
+        <div className="max-w-3xl">
+          <h1
+            data-gsap-heading
+            className="font-display text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.1] font-semibold tracking-tight text-[#18231D]"
+          >
+            Dari Foto Daun ke Keputusan Lapangan yang Lebih Terarah
+          </h1>
+          <p data-scroll-reveal className="mt-4 text-base leading-relaxed text-[#5E6D64]">
+            Alur tiga langkah yang dirancang agar ringkas digunakan langsung di tengah
+            kebun, baik melalui ponsel maupun desktop.
+          </p>
+        </div>
+
+        <div className="mt-8 grid gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-12">
+          <div className="mx-auto w-full max-w-[400px] lg:sticky lg:top-24 lg:col-span-4 lg:mx-0 lg:max-w-[min(360px,calc((100svh-12rem)*9/16))] lg:self-start">
+            <div data-scroll-reveal>
+              <CaraKerjaVideo />
+            </div>
+            <div className="mt-5">
               <div data-magnetic className="inline-block">
                 <Link to="/diagnosis">
                   <Button
@@ -75,7 +82,7 @@ export function CaraKerjaSection() {
             </div>
           </div>
 
-          <div data-steps-list className="relative space-y-5 sm:pl-7 lg:col-span-7">
+          <div data-steps-list className="relative space-y-5 sm:pl-7 lg:col-span-8">
             {/* Scrubbed vertical agronomy pulse rail */}
             <div
               aria-hidden="true"
