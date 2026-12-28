@@ -630,6 +630,10 @@ export function RegionalFarmsMap3D({
     'all' | AdminFarmDirectoryItem['riskLevel']
   >('all');
   const [analysisPanelOpen, setAnalysisPanelOpen] = useState(true);
+  const analysisPanelOpenRef = useRef(analysisPanelOpen);
+  useEffect(() => {
+    analysisPanelOpenRef.current = analysisPanelOpen;
+  }, [analysisPanelOpen]);
   const layerMenuRef = useRef<HTMLDivElement | null>(null);
   const [detailModalFarm, setDetailModalFarm] =
     useState<FarmWithCoords | null>(null);
@@ -828,11 +832,36 @@ export function RegionalFarmsMap3D({
       .join(' ');
   }, [overview]);
 
+  const smoothCubicOut = useCallback(
+    (t: number) => 1 - Math.pow(1 - t, 3),
+    []
+  );
+
+  const getFocusPadding = useCallback(() => {
+    const isDesktop =
+      typeof window !== 'undefined' && window.innerWidth >= 1024;
+    if (isOverview) {
+      return isDesktop
+        ? { top: 40, bottom: 40, left: 48, right: 244 }
+        : { top: 36, bottom: 36, left: 28, right: 28 };
+    }
+    if (!isDesktop) {
+      return { top: 72, bottom: 164, left: 24, right: 24 };
+    }
+    return {
+      top: 84,
+      bottom: 168,
+      left: 72,
+      right: analysisPanelOpenRef.current ? 276 : 64,
+    };
+  }, [isOverview]);
+
   const fitAllFarms = useCallback(
     (targetFarms: FarmWithCoords[]) => {
       const map = mapRef.current;
       if (!map) return;
 
+      map.stop();
       if (regionBoundary) {
         map.fitBounds(regionBoundary.bounds, {
           padding: isNational
@@ -843,7 +872,9 @@ export function RegionalFarmsMap3D({
           maxZoom: isNational ? 5.2 : isOverview ? 12.1 : 12.4,
           pitch: isNational ? 42 : 62,
           bearing: isNational ? -6 : -18,
-          duration: 950,
+          duration: 1200,
+          easing: smoothCubicOut,
+          essential: true,
         });
         return;
       }
@@ -854,7 +885,10 @@ export function RegionalFarmsMap3D({
           zoom: regionCenter.zoom,
           pitch: 62,
           bearing: -18,
-          duration: 950,
+          duration: 1200,
+          curve: 1.35,
+          easing: smoothCubicOut,
+          essential: true,
         });
         return;
       }
@@ -871,38 +905,79 @@ export function RegionalFarmsMap3D({
         maxZoom: 13.8,
         pitch: 62,
         bearing: -18,
-        duration: 950,
+        duration: 1200,
+        easing: smoothCubicOut,
+        essential: true,
       });
     },
-    [isNational, isOverview, regionBoundary, regionCenter, regionScope]
+    [
+      isNational,
+      isOverview,
+      regionBoundary,
+      regionCenter,
+      regionScope,
+      smoothCubicOut,
+    ]
   );
 
-  const focusFarm3D = useCallback((farm: FarmWithCoords) => {
-    const map = mapRef.current;
-    if (!map) return;
-    setSelectedAgencyId(null);
-    setSelectedFarmId(farm.id);
-    map.flyTo({
-      center: [farm.lng, farm.lat],
-      zoom: 14.8,
-      pitch: 66,
-      bearing: 20,
-      duration: 1100,
-    });
-  }, []);
+  const focusFarm3D = useCallback(
+    (farm: FarmWithCoords) => {
+      const map = mapRef.current;
+      if (!map) return;
+      setSelectedAgencyId(null);
+      setSelectedFarmId(farm.id);
 
-  const focusAgency3D = useCallback((agency: AgencyWithCoords) => {
-    const map = mapRef.current;
-    if (!map) return;
-    setSelectedAgencyId(agency.id);
-    map.flyTo({
-      center: [agency.lng, agency.lat],
-      zoom: Math.min(agency.zoom, 11.8),
-      pitch: 60,
-      bearing: -14,
-      duration: 1100,
-    });
-  }, []);
+      const currentZoom = map.getZoom();
+      const targetZoom = isOverview ? 14.8 : 15.6;
+      const zoomGap = Math.abs(targetZoom - currentZoom);
+      const duration = Math.round(
+        Math.min(2200, Math.max(1150, 950 + zoomGap * 135))
+      );
+
+      map.stop();
+      map.flyTo({
+        center: [farm.lng, farm.lat],
+        zoom: targetZoom,
+        pitch: 66,
+        bearing: 18,
+        padding: getFocusPadding(),
+        curve: 1.35,
+        duration,
+        easing: smoothCubicOut,
+        essential: true,
+      });
+    },
+    [getFocusPadding, isOverview, smoothCubicOut]
+  );
+
+  const focusAgency3D = useCallback(
+    (agency: AgencyWithCoords) => {
+      const map = mapRef.current;
+      if (!map) return;
+      setSelectedAgencyId(agency.id);
+
+      const currentZoom = map.getZoom();
+      const targetZoom = Math.min(Math.max(agency.zoom, 12.8), 13.6);
+      const zoomGap = Math.abs(targetZoom - currentZoom);
+      const duration = Math.round(
+        Math.min(2100, Math.max(1150, 950 + zoomGap * 135))
+      );
+
+      map.stop();
+      map.flyTo({
+        center: [agency.lng, agency.lat],
+        zoom: targetZoom,
+        pitch: 62,
+        bearing: -14,
+        padding: getFocusPadding(),
+        curve: 1.35,
+        duration,
+        easing: smoothCubicOut,
+        essential: true,
+      });
+    },
+    [getFocusPadding, smoothCubicOut]
+  );
 
   // Initialize MapLibre GL immediately on Real 3D Satellite Terrain (Esri World Imagery + AWS Terrarium DEM)
   useEffect(() => {
@@ -1196,12 +1271,7 @@ export function RegionalFarmsMap3D({
 
         btn.addEventListener('click', (ev) => {
           ev.stopPropagation();
-          setSelectedAgencyId(null);
-          setSelectedFarmId(farm.id);
-          map.easeTo({
-            center: [farm.lng, farm.lat],
-            duration: 650,
-          });
+          focusFarm3D(farm);
         });
 
         const marker = new maplibregl.Marker({
@@ -1239,6 +1309,7 @@ export function RegionalFarmsMap3D({
     showMarkers,
     baseLayer,
     isOverview,
+    focusFarm3D,
     focusAgency3D,
   ]);
 
@@ -1466,6 +1537,15 @@ export function RegionalFarmsMap3D({
                 type="search"
                 value={mapSearch}
                 onChange={(e) => setMapSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  if (visibleFarms[0]) {
+                    focusFarm3D(visibleFarms[0]);
+                  } else if (agenciesWithCoords[0]) {
+                    focusAgency3D(agenciesWithCoords[0]);
+                  }
+                }}
                 placeholder="Cari lokasi atau kebun..."
                 aria-label="Cari kebun pada peta satelit 3D"
                 className="h-9 w-full rounded-full border border-white/15 bg-[#0A1D16]/80 pl-8.5 pr-3 text-xs text-white placeholder:text-emerald-100/55 shadow-[0_10px_28px_rgba(0,0,0,0.35)] backdrop-blur-xl focus:border-[#34D399] focus:outline-none"
