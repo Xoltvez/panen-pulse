@@ -259,18 +259,12 @@ export function SuperAdminSecurityHub({
       {/* ==================== TAB 1: MONITORING PENGGUNA ==================== */}
       {activeTab === 'monitoring' && (
         <div className="space-y-5">
-          {/* Section Header + Segarkan Status */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-lg sm:text-xl font-bold text-[#18231D]">
-                Monitoring Pengguna &amp; Sesi Petugas
-              </h2>
-              <p className="mt-0.5 text-xs text-[#5E6D64]">
-                Pemantauan status online berbasis heartbeat, distribusi
-                role/wilayah, dan riwayat login/logout · WIB
-                {report ? ` · Update: ${report.updatedAtWib}` : ''}
-              </p>
-            </div>
+          {/* Compact Refresh Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[#5E6D64]">
+              Zona waktu WIB
+              {report ? ` · Diperbarui: ${report.updatedAtWib}` : ''}
+            </p>
             <Button
               type="button"
               size="sm"
@@ -368,7 +362,7 @@ export function SuperAdminSecurityHub({
                 <div className="grid gap-5 lg:grid-cols-2">
                   <Card className="p-5 sm:p-6 space-y-4">
                     <h3 className="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-[#18231D]">
-                      Distribusi Pengguna Berdasarkan Role
+                      Sebaran Berdasarkan Peran
                     </h3>
                     <div className="space-y-4">
                       {report.roleDistribution.map((row) => (
@@ -396,7 +390,7 @@ export function SuperAdminSecurityHub({
 
                   <Card className="p-5 sm:p-6 space-y-4">
                     <h3 className="font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-[#18231D]">
-                      Distribusi Pengguna Berdasarkan Wilayah / Instansi
+                      Sebaran Wilayah &amp; Instansi
                     </h3>
                     {report.regionDistribution.length === 0 ? (
                       <p className="rounded-2xl border border-dashed border-[#DCE5DF] bg-[#F6F7F4] p-4 text-center text-xs text-[#5E6D64]">
@@ -668,7 +662,7 @@ export function SuperAdminSecurityHub({
                   Isolasi 3 Portal RLS
                 </p>
                 <p className="mt-2 font-display text-xl font-bold text-[#174C38]">
-                  Aktif &amp; Terisolasi
+                  Aktif
                 </p>
                 <p className="mt-1 text-xs text-[#5E6D64]">
                   Petani, Dinas Wilayah, dan Super Admin terpisah di level SQL
@@ -716,7 +710,7 @@ export function SuperAdminSecurityHub({
                   {RLS_SECURITY_TABLES.length} Grup
                 </p>
                 <p className="mt-1 text-xs text-[#5E6D64]">
-                  Seluruh tabel produksi dilindungi kebijakan RLS PostgreSQL
+                  Seluruh tabel produksi dilindungi kebijakan keamanan PostgreSQL
                 </p>
               </div>
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EAF4EE] text-[#174C38]">
@@ -737,7 +731,7 @@ export function SuperAdminSecurityHub({
                     Verifikasi kebijakan keamanan data per modul Supabase
                   </p>
                 </div>
-                <Badge tone="healthy">Terproteksi</Badge>
+                <Badge tone="healthy">Aktif</Badge>
               </div>
 
               <div className="space-y-2.5">

@@ -86,6 +86,13 @@
   background: rgba(255, 255, 255, 0.96);
   border-color: rgba(23, 76, 56, 0.28);
 }
+/* Light daytime hero scene (Pagi, Siang): keep dark forest ink even when portal theme is dark */
+.dashboard-hero-grid[data-garden-scene="light"] .dashboard-welcome h1 {
+  color: #173f2d;
+}
+.dashboard-hero-grid[data-garden-scene="light"] .dashboard-scene-select svg {
+  color: #174c38;
+}
 /* Dark time-of-day & storm hero scenes (Sore, Malam, Hujan, Petir) */
 .dashboard-hero-grid[data-garden-scene="dark"] .dashboard-welcome h1 {
   color: #f7fbf8;
@@ -948,19 +955,44 @@ html[data-admin-theme="dark"] .farmer-dashboard {
   --dash-card: #15201a;
   --dash-line: #25362d;
 }
-html[data-admin-theme="dark"] .dashboard-weather {
-  background: rgba(18, 30, 24, 0.92);
+html[data-admin-theme="dark"] .dashboard-weather,
+html[data-admin-theme="dark"]
+  .dashboard-hero-grid[data-garden-scene="dark"]
+  .dashboard-weather {
+  background: rgba(15, 25, 20, 0.92);
   border-color: rgba(184, 233, 134, 0.16);
   color: #edf3ee;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 12px 30px -10px rgba(0, 0, 0, 0.5);
 }
+html[data-admin-theme="dark"] .dashboard-weather-location {
+  color: #b6c7bc;
+}
+html[data-admin-theme="dark"] .dashboard-weather-main strong {
+  color: #f4faf6;
+}
+html[data-admin-theme="dark"] .dashboard-weather-main p {
+  color: #b6c7bc;
+}
 html[data-admin-theme="dark"] .dashboard-weather-values {
   border-top-color: rgba(255, 255, 255, 0.1);
+  border-left-color: #25362d;
+}
+html[data-admin-theme="dark"] .dashboard-weather-values b {
+  color: #edf3ee;
+}
+html[data-admin-theme="dark"] .dashboard-weather-values small {
+  color: #9fb0a6;
+}
+html[data-admin-theme="dark"] .dashboard-weather-values > span:first-child svg {
+  color: #60a5fa;
+}
+html[data-admin-theme="dark"] .dashboard-weather-values > span:last-child svg {
+  color: #8fb8a4;
 }
 html[data-admin-theme="dark"] .dashboard-weather-source {
-  color: #9fb0a6;
+  color: #8fa196;
 }
 html[data-admin-theme="dark"] .dashboard-risk-track {
   background: #24352c;

@@ -25,6 +25,11 @@ import {
   type MetricIllustrationKind,
 } from "@/components/ui/MetricIllustration";
 import { DashboardGardenAtmosphere } from "@/components/dashboard/DashboardGardenAtmosphere";
+import { FirstLoginLocationModal } from "@/components/dashboard/FirstLoginLocationModal";
+import {
+  consumePendingOAuthRegion,
+  shouldPromptFirstLoginLocation,
+} from "@/lib/locationOnboarding";
 import {
   resolveGardenScene,
   useRealtimeGardenPeriod,
@@ -74,7 +79,14 @@ const GARDEN_MODE_OPTIONS: ReadonlyArray<{
 ];
 
 export function DashboardPage() {
-  const { user, isConfigured, isLoading: authLoading, isDemo } = useAuth();
+  const {
+    user,
+    isConfigured,
+    isLoading: authLoading,
+    isDemo,
+    isAdmin,
+    isSuperAdmin,
+  } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement>(null);
   useBentoReveal(containerRef);
@@ -102,7 +114,10 @@ export function DashboardPage() {
   const [profileLocation, setProfileLocation] = useState<string>(() =>
     resolveUserAccountLocation(null, user)
   );
+  const [profileFullName, setProfileFullName] = useState<string>("");
   const [accountReady, setAccountReady] = useState(false);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [pendingOAuthRegion, setPendingOAuthRegion] = useState<string>("");
   const [loadError, setLoadError] = useState(false);
   const [broadcasts, setBroadcasts] = useState<AdminBroadcastAlert[]>([]);
   const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>(
@@ -155,6 +170,7 @@ export function DashboardPage() {
         setFarms(farmList);
         setDiagnoses(diagList);
         setProfileLocation(resolveUserAccountLocation(profile, user));
+        setProfileFullName(profile?.fullName ?? "");
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -168,6 +184,7 @@ export function DashboardPage() {
         .then((profile) => {
           if (active) {
             setProfileLocation(resolveUserAccountLocation(profile, user));
+            setProfileFullName(profile?.fullName ?? "");
           }
         })
         .catch(() => {});
@@ -182,6 +199,39 @@ export function DashboardPage() {
       );
     };
   }, [user, isConfigured, authLoading]);
+
+  useEffect(() => {
+    const shouldPrompt = shouldPromptFirstLoginLocation({
+      userId: user?.id,
+      isConfigured,
+      isDemo,
+      isAdmin,
+      isSuperAdmin,
+      authLoading,
+      accountReady,
+      loadError,
+      profileLocation,
+    });
+    if (!shouldPrompt) {
+      setLocationModalOpen(false);
+      return;
+    }
+    const pending = consumePendingOAuthRegion();
+    if (pending) {
+      setPendingOAuthRegion(pending);
+    }
+    setLocationModalOpen(true);
+  }, [
+    authLoading,
+    accountReady,
+    loadError,
+    user,
+    isConfigured,
+    isDemo,
+    isAdmin,
+    isSuperAdmin,
+    profileLocation,
+  ]);
 
   useEffect(() => {
     if (authLoading || !accountReady) return;
@@ -246,7 +296,9 @@ export function DashboardPage() {
   }, [filteredDiagnoses]);
 
   const greetingName =
+    profileFullName.trim() ||
     (user?.user_metadata?.full_name as string | undefined) ||
+    (user?.user_metadata?.name as string | undefined) ||
     user?.email?.split("@")[0] ||
     "Petani";
 
@@ -720,6 +772,24 @@ export function DashboardPage() {
           </div>
         </Link>
       </div>
+      {user && !isDemo && (
+        <FirstLoginLocationModal
+          open={locationModalOpen}
+          userId={user.id}
+          initialFullName={
+            profileFullName.trim() ||
+            (user.user_metadata?.full_name as string | undefined) ||
+            (user.user_metadata?.name as string | undefined) ||
+            ""
+          }
+          prefillRegion={pendingOAuthRegion}
+          onSaved={(savedLocation) => {
+            setProfileLocation(savedLocation);
+            setLocationModalOpen(false);
+          }}
+          onDismiss={() => setLocationModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

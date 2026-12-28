@@ -32,8 +32,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/hooks/useAuth';
+import { resolveUserAvatarUrl, resolveUserDisplayName } from '@/lib/userAvatar';
 import { supabase } from '@/services/supabase';
 import {
   getUserProfile,
@@ -585,19 +587,28 @@ export function SettingsPage() {
               />
               <div className="space-y-3 text-sm">
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F6F7F4] px-4 py-3">
-                  <span className="shrink-0 text-xs text-[#718078]">
-                    Pengguna Saat Ini
-                  </span>
-                  <div className="flex items-center gap-2 min-w-0">
-                    {isDemo && (
-                      <Badge tone="forest" className="shrink-0">
-                        Akun Demo
-                      </Badge>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {user && (
+                      <UserAvatar
+                        src={resolveUserAvatarUrl(user)}
+                        name={fullName.trim() || resolveUserDisplayName(user)}
+                        className="h-10 w-10 border border-[#DCE3D9]"
+                      />
                     )}
-                    <span className="min-w-0 truncate text-right text-xs font-semibold text-[#18231D]">
-                      {user?.email ?? 'Belum Masuk'}
-                    </span>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] text-[#718078]">
+                        Pengguna Saat Ini
+                      </span>
+                      <span className="block truncate text-xs font-semibold text-[#18231D]">
+                        {user?.email ?? 'Belum Masuk'}
+                      </span>
+                    </div>
                   </div>
+                  {isDemo && (
+                    <Badge tone="forest" className="shrink-0">
+                      Akun Demo
+                    </Badge>
+                  )}
                 </div>
 
                 {user && isConfigured ? (

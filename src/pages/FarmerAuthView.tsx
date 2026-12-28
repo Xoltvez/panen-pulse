@@ -27,6 +27,7 @@ import { INDONESIA_AGRICULTURE_REGIONS } from '@/data/regions';
 import { useAuth } from '@/hooks/useAuth';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
 import { ensureFarmerProfile } from '@/services/profileService';
+import { savePendingOAuthRegion } from '@/lib/locationOnboarding';
 import { recordAuthSecurityEvent } from '@/services/siteAnalyticsService';
 import {
   clearRememberedCredentials,
@@ -122,6 +123,7 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
     INDONESIA_AGRICULTURE_REGIONS[0]?.label ?? 'Banyumas, Jawa Tengah'
   );
   const [customRegion, setCustomRegion] = useState('');
+  const [regionTouched, setRegionTouched] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -251,6 +253,14 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
           }
         }
       }
+
+      const resolvedRegisterRegion =
+        mode === 'register' && regionTouched
+          ? selectedRegion === '__custom__'
+            ? customRegion.trim()
+            : selectedRegion.trim()
+          : '';
+      savePendingOAuthRegion(resolvedRegisterRegion);
 
       const targetUrl = `${window.location.origin}${redirectTarget}`;
       const { error } = await supabase.auth.signInWithOAuth({
@@ -737,6 +747,7 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
                       value={selectedRegion}
                       onChange={(e) => {
                         setSelectedRegion(e.target.value);
+                        setRegionTouched(true);
                         if (fieldErrors.region) {
                           setFieldErrors((prev) => ({
                             ...prev,
@@ -767,6 +778,7 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
                         error={fieldErrors.region}
                         onChange={(e) => {
                           setCustomRegion(e.target.value);
+                          setRegionTouched(true);
                           if (fieldErrors.region) {
                             setFieldErrors((prev) => ({
                               ...prev,

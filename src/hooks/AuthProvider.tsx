@@ -87,7 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const metaName =
         typeof nextSession.user.user_metadata?.full_name === 'string'
           ? nextSession.user.user_metadata.full_name
-          : undefined;
+          : typeof nextSession.user.user_metadata?.name === 'string'
+            ? nextSession.user.user_metadata.name
+            : undefined;
       const metaLocation =
         typeof nextSession.user.user_metadata?.default_location === 'string'
           ? nextSession.user.user_metadata.default_location

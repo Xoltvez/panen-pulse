@@ -25,9 +25,11 @@ import {
 import { BrandLogo } from "./BrandLogo";
 import { FarmerGlobalSearch } from "./FarmerGlobalSearch";
 import { Button } from "@/components/ui/Button";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ResponsiveModal } from "@/components/ui/ResponsiveModal";
 import { DashboardTourOverlay } from "@/components/dashboard/DashboardTourOverlay";
 import { APP_TOUR_START_EVENT, triggerAppTour } from "@/lib/appTour";
+import { resolveUserAvatarUrl, resolveUserDisplayName } from "@/lib/userAvatar";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -210,11 +212,8 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
   const isSettingsActive = isRouteMatch(pathname, "/settings");
   const isLoginActive =
     isRouteMatch(pathname, "/login") || pressedBottomBtn === "auth";
-  const greetingName =
-    (user?.user_metadata?.full_name as string | undefined) ||
-    user?.email?.split("@")[0] ||
-    "Petani";
-  const greetingInitial = greetingName.slice(0, 1).toUpperCase();
+  const greetingName = resolveUserDisplayName(user, "Petani");
+  const avatarUrl = resolveUserAvatarUrl(user);
 
   return (
     <LayoutGroup id="panenpulse-shell-nav">
@@ -470,14 +469,24 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
               <Link
                 to="/settings"
                 className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-full border transition-all active:scale-95",
+                  "flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border transition-all active:scale-95",
                   isSettingsActive
                     ? "border-[#14B8A6]/50 bg-[#E7F6F5] text-[#0D9488] shadow-[0_3px_10px_rgba(13,148,136,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]"
                     : "border-[#CFDAD0] bg-gradient-to-b from-white to-[#F2F6F1] text-[#18231D] shadow-[0_2px_8px_rgba(20,38,28,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]",
                 )}
                 aria-label="Pengaturan Akun"
               >
-                <User className="h-4 w-4" />
+                {avatarUrl ? (
+                  <UserAvatar
+                    src={avatarUrl}
+                    name={greetingName}
+                    className="h-full w-full"
+                    fallbackIcon={<User className="h-4 w-4" />}
+                    fallbackClassName="bg-transparent text-current"
+                  />
+                ) : (
+                  <User className="h-4 w-4" />
+                )}
               </Link>
             )}
           </div>
@@ -521,9 +530,11 @@ function SidebarChromeFrame({ children }: { children: ReactNode }) {
                         : "border-[#E2E7DF] bg-white/90 text-[#18231D] hover:border-[#C5D2C3] hover:bg-white",
                     )}
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E3EAD7] text-xs font-bold text-[#174C38]">
-                      {greetingInitial}
-                    </span>
+                    <UserAvatar
+                      src={avatarUrl}
+                      name={greetingName}
+                      className="h-8 w-8"
+                    />
                     <span className="hidden max-w-[140px] truncate text-xs font-semibold xl:inline">
                       {greetingName}
                     </span>

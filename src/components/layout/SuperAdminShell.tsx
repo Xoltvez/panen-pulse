@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { Button } from '@/components/ui/Button';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { ResponsiveModal } from '@/components/ui/ResponsiveModal';
+import { resolveUserAvatarUrl, resolveUserDisplayName } from '@/lib/userAvatar';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
@@ -111,6 +113,8 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
   const isMapActive = isRouteMatch(pathname, '/super-admin/map');
   const isModelsActive = isRouteMatch(pathname, '/super-admin/models');
   const isAuditActive = isRouteMatch(pathname, '/super-admin/audit');
+  const avatarUrl = resolveUserAvatarUrl(user);
+  const superAdminName = resolveUserDisplayName(user, 'Super Admin');
 
   return (
     <LayoutGroup id="panenpulse-super-admin-nav">
@@ -306,14 +310,24 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
           <Link
             to="/super-admin/settings"
             className={cn(
-              'flex h-9 w-9 items-center justify-center rounded-full border transition-colors',
+              'flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border transition-colors',
               isSettingsActive
                 ? 'border-[#14B8A6]/40 bg-[#E7F6F5] text-[#0D9488]'
                 : 'border-[#D5DDD2] bg-[#F5F7F3] text-[#18231D]'
             )}
             aria-label="Pengaturan & Profil Super Admin"
           >
-            <User className="h-4 w-4" />
+            {avatarUrl ? (
+              <UserAvatar
+                src={avatarUrl}
+                name={superAdminName}
+                className="h-full w-full"
+                fallbackIcon={<User className="h-4 w-4" />}
+                fallbackClassName="bg-transparent text-current"
+              />
+            ) : (
+              <User className="h-4 w-4" />
+            )}
           </Link>
         </header>
 

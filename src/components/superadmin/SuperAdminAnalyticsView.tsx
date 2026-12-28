@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
-  BarChart3,
   Clock,
   Compass,
   Eye,
@@ -121,21 +120,12 @@ export function SuperAdminAnalyticsView() {
         />
         <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#B8E986]/35 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#B8E986]">
-              <BarChart3 className="h-3 w-3 shrink-0" />
-              <span>
-                Analitik Website Publik ·{' '}
-                {report?.sourceMode === 'supabase'
-                  ? 'Supabase Realtime'
-                  : 'Telemetri Browser Aktif'}
-              </span>
-            </div>
-            <h1 className="mt-2 font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
               Statistik Pengunjung &amp; Interaksi Website
             </h1>
             <p className="mt-1 max-w-3xl text-xs sm:text-sm text-white/80">
-              Analisis trafik &amp; interaksi pengunjung website publik
-              PANENPULSE (terpisah dari aktivitas petugas) · WIB · Update:{' '}
+              Pemantauan trafik publik PANENPULSE terpisah dari aktivitas
+              petugas · WIB · Diperbarui:{' '}
               <span className="font-semibold text-[#B8E986]">
                 {report?.updatedAtWib ?? '—'}
               </span>
@@ -253,10 +243,7 @@ export function SuperAdminAnalyticsView() {
               <p className="mt-3 font-display text-3xl font-bold tabular-nums text-[#18231D]">
                 {report.uniqueVisitors}
               </p>
-              <p className="mt-2 text-xs text-[#718078]">
-                <span className="font-semibold text-[#174C38]">Real-time</span>{' '}
-                ({rangeLabel})
-              </p>
+              <p className="mt-2 text-xs text-[#718078]">{rangeLabel}</p>
             </Card>
 
             <Card className="p-4 sm:p-5">
@@ -272,8 +259,7 @@ export function SuperAdminAnalyticsView() {
                 {report.totalPageViews}
               </p>
               <p className="mt-2 text-xs text-[#718078]">
-                <span className="font-semibold text-[#174C38]">Aktual</span>{' '}
-                Views langsung
+                Total tampilan halaman
               </p>
             </Card>
 

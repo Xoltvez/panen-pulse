@@ -23,7 +23,9 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { Button } from '@/components/ui/Button';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { ResponsiveModal } from '@/components/ui/ResponsiveModal';
+import { resolveUserAvatarUrl, resolveUserDisplayName } from '@/lib/userAvatar';
 import { ALL_REGIONS_LABEL } from '@/data/regions';
 import { useAuth } from '@/hooks/useAuth';
 import { setDemoAdminRegion } from '@/services/demoAccountService';
@@ -182,12 +184,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
   }, [searchQuery]);
 
-  const userName =
-    typeof user?.user_metadata?.full_name === 'string' &&
-    user.user_metadata.full_name.trim()
-      ? user.user_metadata.full_name.trim()
-      : 'Petugas Dinas / PPL';
-  const userInitial = userName.slice(0, 1).toUpperCase();
+  const userName = resolveUserDisplayName(user, 'Petugas Dinas / PPL');
+  const avatarUrl = resolveUserAvatarUrl(user);
 
   return (
     <LayoutGroup id="panenpulse-admin-shell-nav">
@@ -391,14 +389,24 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <Link
               to="/admin/settings"
               className={cn(
-                'flex h-9 w-9 items-center justify-center rounded-full border transition-colors',
+                'flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border transition-colors',
                 isSettingsActive
                   ? 'border-[#174C38]/40 bg-[#EAF4EE] text-[#174C38]'
                   : 'border-[#D5DDD2] bg-[#F5F7F3] text-[#18231D]'
               )}
               aria-label="Pengaturan & Profil Akun"
             >
-              <User className="h-4 w-4" />
+              {avatarUrl ? (
+                <UserAvatar
+                  src={avatarUrl}
+                  name={userName}
+                  className="h-full w-full"
+                  fallbackIcon={<User className="h-4 w-4" />}
+                  fallbackClassName="bg-transparent text-current"
+                />
+              ) : (
+                <User className="h-4 w-4" />
+              )}
             </Link>
           </div>
         </header>
@@ -549,9 +557,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 className="inline-flex h-9 items-center gap-2 rounded-full border border-[#DCE5DA] bg-white pl-1.5 pr-3 hover:border-[#174C38]/40 transition-colors"
                 title={user?.email ?? userName}
               >
-                <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[#174C38] text-[11px] font-bold text-[#B8E986]">
-                  {userInitial}
-                </span>
+                <UserAvatar
+                  src={avatarUrl}
+                  name={userName}
+                  className="h-6.5 w-6.5"
+                  fallbackClassName="bg-[#174C38] text-[11px] font-bold text-[#B8E986]"
+                />
                 <span className="text-xs font-semibold text-[#18231D]">
                   Dinas / PPL
                 </span>

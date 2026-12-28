@@ -17,7 +17,6 @@ import {
   Cpu,
   Edit3,
   Layers,
-  Lock,
   LogOut,
   Map as MapIcon,
   MapPin,
@@ -54,7 +53,9 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { ResponsiveModal } from '@/components/ui/ResponsiveModal';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/hooks/useAuth';
+import { resolveUserAvatarUrl, resolveUserDisplayName } from '@/lib/userAvatar';
 import {
   ALL_REGIONS_LABEL,
   INDONESIA_AGRICULTURE_REGIONS,
@@ -114,22 +115,22 @@ const SECTION_META: Record<
   users: {
     title: 'Pengguna & Peran',
     subtitle:
-      'Tetapkan hak akses akun Petani, Dinas / Badan Pertanian (PPL), dan Super Admin secara terisolasi.',
+      'Tetapkan hak akses akun Petani, Dinas / PPL, dan Super Admin secara terisolasi.',
   },
   models: {
     title: 'Registri Model AI',
     subtitle:
-      'Kelola versi model ONNX on-device, metrik evaluasi terukur, catatan rilis, dan aktivasi versi produksi.',
+      'Kelola versi model ONNX on-device, metrik evaluasi terukur, catatan rilis, dan aktivasi produksi.',
   },
   audit: {
-    title: 'Monitoring Pengguna, Audit & Keamanan',
+    title: 'Monitoring, Audit & Keamanan',
     subtitle:
-      'Pantau status online berbasis heartbeat, distribusi role/wilayah, log audit sistem, dan pusat keamanan RLS.',
+      'Pantau status online berbasis heartbeat, sebaran peran dan wilayah, log audit, serta keamanan RLS.',
   },
   settings: {
-    title: 'Profil & Pengaturan Super Admin',
+    title: 'Profil & Pengaturan',
     subtitle:
-      'Informasi profil akun Super Admin, tema tampilan portal, dan kontrol sesi autentikasi aktif.',
+      'Kelola informasi akun, tema tampilan portal, dan kontrol sesi autentikasi aktif.',
   },
 };
 
@@ -706,11 +707,7 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
             />
             <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#B8E986]/35 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#B8E986]">
-                  <ShieldCheck className="h-3 w-3 shrink-0" />
-                  <span>Portal Super Admin · Tata Kelola Nasional</span>
-                </div>
-                <h1 className="mt-2 font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
+                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
                   {meta.title}
                 </h1>
                 <p className="mt-1 max-w-2xl text-xs sm:text-sm text-white/80">
@@ -832,25 +829,6 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
 
             <div className="relative z-10 grid gap-5 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-8 space-y-3.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#B8E986]/35 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#B8E986] backdrop-blur-sm">
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#B8E986] opacity-75" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#B8E986]" />
-                    </span>
-                    <span>
-                      Pusat Komando Super Admin ·{' '}
-                      {bundle.mode === 'demo'
-                        ? 'Sandbox Demo'
-                        : 'Supabase RLS Realtime'}
-                    </span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/8 px-2.5 py-1 text-[11px] font-medium text-white/85">
-                    <Lock className="h-3 w-3 text-[#B8E986]" />
-                    <span>3 Portal Terisolasi</span>
-                  </span>
-                </div>
-
                 <div>
                   <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
                     Overview Tata Kelola Sistem
@@ -1263,17 +1241,13 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      leftIcon={<Plus className="h-3.5 w-3.5" />}
-                      onClick={() => setAddAgencyOpen(true)}
-                    >
-                      Tambah Unit
-                    </Button>
-                  </div>
+                  <Link
+                    to="/super-admin/users"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#174C38] hover:underline"
+                  >
+                    <span>Kelola Semua</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
 
                 {bundle.agencies.length === 0 ? (
@@ -1539,29 +1513,18 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
         <div className="space-y-5">
           {/* Regional Agencies Directory */}
           <Card className="p-5 space-y-3.5">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-[#174C38]" />
-                <div>
-                  <h2 className="font-display text-sm font-bold text-[#18231D]">
-                    Unit Dinas / Badan Pertanian per Wilayah (
-                    {bundle.agencies.length})
-                  </h2>
-                  <p className="text-[11px] text-[#5E6D64]">
-                    Saat email resmi Dinas mendaftar atau login, akun otomatis
-                    mendapat peran Dinas / PPL khusus wilayah kerjanya.
-                  </p>
-                </div>
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-[#174C38]" />
+              <div>
+                <h2 className="font-display text-sm font-bold text-[#18231D]">
+                  Unit Dinas / Badan Pertanian per Wilayah (
+                  {bundle.agencies.length})
+                </h2>
+                <p className="text-[11px] text-[#5E6D64]">
+                  Saat email resmi Dinas mendaftar atau login, akun otomatis
+                  mendapat peran Dinas / PPL khusus wilayah kerjanya.
+                </p>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={() => setAddAgencyOpen(true)}
-              >
-                Tambah Dinas
-              </Button>
             </div>
 
             {bundle.agencies.length === 0 ? (
@@ -1720,11 +1683,6 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                             {account.fullName}
                           </p>
                           <Badge tone={roleMeta.tone}>{roleMeta.label}</Badge>
-                          {account.role === 'admin' && (
-                            <Badge tone="neutral">
-                              Wilayah: {currentAssigned}
-                            </Badge>
-                          )}
                           {isSelf && <Badge tone="healthy">Akun Anda</Badge>}
                         </div>
                         <p className="mt-0.5 text-xs text-[#5E6D64]">
@@ -1941,15 +1899,16 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-5 space-y-4">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#174C38] text-[#B8E986]">
-                <User className="h-6 w-6" />
-              </div>
+              <UserAvatar
+                src={resolveUserAvatarUrl(user)}
+                name={resolveUserDisplayName(user, 'Super Admin PANENPULSE')}
+                className="h-12 w-12 rounded-2xl"
+                fallbackClassName="rounded-2xl bg-[#174C38] text-[#B8E986]"
+                fallbackIcon={<User className="h-6 w-6" />}
+              />
               <div className="min-w-0">
                 <h2 className="font-display text-base font-bold text-[#18231D] truncate">
-                  {typeof user?.user_metadata?.full_name === 'string' &&
-                  user.user_metadata.full_name.trim()
-                    ? user.user_metadata.full_name.trim()
-                    : 'Super Admin PANENPULSE'}
+                  {resolveUserDisplayName(user, 'Super Admin PANENPULSE')}
                 </h2>
                 <p className="text-xs text-[#5E6D64] truncate">
                   {user?.email ?? 'superadmin@panenpulse.id'}
@@ -1987,14 +1946,14 @@ export function SuperAdminPage({ section }: { section: SuperAdminSection }) {
                 navigate('/super-admin/login', { replace: true });
               }}
             >
-              Keluar dari Portal Super Admin
+              Keluar dari Sesi
             </Button>
           </Card>
 
           <Card className="p-5 space-y-4">
             <div>
               <h2 className="font-display text-base font-bold text-[#18231D]">
-                Tema Tampilan Portal Super Admin
+                Tema Tampilan Portal
               </h2>
               <p className="mt-0.5 text-xs text-[#5E6D64]">
                 Pilih tema terang atau gelap (Forest Obsidian) sesuai kenyamanan
