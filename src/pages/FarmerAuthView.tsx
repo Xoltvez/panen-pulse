@@ -26,6 +26,7 @@ import { Alert } from '@/components/ui/Alert';
 import { INDONESIA_AGRICULTURE_REGIONS } from '@/data/regions';
 import { useAuth } from '@/hooks/useAuth';
 import { isSupabaseConfigured, supabase } from '@/services/supabase';
+import { ensureFarmerProfile } from '@/services/profileService';
 import { recordAuthSecurityEvent } from '@/services/siteAnalyticsService';
 import {
   clearRememberedCredentials,
@@ -398,6 +399,11 @@ export function FarmerAuthView({ mode }: { mode: AuthMode }) {
         });
         if (error) throw error;
         if (data.session) {
+          await ensureFarmerProfile(
+            data.session.user.id,
+            fullName.trim(),
+            resolvedRegion
+          ).catch(() => {});
           navigate(redirectTarget, { replace: true });
           return;
         }

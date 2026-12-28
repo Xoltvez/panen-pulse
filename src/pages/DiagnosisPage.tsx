@@ -49,6 +49,11 @@ import { checkImageQuality } from '@/services/ai/preprocessing';
 import { saveDiagnosisRecord } from '@/services/diagnosisService';
 import { listFarms } from '@/services/farmService';
 import {
+  getUserProfile,
+  resolveUserAccountLocation,
+  USER_PROFILE_CHANGE_EVENT,
+} from '@/services/profileService';
+import {
   applyDiagnosisToFarmSlot,
   getPlantPlacement,
   getPlotGridMetrics,
@@ -115,6 +120,10 @@ export function DiagnosisPage() {
   const [result, setResult] = useState<InferenceResult | null>(null);
 
   const [farms, setFarms] = useState<Farm[]>([]);
+  const [accountLocation, setAccountLocation] = useState<string>(() =>
+    resolveUserAccountLocation(null, user)
+  );
+  const [accountReady, setAccountReady] = useState(false);
   const [selectedFarmId, setSelectedFarmId] = useState<string>(
     () => searchParams.get('farmId') ?? ''
   );
@@ -170,10 +179,43 @@ export function DiagnosisPage() {
   }, [user]);
 
   useEffect(() => {
-    if (!user || !isConfigured) return;
-    listFarms()
-      .then((data) => setFarms(data))
-      .catch(() => {});
+    if (!user || !isConfigured) {
+      setAccountLocation('');
+      setAccountReady(true);
+      return;
+    }
+    let active = true;
+    setAccountLocation((prev) => prev || resolveUserAccountLocation(null, user));
+
+    Promise.all([listFarms(), getUserProfile(user.id)])
+      .then(([data, profile]) => {
+        if (!active) return;
+        setFarms(data);
+        setAccountLocation(resolveUserAccountLocation(profile, user));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setAccountReady(true);
+      });
+
+    const handleProfileUpdate = () => {
+      getUserProfile(user.id)
+        .then((profile) => {
+          if (active) {
+            setAccountLocation(resolveUserAccountLocation(profile, user));
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener(USER_PROFILE_CHANGE_EVENT, handleProfileUpdate);
+
+    return () => {
+      active = false;
+      window.removeEventListener(
+        USER_PROFILE_CHANGE_EVENT,
+        handleProfileUpdate
+      );
+    };
   }, [user, isConfigured]);
 
   useEffect(() => {
@@ -191,11 +233,16 @@ export function DiagnosisPage() {
   }, [selectedFarmId]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !accountReady) return;
     let active = true;
     const activeFarm = farms.find((f) => f.id === selectedFarmId);
-    const request = activeFarm?.location
-      ? fetchBmkgWeatherForLocationName(activeFarm.location)
+    const targetLocation =
+      activeFarm?.location?.trim() ||
+      accountLocation.trim() ||
+      farms[0]?.location?.trim() ||
+      '';
+    const request = targetLocation
+      ? fetchBmkgWeatherForLocationName(targetLocation)
       : fetchBmkgWeatherForCurrentDeviceLocation();
 
     request
@@ -206,7 +253,7 @@ export function DiagnosisPage() {
     return () => {
       active = false;
     };
-  }, [user, farms, selectedFarmId]);
+  }, [user, farms, selectedFarmId, accountLocation, accountReady]);
 
   useEffect(() => {
     return () => {

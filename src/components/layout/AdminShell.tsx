@@ -426,55 +426,55 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </span>
             </div>
 
-            {/* Center: Global Module Search */}
-            <div className="relative w-full max-w-[220px] xl:max-w-[290px] min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7D8C84]" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setSearchQuery('');
-                  if (e.key === 'Enter' && searchMatches[0]) {
-                    navigate(searchMatches[0].to);
-                    setSearchQuery('');
-                  }
-                }}
-                placeholder="Cari modul, peta 3D, kurasi, laporan..."
-                aria-label="Pencarian modul admin"
-                className="h-9 w-full rounded-full border border-[#DDE4DC] bg-white pl-9 pr-3.5 text-xs text-[#18231D] placeholder:text-[#8B9690] focus:border-[#174C38] focus:outline-none"
-              />
-              {searchQuery.trim() && (
-                <div className="absolute left-0 right-0 top-11 z-40 rounded-2xl border border-[#DCE5DA] bg-white p-1.5 shadow-[0_14px_34px_rgba(16,44,32,0.14)]">
-                  {searchMatches.length === 0 ? (
-                    <p className="px-3 py-2.5 text-xs text-[#66766D]">
-                      Modul tidak ditemukan.
-                    </p>
-                  ) : (
-                    searchMatches.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <Link
-                          key={item.to}
-                          to={item.to}
-                          onClick={() => setSearchQuery('')}
-                          className="flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#18231D] hover:bg-[#EFF5F0] transition-colors"
-                        >
-                          <span className="flex items-center gap-2.5 min-w-0">
-                            <Icon className="h-3.5 w-3.5 shrink-0 text-[#174C38]" />
-                            <span className="truncate">{item.label}</span>
-                          </span>
-                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#8B9690]" />
-                        </Link>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Right: Region Selector, Role & Profile */}
+            {/* Right: Search + Region Selector + Role & Profile */}
             <div className="flex items-center gap-2.5 shrink-0">
+              {/* Global Module Search grouped cleanly in right utility cluster */}
+              <div className="relative w-[220px] xl:w-[280px]">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#66766D]" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSearchQuery('');
+                    if (e.key === 'Enter' && searchMatches[0]) {
+                      navigate(searchMatches[0].to);
+                      setSearchQuery('');
+                    }
+                  }}
+                  placeholder="Cari modul, peta 3D, kurasi..."
+                  aria-label="Pencarian modul admin"
+                  className="h-9 w-full rounded-full border border-[#DCE3DA] bg-[#F2F4EE] pl-9 pr-3.5 text-xs text-[#18231D] placeholder:text-[#7E8D84] transition-all hover:border-[#C5D2C3] focus:border-[#174C38] focus:bg-white focus:shadow-[0_0_0_3px_rgba(23,76,56,0.12)] focus:outline-none"
+                />
+                {searchQuery.trim() && (
+                  <div className="absolute right-0 top-11 z-40 w-[300px] rounded-2xl border border-[#DCE5DA] bg-white p-1.5 shadow-[0_14px_34px_rgba(16,44,32,0.14)]">
+                    {searchMatches.length === 0 ? (
+                      <p className="px-3 py-2.5 text-xs text-[#66766D]">
+                        Modul tidak ditemukan.
+                      </p>
+                    ) : (
+                      searchMatches.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <Link
+                            key={item.to}
+                            to={item.to}
+                            onClick={() => setSearchQuery('')}
+                            className="flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#18231D] hover:bg-[#EFF5F0] transition-colors"
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Icon className="h-3.5 w-3.5 shrink-0 text-[#174C38]" />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#8B9690]" />
+                          </Link>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* Region Pill (interactive switcher in Demo mode) */}
               <div className="relative">
                 <button

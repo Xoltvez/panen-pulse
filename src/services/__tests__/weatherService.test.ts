@@ -261,4 +261,11 @@ describe('weatherService', () => {
     expect(snap.locationName).toBe('Pontianak, Kalimantan Barat');
     expect(snap.current.source).toBe('Open-Meteo');
   });
+
+  it('does not hijack distinct registered regencies like Boyolali or Tabanan to neighboring BMKG cities', () => {
+    expect(resolveBmkgAdm4FromQuery('Boyolali, Jawa Tengah')).toBeNull();
+    expect(resolveBmkgAdm4FromQuery('Tabanan, Bali')).toBeNull();
+    expect(resolveBmkgAdm4FromQuery('Banyumas, Jawa Tengah')).toBe('33.02.24.1001');
+    expect(resolveBmkgAdm4FromQuery('Semarang, Jawa Tengah')).toBe('33.74.01.1001');
+  });
 });

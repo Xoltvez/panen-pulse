@@ -28,7 +28,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { listFarms } from '@/services/farmService';
 import {
   deleteWeatherRecord,
+  getUserProfile,
   listWeatherRecords,
+  resolveUserAccountLocation,
+  USER_PROFILE_CHANGE_EVENT,
 } from '@/services/profileService';
 import {
   assessEnvironmentalDiseaseRisk,
@@ -44,10 +47,14 @@ import type { Farm, WeatherRecord, WeatherSnapshot } from '@/types/domain';
 import { formatIndonesianDate } from '@/lib/utils';
 
 export function WeatherPage() {
-  const { user, isConfigured } = useAuth();
+  const { user, isConfigured, isLoading: authLoading } = useAuth();
   const [adm4Input, setAdm4Input] = useState(DEFAULT_BMKG_ADM4);
   const [locationQuery, setLocationQuery] = useState('');
   const [farms, setFarms] = useState<Farm[]>([]);
+  const [accountLocation, setAccountLocation] = useState<string>(() =>
+    resolveUserAccountLocation(null, user)
+  );
+  const [accountReady, setAccountReady] = useState(false);
   const [selectedFarmId, setSelectedFarmId] = useState<string>('');
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,11 +78,47 @@ export function WeatherPage() {
   }, [user, isConfigured, selectedFarmId]);
 
   useEffect(() => {
-    if (!user || !isConfigured) return;
-    listFarms()
-      .then((list) => setFarms(list))
-      .catch(() => {});
-  }, [user, isConfigured]);
+    if (authLoading) return;
+    if (!user || !isConfigured) {
+      setFarms([]);
+      setAccountLocation('');
+      setAccountReady(true);
+      return;
+    }
+
+    let active = true;
+    setAccountLocation((prev) => prev || resolveUserAccountLocation(null, user));
+
+    Promise.all([listFarms(), getUserProfile(user.id)])
+      .then(([list, profile]) => {
+        if (!active) return;
+        setFarms(list);
+        setAccountLocation(resolveUserAccountLocation(profile, user));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setAccountReady(true);
+      });
+
+    const handleProfileUpdate = () => {
+      getUserProfile(user.id)
+        .then((profile) => {
+          if (active) {
+            setAccountLocation(resolveUserAccountLocation(profile, user));
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener(USER_PROFILE_CHANGE_EVENT, handleProfileUpdate);
+
+    return () => {
+      active = false;
+      window.removeEventListener(
+        USER_PROFILE_CHANGE_EVENT,
+        handleProfileUpdate
+      );
+    };
+  }, [user, isConfigured, authLoading]);
 
   useEffect(() => {
     loadWeatherLogs();
@@ -123,9 +166,49 @@ export function WeatherPage() {
     }
   }, []);
 
+  const loadByLocationName = useCallback(
+    async (locationLabel: string, forceRefresh = false) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const res = await fetchBmkgWeatherForLocationName(locationLabel, {
+          forceRefresh,
+        });
+        setWeather(res);
+        const matched =
+          resolveBmkgAdm4FromQuery(locationLabel) ??
+          resolveBmkgAdm4FromQuery(res.locationName);
+        setAdm4Input(matched ?? '');
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : `Gagal memuat cuaca untuk wilayah ${locationLabel}.`
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    []
+  );
+
   useEffect(() => {
-    void loadByCurrentLocation(false);
-  }, [loadByCurrentLocation]);
+    if (authLoading || !accountReady) return;
+    const targetLocation =
+      accountLocation.trim() || farms[0]?.location?.trim() || '';
+    if (targetLocation) {
+      void loadByLocationName(targetLocation, false);
+    } else {
+      void loadByCurrentLocation(false);
+    }
+  }, [
+    authLoading,
+    accountReady,
+    accountLocation,
+    farms,
+    loadByLocationName,
+    loadByCurrentLocation,
+  ]);
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
@@ -140,26 +223,17 @@ export function WeatherPage() {
   const handleSelectFarm = (farmId: string) => {
     setSelectedFarmId(farmId);
     if (!farmId) {
-      void loadByCurrentLocation(false);
+      const targetLocation = accountLocation.trim();
+      if (targetLocation) {
+        void loadByLocationName(targetLocation, false);
+      } else {
+        void loadByCurrentLocation(false);
+      }
       return;
     }
     const targetFarm = farms.find((f) => f.id === farmId);
     if (!targetFarm) return;
-    setIsLoading(true);
-    setError(null);
-    fetchBmkgWeatherForLocationName(targetFarm.location)
-      .then((res) => {
-        setWeather(res);
-        setAdm4Input(resolveBmkgAdm4FromQuery(targetFarm.location) ?? '');
-      })
-      .catch((err) =>
-        setError(
-          err instanceof Error
-            ? err.message
-            : `Gagal memuat cuaca untuk wilayah ${targetFarm.location}.`
-        )
-      )
-      .finally(() => setIsLoading(false));
+    void loadByLocationName(targetFarm.location, false);
   };
 
   const handleSearchLocation = () => {
@@ -291,7 +365,12 @@ export function WeatherPage() {
                 value={selectedFarmId}
                 onChange={handleSelectFarm}
                 options={[
-                  { value: '', label: 'Lokasi GPS Saat Ini' },
+                  {
+                    value: '',
+                    label: accountLocation.trim()
+                      ? `Lokasi Akun (${accountLocation.trim()})`
+                      : 'Lokasi GPS Saat Ini',
+                  },
                   ...farms.map((f) => ({
                     value: f.id,
                     label: `Kebun: ${f.name} (${f.location})`,

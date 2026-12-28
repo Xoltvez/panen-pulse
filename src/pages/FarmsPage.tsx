@@ -38,6 +38,10 @@ import {
   updateFarm,
 } from '@/services/farmService';
 import {
+  getUserProfile,
+  resolveUserAccountLocation,
+} from '@/services/profileService';
+import {
   loadFarmPlotLayout,
   parseFarmSlotFromNotes,
   saveFarmPlotLayout,
@@ -78,6 +82,9 @@ export function FarmsPage() {
   }, [requestedSlotParam]);
 
   const [farms, setFarms] = useState<Farm[]>(() => getCachedFarms() ?? []);
+  const [accountLocation, setAccountLocation] = useState<string>(() =>
+    resolveUserAccountLocation(null, user)
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedFarmId, setSelectedFarmId] = useState<string | null>(null);
@@ -116,6 +123,21 @@ export function FarmsPage() {
   useEffect(() => {
     fetchFarms();
   }, [fetchFarms]);
+
+  useEffect(() => {
+    if (!user || !isConfigured) return;
+    let active = true;
+    getUserProfile(user.id)
+      .then((profile) => {
+        if (active) {
+          setAccountLocation(resolveUserAccountLocation(profile, user));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user, isConfigured]);
 
   const selectedFarm = useMemo(
     () =>
@@ -177,7 +199,7 @@ export function FarmsPage() {
   const openCreateModal = () => {
     setEditingFarm(null);
     setName('');
-    setLocation('');
+    setLocation(accountLocation);
     setNotes('');
     setFormError(null);
     setModalOpen(true);

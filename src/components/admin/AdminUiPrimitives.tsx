@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
@@ -154,17 +154,19 @@ export function DiseaseBadge({
   className?: string;
 }) {
   const meta = DISEASE_SEMANTIC_META[diseaseClass];
+  const badgeStyle = {
+    '--badge-bg': meta.softBg,
+    '--badge-border': meta.border,
+    '--badge-text': meta.text,
+    '--badge-dot': meta.color,
+  } as CSSProperties;
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+        'pp-disease-badge inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
         className
       )}
-      style={{
-        backgroundColor: meta.softBg,
-        borderColor: meta.border,
-        color: meta.text,
-      }}
+      style={badgeStyle}
     >
       <span
         className="h-1.5 w-1.5 shrink-0 rounded-full"

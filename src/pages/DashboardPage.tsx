@@ -42,7 +42,11 @@ import {
 } from "@/services/weatherService";
 import { getCachedDiagnoses, listDiagnoses } from "@/services/diagnosisService";
 import { getCachedFarms, listFarms } from "@/services/farmService";
-import { getUserProfile } from "@/services/profileService";
+import {
+  getUserProfile,
+  resolveUserAccountLocation,
+  USER_PROFILE_CHANGE_EVENT,
+} from "@/services/profileService";
 import {
   listActiveBroadcastAlerts,
   subscribeBroadcastRealtime,
@@ -95,7 +99,9 @@ export function DashboardPage() {
   const [diagnoses, setDiagnoses] = useState<DiagnosisRecord[]>(
     () => getCachedDiagnoses(100) ?? [],
   );
-  const [profileLocation, setProfileLocation] = useState<string>("");
+  const [profileLocation, setProfileLocation] = useState<string>(() =>
+    resolveUserAccountLocation(null, user)
+  );
   const [accountReady, setAccountReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [broadcasts, setBroadcasts] = useState<AdminBroadcastAlert[]>([]);
@@ -141,12 +147,14 @@ export function DashboardPage() {
 
     let active = true;
     setLoadError(false);
+    setProfileLocation((prev) => prev || resolveUserAccountLocation(null, user));
+
     Promise.all([listFarms(), listDiagnoses(100), getUserProfile(user.id)])
       .then(([farmList, diagList, profile]) => {
         if (!active) return;
         setFarms(farmList);
         setDiagnoses(diagList);
-        setProfileLocation(profile?.defaultLocation ?? "");
+        setProfileLocation(resolveUserAccountLocation(profile, user));
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -155,8 +163,23 @@ export function DashboardPage() {
         if (active) setAccountReady(true);
       });
 
+    const handleProfileUpdate = () => {
+      getUserProfile(user.id)
+        .then((profile) => {
+          if (active) {
+            setProfileLocation(resolveUserAccountLocation(profile, user));
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener(USER_PROFILE_CHANGE_EVENT, handleProfileUpdate);
+
     return () => {
       active = false;
+      window.removeEventListener(
+        USER_PROFILE_CHANGE_EVENT,
+        handleProfileUpdate,
+      );
     };
   }, [user, isConfigured, authLoading]);
 
@@ -164,15 +187,15 @@ export function DashboardPage() {
     if (authLoading || !accountReady) return;
 
     let active = true;
-    const selectedFarm = farms.find((f) => f.id === selectedFarmId);
-    const normalizedProfileLoc =
-      profileLocation.trim().toLowerCase() === "lembang, jawa barat"
-        ? ""
-        : profileLocation.trim();
+    const selectedFarm =
+      selectedFarmId !== "all"
+        ? farms.find((f) => f.id === selectedFarmId)
+        : undefined;
+    const accountLocation = profileLocation.trim();
     const targetLocation =
-      selectedFarm?.location ||
-      farms[0]?.location ||
-      normalizedProfileLoc ||
+      selectedFarm?.location?.trim() ||
+      accountLocation ||
+      farms[0]?.location?.trim() ||
       "";
 
     setWeatherLoading(true);

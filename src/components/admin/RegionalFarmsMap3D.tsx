@@ -630,9 +630,31 @@ export function RegionalFarmsMap3D({
     'all' | AdminFarmDirectoryItem['riskLevel']
   >('all');
   const [analysisPanelOpen, setAnalysisPanelOpen] = useState(true);
+  const layerMenuRef = useRef<HTMLDivElement | null>(null);
   const [detailModalFarm, setDetailModalFarm] =
     useState<FarmWithCoords | null>(null);
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!layerMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        layerMenuRef.current &&
+        !layerMenuRef.current.contains(event.target as Node)
+      ) {
+        setLayerMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setLayerMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [layerMenuOpen]);
 
   const regionCenter = useMemo(
     () =>
@@ -1420,8 +1442,8 @@ export function RegionalFarmsMap3D({
           </div>
         )}
 
-        {/* TOP BAR HUD: Search (center-left) + 2D|3D Pill, Layer Switcher, Orbit, Reset, Fullscreen (right) */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2 sm:inset-x-4 sm:top-4">
+        {/* TOP BAR HUD: Search (center-left) + Layer Switcher, Analysis Toggle, Fullscreen (right) */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex flex-wrap items-center justify-between gap-2 sm:inset-x-4 sm:top-4">
           {/* Left: Region Satellite Pill + Search */}
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
             <button
@@ -1454,7 +1476,7 @@ export function RegionalFarmsMap3D({
           {/* Right: Layer Switcher + Analysis Toggle + Fullscreen */}
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
             {/* Layer Selector */}
-            <div className="relative">
+            <div ref={layerMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setLayerMenuOpen((p) => !p)}
@@ -1476,11 +1498,26 @@ export function RegionalFarmsMap3D({
               </button>
 
               {layerMenuOpen && (
-                <div className="absolute right-0 top-11 z-40 w-60 rounded-2xl border border-white/15 bg-[#0B1F18]/94 p-3.5 text-white shadow-[0_20px_48px_rgba(0,0,0,0.5)] backdrop-blur-xl space-y-3">
+                <div
+                  className={cn(
+                    'absolute top-11 z-40 w-60 rounded-2xl border border-white/15 bg-[#0B1F18]/94 p-3.5 text-white shadow-[0_20px_48px_rgba(0,0,0,0.5)] backdrop-blur-xl space-y-3',
+                    analysisPanelOpen ? 'right-0 xl:right-[132px]' : 'right-0'
+                  )}
+                >
                   <div>
-                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200/70">
-                      Citra Peta 3D
-                    </p>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/70">
+                        Citra Peta 3D
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setLayerMenuOpen(false)}
+                        aria-label="Tutup menu citra peta"
+                        className="rounded-md p-0.5 text-emerald-200/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                     <div className="grid grid-cols-3 gap-1">
                       {(
                         [
@@ -1659,7 +1696,12 @@ export function RegionalFarmsMap3D({
 
         {/* RIGHT FLOATING CRYSTAL DARK-GLASS "ANALISIS WILAYAH" PANEL (Design #3 Signature Panel) */}
         {analysisPanelOpen && (
-          <div className="hidden lg:flex absolute right-4 top-16 bottom-12 z-20 w-[256px] flex-col rounded-[22px] border border-white/18 bg-[#0A1B17]/58 bg-gradient-to-b from-white/[0.08] to-transparent p-4 text-white shadow-[0_24px_56px_rgba(0,0,0,0.48)] backdrop-blur-2xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            className={cn(
+              'absolute right-4 top-16 bottom-12 z-20 w-[256px] flex-col rounded-[22px] border border-white/18 bg-[#0A1B17]/58 bg-gradient-to-b from-white/[0.08] to-transparent p-4 text-white shadow-[0_24px_56px_rgba(0,0,0,0.48)] backdrop-blur-2xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+              layerMenuOpen ? 'hidden xl:flex' : 'hidden lg:flex'
+            )}
+          >
             <div className="flex items-center justify-between">
               <p className="font-display text-sm font-bold tracking-tight text-white">
                 {isNational ? 'Analisis Nasional' : 'Analisis Wilayah'}
@@ -2007,7 +2049,11 @@ export function RegionalFarmsMap3D({
         <div
           className={cn(
             'absolute bottom-10 z-20 flex flex-col overflow-hidden rounded-2xl border border-white/16 bg-[#0A1C15]/82 text-white shadow-[0_12px_30px_rgba(0,0,0,0.42)] backdrop-blur-xl transition-all',
-            analysisPanelOpen ? 'right-3 lg:right-[280px]' : 'right-3 sm:right-4'
+            analysisPanelOpen
+              ? layerMenuOpen
+                ? 'right-3 xl:right-[280px]'
+                : 'right-3 lg:right-[280px]'
+              : 'right-3 sm:right-4'
           )}
         >
           <button

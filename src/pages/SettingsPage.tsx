@@ -35,7 +35,11 @@ import { Badge } from '@/components/ui/Badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/services/supabase';
-import { getUserProfile, upsertUserProfile } from '@/services/profileService';
+import {
+  getUserProfile,
+  resolveUserAccountLocation,
+  upsertUserProfile,
+} from '@/services/profileService';
 import { listDiagnoses } from '@/services/diagnosisService';
 import {
   clearDeviceCoordsCache,
@@ -216,15 +220,12 @@ export function SettingsPage() {
 
   useEffect(() => {
     if (!user || !isConfigured) return;
+    setDefaultLocation((prev) => prev || resolveUserAccountLocation(null, user));
     getUserProfile(user.id)
       .then((profile) => {
         if (profile) {
           setFullName(profile.fullName);
-          setDefaultLocation(
-            profile.defaultLocation.trim().toLowerCase() === 'lembang, jawa barat'
-              ? ''
-              : profile.defaultLocation
-          );
+          setDefaultLocation(resolveUserAccountLocation(profile, user));
         }
       })
       .catch(() => {

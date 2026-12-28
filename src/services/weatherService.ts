@@ -284,7 +284,7 @@ export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
     adm4: '33.72.01.1001',
     label: 'Pajang, Laweyan, Kota Surakarta',
     shortLabel: 'Solo',
-    keywords: ['solo', 'surakarta', 'laweyan', 'boyolali', 'sukoharjo'],
+    keywords: ['solo', 'surakarta', 'laweyan'],
     lat: -7.5671,
     lon: 110.7863,
   },
@@ -292,7 +292,7 @@ export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
     adm4: '33.08.16.2001',
     label: 'Pakis, Pakis, Magelang',
     shortLabel: 'Magelang',
-    keywords: ['magelang', 'pakis', 'kopeng', 'salatiga'],
+    keywords: ['magelang', 'pakis', 'kopeng'],
     lat: -7.4506,
     lon: 110.3422,
   },
@@ -300,7 +300,7 @@ export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
     adm4: '33.07.12.2001',
     label: 'Lengkong, Garung, Wonosobo',
     shortLabel: 'Wonosobo',
-    keywords: ['wonosobo', 'dieng', 'garung', 'banjarnegara'],
+    keywords: ['wonosobo', 'dieng', 'garung'],
     lat: -7.3073,
     lon: 109.9645,
   },
@@ -308,7 +308,7 @@ export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
     adm4: '35.78.01.1001',
     label: 'Karang Pilang, Kota Surabaya',
     shortLabel: 'Surabaya',
-    keywords: ['surabaya', 'sidoarjo', 'gresik'],
+    keywords: ['surabaya'],
     lat: -7.3406,
     lon: 112.6899,
   },
@@ -316,7 +316,7 @@ export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
     adm4: '51.71.01.1001',
     label: 'Serangan, Denpasar Selatan, Bali',
     shortLabel: 'Denpasar',
-    keywords: ['denpasar', 'bali', 'badung', 'tabanan', 'bedugul'],
+    keywords: ['denpasar', 'serangan'],
     lat: -8.7363,
     lon: 115.2321,
   },
@@ -324,7 +324,7 @@ export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
     adm4: '73.71.01.1001',
     label: 'Bontorannu, Mariso, Kota Makassar',
     shortLabel: 'Makassar',
-    keywords: ['makassar', 'gowa', 'malino', 'sulawesi selatan'],
+    keywords: ['makassar'],
     lat: -5.1622,
     lon: 119.4043,
   },
@@ -332,7 +332,7 @@ export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
     adm4: '12.71.01.1001',
     label: 'Pasar Baru, Medan Kota, Kota Medan',
     shortLabel: 'Medan',
-    keywords: ['medan', 'deli serdang', 'binjai'],
+    keywords: ['medan'],
     lat: 3.584,
     lon: 98.6847,
   },
@@ -340,7 +340,7 @@ export const BMKG_PRESET_REGIONS: BmkgPresetRegion[] = [
     adm4: '16.71.01.1001',
     label: '35 Ilir, Ilir Barat II, Kota Palembang',
     shortLabel: 'Palembang',
-    keywords: ['palembang', 'sumatera selatan'],
+    keywords: ['palembang'],
     lat: -3.008,
     lon: 104.7436,
   },
@@ -782,6 +782,26 @@ export async function fetchBmkgWeatherForLocationName(
  * - Uses exact GPS coordinates + reverse-geocoded city via Open-Meteo for any other region,
  *   never snapping the user ~100 km away to an unrelated city.
  */
+async function detectApproximateIpLocation(): Promise<string | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(
+      'https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=id',
+      { signal: controller.signal }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as BigDataCloudReverseResponse;
+    const area = data.city || data.locality;
+    const parts = [area, data.principalSubdivision].filter(Boolean);
+    return parts.length > 0 ? parts.join(', ') : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export async function fetchBmkgWeatherForCurrentDeviceLocation(options?: {
   forceRefresh?: boolean;
 }): Promise<WeatherSnapshot> {
@@ -816,8 +836,20 @@ export async function fetchBmkgWeatherForCurrentDeviceLocation(options?: {
     );
   }
 
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+  const resolveWithoutGps = async (): Promise<WeatherSnapshot> => {
+    const ipLocation = await detectApproximateIpLocation();
+    if (ipLocation) {
+      try {
+        return await fetchBmkgWeatherForLocationName(ipLocation, options);
+      } catch {
+        // Fall through to default BMKG station
+      }
+    }
     return fetchBmkgWeather(DEFAULT_BMKG_ADM4, options);
+  };
+
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return resolveWithoutGps();
   }
 
   const coords = await new Promise<{ lat: number; lon: number } | null>(
@@ -835,7 +867,7 @@ export async function fetchBmkgWeatherForCurrentDeviceLocation(options?: {
   );
 
   if (!coords) {
-    return fetchBmkgWeather(DEFAULT_BMKG_ADM4, options);
+    return resolveWithoutGps();
   }
 
   return resolveForCoords(coords.lat, coords.lon);

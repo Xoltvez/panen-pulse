@@ -4,6 +4,7 @@ import {
   fetchWithCache,
   getCachedData,
   invalidateCacheByPrefix,
+  setCachedData,
 } from '@/lib/dataCache';
 import {
   deleteDemoWeatherRecord,
@@ -19,6 +20,32 @@ import type {
   WeatherRecord,
   WeatherSnapshot,
 } from '@/types/domain';
+
+export const USER_PROFILE_CHANGE_EVENT = 'panenpulse:user-profile-changed';
+
+function notifyUserProfileChanged(profile: UserProfile | null): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent<UserProfile | null>(USER_PROFILE_CHANGE_EVENT, {
+      detail: profile,
+    })
+  );
+}
+
+/**
+ * Resolves the user's authoritative registered/configured location,
+ * prioritizing farmer_profiles.default_location with immediate fallback
+ * to auth user_metadata.default_location (preventing first-login race conditions).
+ */
+export function resolveUserAccountLocation(
+  profile: UserProfile | null | undefined,
+  user: { user_metadata?: Record<string, unknown> } | null | undefined
+): string {
+  const fromProfile = profile?.defaultLocation?.trim() ?? '';
+  if (fromProfile) return fromProfile;
+  const metaRaw = user?.user_metadata?.default_location;
+  return typeof metaRaw === 'string' ? metaRaw.trim() : '';
+}
 
 interface ProfileRow {
   id: string;
@@ -61,32 +88,34 @@ export async function getUserProfile(
 ): Promise<UserProfile | null> {
   if (isDemoModeActive()) return getDemoProfile();
   if (!supabase) return null;
-  return fetchWithCache<UserProfile | null>(
-    `profile:${userId}`,
-    async () => {
-      if (!supabase) return null;
-      const { data, error } = await supabase
-        .from('farmer_profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
 
-      if (error) throw new Error(error.message);
-      if (!data) return null;
+  const cacheKey = `profile:${userId}`;
+  if (!options?.force) {
+    const cached = getCachedData<UserProfile>(cacheKey);
+    if (cached !== undefined) return cached;
+  }
 
-      const row = data as ProfileRow;
-      return {
-        id: row.id,
-        fullName: row.full_name ?? '',
-        defaultLocation: row.default_location ?? '',
-        role: normalizeUserRole(row.role),
-        assignedRegion: row.assigned_region ?? null,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-      };
-    },
-    { ttlMs: DATA_CACHE_TTL_MS, force: options?.force }
-  );
+  const { data, error } = await supabase
+    .from('farmer_profiles')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  const row = data as ProfileRow;
+  const profile: UserProfile = {
+    id: row.id,
+    fullName: row.full_name ?? '',
+    defaultLocation: row.default_location ?? '',
+    role: normalizeUserRole(row.role),
+    assignedRegion: row.assigned_region ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+  setCachedData(cacheKey, profile, DATA_CACHE_TTL_MS);
+  return profile;
 }
 
 /**
@@ -111,15 +140,26 @@ export async function ensureFarmerProfile(
     // Silent fallback when RPC is not yet migrated
   }
 
+  const trimmedFallbackLoc = fallbackLocation?.trim() ?? '';
   const existing = await getUserProfile(userId, { force: true });
   if (existing) {
-    if (!existing.defaultLocation && fallbackLocation?.trim()) {
+    const existingLoc = existing.defaultLocation.trim();
+    const shouldHydrateRegisteredLocation =
+      Boolean(trimmedFallbackLoc) &&
+      (!existingLoc ||
+        (existingLoc.toLowerCase() === 'lembang, jawa barat' &&
+          trimmedFallbackLoc.toLowerCase() !== 'lembang, jawa barat'));
+
+    if (shouldHydrateRegisteredLocation) {
       await supabase
         .from('farmer_profiles')
-        .update({ default_location: fallbackLocation.trim() })
+        .update({ default_location: trimmedFallbackLoc })
         .eq('id', userId)
         .then(() => {}, () => {});
-      return { ...existing, defaultLocation: fallbackLocation.trim() };
+      const updated = { ...existing, defaultLocation: trimmedFallbackLoc };
+      setCachedData(`profile:${userId}`, updated, DATA_CACHE_TTL_MS);
+      notifyUserProfileChanged(updated);
+      return updated;
     }
     return existing;
   }
@@ -130,7 +170,7 @@ export async function ensureFarmerProfile(
       {
         id: userId,
         full_name: fallbackFullName?.trim() || null,
-        default_location: fallbackLocation?.trim() || 'Lembang, Jawa Barat',
+        default_location: trimmedFallbackLoc,
       },
       { onConflict: 'id', ignoreDuplicates: true }
     )
@@ -139,7 +179,7 @@ export async function ensureFarmerProfile(
 
   if (error || !data) return null;
   const row = data as ProfileRow;
-  return {
+  const created: UserProfile = {
     id: row.id,
     fullName: row.full_name ?? '',
     defaultLocation: row.default_location ?? '',
@@ -148,6 +188,9 @@ export async function ensureFarmerProfile(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+  setCachedData(`profile:${userId}`, created, DATA_CACHE_TTL_MS);
+  notifyUserProfileChanged(created);
+  return created;
 }
 
 export async function upsertUserProfile(
@@ -156,30 +199,51 @@ export async function upsertUserProfile(
 ): Promise<UserProfile> {
   if (isDemoModeActive()) {
     invalidateCacheByPrefix(`profile:${userId}`);
-    return upsertDemoProfile(input);
+    const demoUpdated = upsertDemoProfile(input);
+    notifyUserProfileChanged(demoUpdated);
+    return demoUpdated;
   }
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
+
+  const trimmedName = input.fullName.trim();
+  const trimmedLoc = input.defaultLocation.trim();
 
   const { data, error } = await supabase
     .from('farmer_profiles')
     .upsert({
       id: userId,
-      full_name: input.fullName.trim(),
-      default_location: input.defaultLocation.trim(),
+      full_name: trimmedName,
+      default_location: trimmedLoc,
     })
     .select()
     .single();
 
   if (error) throw new Error(error.message);
+
+  // Keep auth user_metadata aligned so future logins never revert to an old location
+  await supabase.auth
+    .updateUser({
+      data: {
+        full_name: trimmedName,
+        default_location: trimmedLoc,
+      },
+    })
+    .catch(() => {});
+
   invalidateCacheByPrefix(`profile:${userId}`);
   const row = data as ProfileRow;
-  return {
+  const saved: UserProfile = {
     id: row.id,
     fullName: row.full_name ?? '',
     defaultLocation: row.default_location ?? '',
+    role: normalizeUserRole(row.role),
+    assignedRegion: row.assigned_region ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+  setCachedData(`profile:${userId}`, saved, DATA_CACHE_TTL_MS);
+  notifyUserProfileChanged(saved);
+  return saved;
 }
 
 export async function saveWeatherRecord(
