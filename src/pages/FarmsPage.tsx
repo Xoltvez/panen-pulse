@@ -454,7 +454,7 @@ export function FarmsPage() {
                             {summary.fruitingOrReady > 0
                               ? `${summary.fruitingOrReady} berbuah`
                               : summary.nextFruitDays !== null
-                                ? `Buah ~${summary.nextFruitDays} hr`
+                                ? `Buah ${summary.nextFruitDays} hr`
                                 : 'Bibit awal'}
                           </span>
                         )}

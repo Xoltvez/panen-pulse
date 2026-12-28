@@ -595,7 +595,7 @@ export function PlantsPage() {
                           <span className="font-semibold text-[#174C38] tabular-nums">
                             {item.isHarvestReady
                               ? 'Siap dipanen!'
-                              : `~${item.daysToHarvest} hr (${formatShortIdDate(item.harvestDate)})`}
+                              : `${item.daysToHarvest} hr (${formatShortIdDate(item.harvestDate)})`}
                           </span>
                         </div>
                       </div>
@@ -711,7 +711,7 @@ export function PlantsPage() {
                 className="w-full"
                 options={TOMATO_VARIETY_LIST.map((v) => ({
                   value: v.id,
-                  label: `${v.name} (Panen ~${v.harvestDays} HST)`,
+                  label: `${v.name} (Panen ${v.harvestDays} HST)`,
                 }))}
                 triggerClassName="h-10 w-full rounded-xl border border-[#DCE3D9] bg-[#F7F9F6] px-3 text-xs font-semibold text-[#18231D]"
               />

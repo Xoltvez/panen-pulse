@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  ArrowUpRight,
   MapPin,
   ChevronRight,
   ArrowRight,
@@ -56,6 +55,20 @@ import type {
 } from "@/types/domain";
 import { formatIndonesianDate } from "@/lib/utils";
 import "./dashboard.css";
+const GARDEN_MODE_OPTIONS: ReadonlyArray<{
+  id: GardenDemoMode;
+  label: string;
+  Icon: typeof Clock;
+}> = [
+  { id: "auto", label: "Auto", Icon: Clock },
+  { id: "pagi", label: "Pagi", Icon: Sunrise },
+  { id: "siang", label: "Siang", Icon: Sun },
+  { id: "sore", label: "Sore", Icon: Sunset },
+  { id: "malam", label: "Malam", Icon: Moon },
+  { id: "hujan", label: "Hujan", Icon: CloudRain },
+  { id: "petir", label: "Petir", Icon: CloudLightning },
+];
+
 export function DashboardPage() {
   const { user, isConfigured, isLoading: authLoading, isDemo } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -105,7 +118,7 @@ export function DashboardPage() {
         .then((items) => {
           if (active) setBroadcasts(items);
         })
-        .catch(() => {});
+        .catch(() => { });
     };
     loadAlerts();
     const unsub = subscribeBroadcastRealtime(loadAlerts);
@@ -216,10 +229,10 @@ export function DashboardPage() {
 
   const risk = weather
     ? assessEnvironmentalDiseaseRisk(
-        weather.current.temperatureC,
-        weather.current.relativeHumidity,
-        weather.current.precipitationMm,
-      )
+      weather.current.temperatureC,
+      weather.current.relativeHumidity,
+      weather.current.precipitationMm,
+    )
     : null;
 
   const [period, setPeriod] = useState(7);
@@ -249,14 +262,6 @@ export function DashboardPage() {
   const hasChartData = days.some((d) => d.healthy + d.suspected > 0);
   return (
     <div className="farmer-dashboard" ref={containerRef}>
-      {isDemo && (
-        <div className="dashboard-demo">
-          Akun demo <span>Denah dan catatan tersimpan di browser ini.</span>
-          <Link to="/register">
-            Buat akun <ArrowUpRight size={12} />
-          </Link>
-        </div>
-      )}
       {loadError && (
         <p className="dashboard-data-error" role="status">
           Data akun belum berhasil dimuat. Ringkasan mungkin belum lengkap. Muat
@@ -340,42 +345,33 @@ export function DashboardPage() {
               <Link className="dashboard-primary" to="/diagnosis">
                 Mulai Diagnosis <ArrowRight size={18} />
               </Link>
-              <div
-                className="dashboard-demo-modes"
-                role="group"
-                aria-label="Mode suasana kebun"
-              >
-                {(
-                  [
-                    { id: "auto", label: "Auto", Icon: Clock },
-                    { id: "pagi", label: "Pagi", Icon: Sunrise },
-                    { id: "siang", label: "Siang", Icon: Sun },
-                    { id: "sore", label: "Sore", Icon: Sunset },
-                    { id: "malam", label: "Malam", Icon: Moon },
-                    { id: "hujan", label: "Hujan", Icon: CloudRain },
-                    { id: "petir", label: "Petir", Icon: CloudLightning },
-                  ] as const
-                ).map(({ id, label, Icon }) => {
-                  const isActive = gardenDemoMode === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setGardenDemoMode(id)}
-                      aria-pressed={isActive}
-                      title={
-                        id === "auto"
-                          ? "Otomatis mengikuti waktu lokal & cuaca BMKG"
-                          : `Mode demo: ${label}`
-                      }
-                      className={`dashboard-demo-pill${isActive ? " is-active" : ""}${id === "petir" ? " is-storm" : ""}`}
-                    >
-                      <Icon size={12.5} aria-hidden="true" />
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {(() => {
+                const activeMode =
+                  GARDEN_MODE_OPTIONS.find((m) => m.id === gardenDemoMode) ??
+                  GARDEN_MODE_OPTIONS[0]!;
+                const ActiveIcon = activeMode.Icon;
+                return (
+                  <SelectDropdown
+                    ariaLabel="Mode suasana kebun"
+                    value={gardenDemoMode}
+                    onChange={(val) =>
+                      setGardenDemoMode(val as GardenDemoMode)
+                    }
+                    leftIcon={
+                      <ActiveIcon
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    }
+                    options={GARDEN_MODE_OPTIONS.map((m) => ({
+                      value: m.id,
+                      label: m.label,
+                    }))}
+                    triggerClassName="dashboard-scene-select"
+                    menuClassName="min-w-[144px]"
+                  />
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -448,23 +444,23 @@ export function DashboardPage() {
       </section>
       <div className="dashboard-scope">
         {farms.length > 0 && (
-          <label>
-            <MapPin size={13} />
-            <select
-              aria-label="Pilih kebun"
-              value={selectedFarmId}
-              onChange={(e) => setSelectedFarmId(e.target.value)}
-            >
-              <option value="all">Semua kebun</option>
-              {farms.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectDropdown
+            ariaLabel="Pilih kebun"
+            value={selectedFarmId}
+            onChange={setSelectedFarmId}
+            leftIcon={<MapPin className="h-3.5 w-3.5 text-[#1D9A5C]" />}
+            options={[
+              { value: "all", label: "Semua kebun" },
+              ...farms.map((f) => ({
+                value: f.id,
+                label: f.name,
+              })),
+            ]}
+            triggerClassName="h-9 max-w-[260px] rounded-full border border-[#DCE5DA] bg-white px-3.5 text-xs font-semibold text-[#173F2D] shadow-[0_2px_6px_rgba(20,38,28,0.04)] hover:border-[#B6C8B4]"
+            menuClassName="min-w-[220px]"
+          />
         )}
-        <span>Ringkasan pemeriksaan tersimpan</span>
+        <span className="hidden sm:inline">Ringkasan pemeriksaan tersimpan</span>
       </div>
       <div className="dashboard-stat-grid" data-tour="dashboard-metrics">
         {(
@@ -524,8 +520,8 @@ export function DashboardPage() {
                   style={{
                     width: risk
                       ? { rendah: "28%", sedang: "60%", tinggi: "92%" }[
-                          risk.level
-                        ] || "0%"
+                      risk.level
+                      ] || "0%"
                       : "0%",
                   }}
                 />
@@ -645,8 +641,8 @@ export function DashboardPage() {
                     {r.isUncertain
                       ? "Perlu diperiksa ulang"
                       : DISEASE_GUIDES[r.predictedClass].indonesianName.split(
-                          " (",
-                        )[0]}
+                        " (",
+                      )[0]}
                   </h3>
                   <time dateTime={r.createdAt}>
                     {formatIndonesianDate(r.createdAt)}

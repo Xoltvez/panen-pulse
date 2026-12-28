@@ -674,7 +674,7 @@ export function InsightsPage() {
                     ? `${portfolio.readyNowCount} siap petik · ${portfolio.harvestWithin30Days} panen ≤ 30 hr`
                     : portfolio.nearestHarvestDays !== null &&
                         portfolio.nearestHarvestDate
-                      ? `Panen terdekat ~${portfolio.nearestHarvestDays} hr (${formatShortIdDate(portfolio.nearestHarvestDate)})`
+                      ? `Panen terdekat ${portfolio.nearestHarvestDays} hr (${formatShortIdDate(portfolio.nearestHarvestDate)})`
                       : 'Belum ada pohon tertanam'}
                 </p>
               </div>
@@ -883,7 +883,7 @@ export function InsightsPage() {
                               ? `${item.readyNowCount} pohon siap panen sekarang`
                               : item.nearestHarvestDays !== null &&
                                   item.nearestHarvestDate
-                                ? `Panen terdekat ~${item.nearestHarvestDays} hr (${formatShortIdDate(item.nearestHarvestDate)})`
+                                ? `Panen terdekat ${item.nearestHarvestDays} hr (${formatShortIdDate(item.nearestHarvestDate)})`
                                 : 'Belum ada jadwal panen'}
                           </span>
                           {item.dominantDisease && (

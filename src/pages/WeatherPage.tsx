@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  RefreshCw,
   MapPin,
   Search,
-  Save,
   Trash2,
 } from 'lucide-react';
 import {
@@ -31,7 +29,6 @@ import { listFarms } from '@/services/farmService';
 import {
   deleteWeatherRecord,
   listWeatherRecords,
-  saveWeatherRecord,
 } from '@/services/profileService';
 import {
   assessEnvironmentalDiseaseRisk,
@@ -41,7 +38,6 @@ import {
   fetchBmkgWeather,
   fetchBmkgWeatherForCurrentDeviceLocation,
   fetchBmkgWeatherForLocationName,
-  fetchOpenMeteoWeather,
   resolveBmkgAdm4FromQuery,
 } from '@/services/weatherService';
 import type { Farm, WeatherRecord, WeatherSnapshot } from '@/types/domain';
@@ -58,8 +54,6 @@ export function WeatherPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [savedLogs, setSavedLogs] = useState<WeatherRecord[]>([]);
-  const [isSavingLog, setIsSavingLog] = useState(false);
-  const [logMessage, setLogMessage] = useState<string | null>(null);
   const [logToDelete, setLogToDelete] = useState<WeatherRecord | null>(null);
   const [isDeletingLog, setIsDeletingLog] = useState(false);
 
@@ -143,35 +137,8 @@ export function WeatherPage() {
     void loadByCurrentLocation(true);
   };
 
-  const handleRefresh = () => {
-    if (adm4Input) {
-      void loadBmkg(adm4Input, true);
-      return;
-    }
-    if (weather) {
-      setIsLoading(true);
-      setError(null);
-      fetchOpenMeteoWeather(
-        weather.latitude,
-        weather.longitude,
-        weather.locationName,
-        { forceRefresh: true }
-      )
-        .then((res) => setWeather(res))
-        .catch((err) =>
-          setError(
-            err instanceof Error ? err.message : 'Gagal menyegarkan data cuaca.'
-          )
-        )
-        .finally(() => setIsLoading(false));
-      return;
-    }
-    void loadByCurrentLocation(true);
-  };
-
   const handleSelectFarm = (farmId: string) => {
     setSelectedFarmId(farmId);
-    setLogMessage(null);
     if (!farmId) {
       void loadByCurrentLocation(false);
       return;
@@ -198,7 +165,6 @@ export function WeatherPage() {
   const handleSearchLocation = () => {
     const q = locationQuery.trim();
     if (!q) return;
-    setLogMessage(null);
     setSelectedFarmId('');
     setIsLoading(true);
     setError(null);
@@ -216,23 +182,6 @@ export function WeatherPage() {
         )
       )
       .finally(() => setIsLoading(false));
-  };
-
-  const handleSaveSnapshot = async () => {
-    if (!weather || !user || !isConfigured) return;
-    setIsSavingLog(true);
-    setLogMessage(null);
-    try {
-      await saveWeatherRecord(weather, selectedFarmId || null);
-      setLogMessage('Snapshot cuaca berhasil dicatat ke Supabase.');
-      await loadWeatherLogs();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal menyimpan catatan cuaca.'
-      );
-    } finally {
-      setIsSavingLog(false);
-    }
   };
 
   const handleConfirmDeleteLog = async () => {
@@ -274,35 +223,17 @@ export function WeatherPage() {
   return (
     <AppShell
       title="Pemantauan Cuaca & Lingkungan"
-      subtitle="Data resmi BMKG Open Data per wilayah Indonesia (prakiraan tiap 3 jam)."
+      subtitle={`Sumber: ${weather?.current.source ?? 'BMKG Open Data'} · Prakiraan cuaca per wilayah Indonesia (tiap 3 jam).`}
       headerRight={
-        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
-          <div className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#CBEAD6] bg-[#ECFDF5] px-3.5 text-xs font-semibold text-[#174C38]">
-            <span className="h-2 w-2 rounded-full bg-[#1D9A5C]" />
-            <span>{weather?.current.source ?? 'BMKG Open Data'}</span>
-          </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 shrink-0 rounded-full bg-white px-3 sm:px-4"
-            onClick={handleUseGps}
-            leftIcon={<MapPin className="h-3.5 w-3.5 text-[#1D9A5C]" />}
-          >
-            GPS
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label="Segarkan data cuaca"
-            className="h-9 shrink-0 rounded-full bg-white border border-[#E6E8E3] px-2.5 sm:px-4"
-            onClick={handleRefresh}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5 text-[#2563EB]" />}
-          >
-            <span className="hidden sm:inline">Segarkan</span>
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 shrink-0 rounded-full bg-white px-3.5 sm:px-4"
+          onClick={handleUseGps}
+          leftIcon={<MapPin className="h-3.5 w-3.5 text-[#1D9A5C]" />}
+        >
+          GPS
+        </Button>
       }
     >
       <Card className="mb-3.5 p-3 sm:mb-4 sm:p-4">
@@ -344,7 +275,6 @@ export function WeatherPage() {
                 if (!adm4) return;
                 setSelectedFarmId('');
                 setLocationQuery('');
-                setLogMessage(null);
                 void loadBmkg(adm4);
               }}
               options={BMKG_PRESET_REGIONS.map((region) => ({
@@ -370,27 +300,8 @@ export function WeatherPage() {
                 triggerClassName="h-9 rounded-full border border-[#E6E8E3] bg-[#F6F7F4] px-3.5 text-xs text-[#18231D]"
               />
             )}
-
-            {user && isConfigured && weather && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 rounded-full bg-white px-4"
-                isLoading={isSavingLog}
-                onClick={handleSaveSnapshot}
-                leftIcon={<Save className="h-3.5 w-3.5 text-[#1D9A5C]" />}
-              >
-                Simpan Log Cuaca
-              </Button>
-            )}
           </div>
         </div>
-
-        {logMessage && (
-          <Alert tone="healthy" className="mt-3">
-            {logMessage}
-          </Alert>
-        )}
       </Card>
 
       {error && (
@@ -413,8 +324,6 @@ export function WeatherPage() {
               <span className="font-semibold text-[#18231D]">
                 {weather.locationName}
               </span>
-              <span>·</span>
-              <span>Sumber: {weather.current.source}</span>
               <span>·</span>
               <span>
                 Observasi: {formatIndonesianDate(weather.current.observedAt)}

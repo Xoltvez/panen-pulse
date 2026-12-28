@@ -16,20 +16,13 @@ import {
   createTomatoTrussStemGeometry,
 } from './buildFarmPlotEnvironment';
 import {
-  Wind,
-  CloudRain,
   Play,
   Pause,
   Box,
   Grid2X2,
   Focus,
-  RotateCcw,
-  Footprints,
   Map,
-  Layers3,
-  Eye,
-  Sun,
-  Moon,
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -39,7 +32,9 @@ import {
   Plus,
   ScanLine,
   Settings2,
+  ShieldCheck,
   Sprout,
+  Scale,
   Trash2,
   X,
 } from 'lucide-react';
@@ -76,13 +71,11 @@ import {
 } from '@/types/domain';
 import { cn } from '@/lib/utils';
 import { createGardenWind } from './gardenWind';
-import { buildDiorama } from './farmDiorama';
-import { FarmRounds } from './FarmRounds';
-import { useFarmRounds } from '@/hooks/useFarmRounds';
+import { buildDiorama, createLivingGardenWorld } from './farmDiorama';
 import { PlantPassport } from './PlantPassport';
 import { remapBeds } from '@/services/farmRounds';
 import './garden.css';
-type GardenView = 'island' | 'top' | 'close';
+type GardenView = 'island' | 'close';
 
 interface FarmPlot3DVisualizerProps {
   farmName: string;
@@ -92,7 +85,7 @@ interface FarmPlot3DVisualizerProps {
   onChangeLayout: (next: FarmPlotLayout) => void;
 }
 
-type SidePanelTab = 'slot' | 'setup' | 'round';
+type SidePanelTab = 'slot' | 'setup';
 
 interface DiseaseVisualStyle {
   foliageHex: number;
@@ -497,6 +490,16 @@ const FLOWER_OFFSETS: ReadonlyArray<readonly [number, number, number]> = [
   [0.04, 1.15, 0.06],
 ];
 
+const VARIETY_YIELD_ESTIMATES: Record<
+  TomatoVarietyId,
+  { fruitsPerPlant: number; kgPerPlant: number }
+> = {
+  servo: { fruitsPerPlant: 24, kgPerPlant: 2.2 },
+  tymoti: { fruitsPerPlant: 22, kgPerPlant: 2.0 },
+  gondol: { fruitsPerPlant: 18, kgPerPlant: 2.4 },
+  cherry: { fruitsPerPlant: 52, kgPerPlant: 1.4 },
+};
+
 const STAGE_RANK = {
   seedling: 0,
   vegetative: 1,
@@ -619,12 +622,10 @@ function RealLifeAgeControl({
 
 export function FarmPlot3DVisualizer({
   farmName,
-  layout: liveLayout,
+  layout,
   initialSlotIndex,
   onChangeLayout,
 }: FarmPlot3DVisualizerProps) {
-  const rounds = useFarmRounds(liveLayout);
-  const layout = rounds.snapshot ?? liveLayout;
   const [previewDays, setPreviewDays] = useState<number>(0);
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -676,6 +677,75 @@ export function FarmPlot3DVisualizer({
     [layout, previewDays]
   );
 
+  const gardenOverview = useMemo(() => {
+    const slots = Object.values(layout.slots);
+    const stageCounts = {
+      seedling: 0,
+      vegetative: 0,
+      flowering: 0,
+      fruiting: 0,
+      harvest: 0,
+    };
+    const varietyCounts: Partial<Record<TomatoVarietyId, number>> = {};
+
+    let activeFruits = 0;
+    let projectedFruits = 0;
+    let projectedKg = 0;
+    let totalHst = 0;
+    let nextFruitDays: number | null = null;
+    let nextFruitDate: string | null = null;
+    let nextHarvestDays: number | null = null;
+    let nextHarvestDate: string | null = null;
+
+    for (const slot of slots) {
+      const pred = predictPlantPhenology(slot, previewDays);
+      const spec = VARIETY_YIELD_ESTIMATES[slot.variety] ?? VARIETY_YIELD_ESTIMATES.servo;
+      const healthFactor = slot.disease === 'Healthy' ? 1 : 0.75;
+
+      stageCounts[pred.stage] += 1;
+      varietyCounts[slot.variety] = (varietyCounts[slot.variety] ?? 0) + 1;
+      totalHst += pred.hst;
+
+      const plantMaxFruits = Math.round(spec.fruitsPerPlant * healthFactor);
+      projectedFruits += plantMaxFruits;
+      projectedKg += spec.kgPerPlant * healthFactor;
+
+      if (pred.stage === 'harvest') {
+        activeFruits += plantMaxFruits;
+      } else if (pred.stage === 'fruiting') {
+        activeFruits += Math.round(plantMaxFruits * 0.6);
+      }
+
+      if (pred.daysToFruitSet > 0) {
+        if (nextFruitDays === null || pred.daysToFruitSet < nextFruitDays) {
+          nextFruitDays = pred.daysToFruitSet;
+          nextFruitDate = pred.fruitSetDate;
+        }
+      }
+      if (pred.daysToHarvest > 0) {
+        if (nextHarvestDays === null || pred.daysToHarvest < nextHarvestDays) {
+          nextHarvestDays = pred.daysToHarvest;
+          nextHarvestDate = pred.harvestDate;
+        }
+      }
+    }
+
+    const avgHst = slots.length > 0 ? Math.round(totalHst / slots.length) : 0;
+
+    return {
+      stageCounts,
+      varietyCounts,
+      activeFruits,
+      projectedFruits,
+      projectedKg: Math.round(projectedKg * 10) / 10,
+      avgHst,
+      nextFruitDays,
+      nextFruitDate,
+      nextHarvestDays,
+      nextHarvestDate,
+    };
+  }, [layout.slots, previewDays]);
+
   // Refs synced with React state for zero-rebuild 60fps interaction inside Three.js
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -688,9 +758,7 @@ export function FarmPlot3DVisualizer({
   const plantDateRef = useRef(plantDate);
   plantDateRef.current = plantDate;
   const previewDaysRef = useRef(previewDays);
-  previewDaysRef.current = rounds.snapshot
-    ? Math.round((Date.parse(rounds.day) - Date.parse(rounds.today)) / 86400000)
-    : previewDays;
+  previewDaysRef.current = previewDays;
   const isFullscreenRef = useRef(isFullscreen);
   isFullscreenRef.current = isFullscreen;
   const onChangeRef = useRef(onChangeLayout);
@@ -721,50 +789,46 @@ export function FarmPlot3DVisualizer({
   const selectedGuide = DISEASE_GUIDES[selectedDisease];
 
   const [view, setView] = useState<GardenView>('island');
-  const [motionOverride, setMotionOverride] = useState<boolean | null>(null);
   const [systemReduced, setSystemReduced] = useState(() =>
     document.documentElement.dataset.reduceMotion === 'true' ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
-  const animateAtmosphere = motionOverride ?? !systemReduced;
+  const animateAtmosphere = !systemReduced;
   const animateAtmosphereRef = useRef(animateAtmosphere);
   animateAtmosphereRef.current = animateAtmosphere;
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setSystemReduced(query.matches || document.documentElement.dataset.reduceMotion === 'true');
+    const sync = () =>
+      setSystemReduced(
+        query.matches || document.documentElement.dataset.reduceMotion === 'true'
+      );
     const observer = new MutationObserver(sync);
     query.addEventListener('change', sync);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
-    return () => { query.removeEventListener('change', sync); observer.disconnect(); };
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-reduce-motion'],
+    });
+    return () => {
+      query.removeEventListener('change', sync);
+      observer.disconnect();
+    };
   }, []);
-  useEffect(() => { wakeScene.current?.(); }, [animateAtmosphere]);
-  const [rain, setRain] = useState(false);
-  const rainRef = useRef(false);
-  rainRef.current = rain;
-  useEffect(() => { relight.current?.(eveningRef.current); wakeScene.current?.(); }, [rain]);
-  const [evening, setEvening] = useState(false);
-  const eveningRef = useRef(false);
-  eveningRef.current = evening;
   const [schematic, setSchematic] = useState(false);
   const [gridError, setGridError] = useState('');
 
-  const inspecting = panelTab === 'round';
   const markerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
-  const planRef = useRef(rounds.plan);
-  planRef.current = rounds.plan;
-  const inspectingRef = useRef(inspecting);
-  inspectingRef.current = inspecting;
   const changeCamera = useRef<
     ((v: GardenView, animate: boolean) => void) | null
   >(null);
-  const [breeze, setBreeze] = useState(true);
   const windEnabled = useRef(true);
-  windEnabled.current = breeze && !schematic;
+  windEnabled.current = !schematic;
   const wakeScene = useRef<(() => void) | null>(null);
-  useEffect(() => { wakeScene.current?.(); }, [breeze, schematic]);
-  const relight = useRef<((late: boolean) => void) | null>(null);
+  useEffect(() => {
+    wakeScene.current?.();
+  }, [animateAtmosphere, schematic]);
+
   const pick = (idx: number) => {
     setSelectedIndex(idx);
     if (view === 'close') focusPlantRef.current?.(idx);
@@ -780,19 +844,6 @@ export function FarmPlot3DVisualizer({
     setPanelTab(tab);
     setPlaying(false);
     setPreviewDays(0);
-    rounds.setHistoryDay('');
-    if (window.innerWidth < 1024 && tab === 'round')
-      requestAnimationFrame(() =>
-        viewportStageRef.current?.scrollIntoView({
-          block: 'start',
-          behavior: 'instant',
-        })
-      );
-    if (tab === 'round') {
-      setSelectedIndex(rounds.plan.route[0]?.index ?? safeSelectedIndex);
-      if (!schematic && !webglUnsupported) showView('top');
-    } else if (inspecting && !schematic && !webglUnsupported)
-      showView('island');
   };
 
   const updateGridDimensions = useCallback(
@@ -963,7 +1014,7 @@ export function FarmPlot3DVisualizer({
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
-        alpha: true,
+        alpha: false,
         powerPreference: 'high-performance',
       });
     } catch {
@@ -972,83 +1023,76 @@ export function FarmPlot3DVisualizer({
     }
 
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, isMobile ? 1.1 : 1.4)
+      Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5)
     );
     renderer.setSize(
       container.clientWidth,
       Math.max(1, container.clientHeight),
       false
     );
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(renderer.domElement);
+
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xd8f0fc);
+    scene.fog = new THREE.Fog(0xd8f0fc, 48, 140);
+
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envTarget = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.36;
+    scene.environmentIntensity = 0.34;
     roomEnv.dispose();
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(
-      44,
+      48,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.1,
-      130
+      280
     );
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 2.2;
-    controls.maxDistance = 34;
-    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.enablePan = false;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 30;
+    controls.maxPolarAngle = Math.PI / 2 - 0.06;
 
-    const hemiLight = new THREE.HemisphereLight(0xf3faf5, 0x4f6d44, 1.08);
+    const hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x5c8742, 1.38);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff4de, 1.5);
-    sunLight.position.set(9, 15, 8);
+    const sunLight = new THREE.DirectionalLight(0xfff6e2, 2.08);
+    sunLight.position.set(8, 15, -13);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
     sunLight.shadow.camera.near = 1;
-    sunLight.shadow.camera.far = 42;
-    sunLight.shadow.camera.left = -12;
-    sunLight.shadow.camera.right = 12;
-    sunLight.shadow.camera.top = 12;
-    sunLight.shadow.camera.bottom = -12;
+    sunLight.shadow.camera.far = 48;
+    sunLight.shadow.camera.left = -14;
+    sunLight.shadow.camera.right = 14;
+    sunLight.shadow.camera.top = 14;
+    sunLight.shadow.camera.bottom = -14;
     sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.018;
     scene.add(sunLight);
+
+    const fill = new THREE.DirectionalLight(0xdff0ff, 0.72);
+    fill.position.set(-7, 7, 10);
+    scene.add(fill);
 
     const outerBackdrop = {
       woodTex: createWoodGrainTexture(),
       soilTex: createSoilTexture(),
       leafletTex: createTomatoLeafletTexture(),
     };
-    const fill = new THREE.DirectionalLight(0xfff8dc, 0.85);
-    fill.position.set(4, 6, 6);
-    scene.add(fill);
-    sunLight.position.set(-5, 10, -4);
-    sunLight.shadow.normalBias = 0.018;
-    hemiLight.intensity = 1.42;
-    sunLight.intensity = 2.12;
-    controls.enablePan = false;
-    controls.maxDistance = 90;
-    controls.maxPolarAngle = 1.43;
     const motionOff = () => !animateAtmosphereRef.current;
-    relight.current = (late) => {
-      sunLight.position.set(-6, late ? 4 : 10, -4);
-      sunLight.color.setHex(rainRef.current ? 0xc9ddec : late ? 0xff9b46 : 0xfff4de);
-      sunLight.intensity = rainRef.current ? 0.7 : 2.12;
-      hemiLight.color.setHex(late ? 0xffdce6 : 0xf3faf5);
-      hemiLight.intensity = rainRef.current ? 1.1 : late ? 1.18 : 1.42;
-      fill.color.setHex(late ? 0xb0beff : 0xfff8dc);
-      invalidate();
-    };
 
     // Pre-build 5 crisp DiseaseLeafIllustration billboard sprite materials
     const diseaseSpriteMats = Object.fromEntries(
@@ -1064,37 +1108,9 @@ export function FarmPlot3DVisualizer({
     ) as Record<DiseasedClass, THREE.SpriteMaterial>;
 
     const wind = createGardenWind();
+    const livingWorld = createLivingGardenWorld();
+    scene.add(livingWorld.group);
 
-    const rainPositions = new Float32Array(600*6);
-    const rainGeometry = new THREE.BufferGeometry();
-    rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
-    const rainMaterial = new THREE.LineBasicMaterial({color:0xe3f4ff,transparent:true,opacity:.85});
-    const rainLines = new THREE.LineSegments(rainGeometry,rainMaterial);
-    rainLines.frustumCulled=false;
-
-    scene.add(rainLines);
-    const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(.45,20,12),new THREE.MeshBasicMaterial({color:0xffdb72, depthTest:false, depthWrite:false}));
-    // Camera-relative atmosphere remains visible when orbiting or on narrow screens.
-    const solar = new THREE.Group();
-    solar.add(sunOrb);
-    const sunRays = new THREE.Group();
-    for (let i = 0; i < 12; i++) {
-      const angle = i / 12 * Math.PI * 2;
-      const ray = new THREE.Mesh(new THREE.BoxGeometry(.045, .23, .025), sunOrb.material);
-      ray.position.set(Math.cos(angle) * .66, Math.sin(angle) * .66, 0);
-      ray.rotation.z = angle - Math.PI / 2;
-      sunRays.add(ray);
-    }
-    solar.add(sunRays);
-    solar.traverse((object) => { object.renderOrder = 1000; });
-    camera.add(solar);
-    scene.add(camera);
-    const cloud = new THREE.Group();
-    for(let i=0;i<4;i++){
-      const puff=new THREE.Mesh(new THREE.SphereGeometry(.4,12,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}));
-      puff.position.set(i*.45,Math.sin(i)*.13,0);puff.scale.set(1.2,.7,.8);cloud.add(puff);
-    }
-    cloud.position.set(2,3,-4);scene.add(cloud);
     const plotGroup = new THREE.Group();
     scene.add(plotGroup);
 
@@ -1113,31 +1129,27 @@ export function FarmPlot3DVisualizer({
       if (!activeLayers) return;
       const { bedCount, rowsPerBed, placements } = activeLayers;
       const p = placements[index] ?? placements[0]!;
-      const top = v === 'top';
       if (v === 'close') {
         look.set(p.x, layoutRef.current.slots[p.index] ? 0.85 : 0.38, p.z);
         destination
-          .set(1, 1.15, 2)
+          .set(1, 0.88, 2)
           .normalize()
           .multiplyScalar(Math.max(2.55, 1.65 / camera.aspect))
           .add(look);
       } else {
-        look.set(0, top ? 0 : 0.01, 0);
-        const dir = top
-          ? new THREE.Vector3(0, 1, 0.001)
-          : new THREE.Vector3(0.62, 0.91, 1);
-        dir.normalize();
+        look.set(0, 0.74, 0);
+        const dir = new THREE.Vector3(0.44, 0.24, 1.0).normalize();
         const right = new THREE.Vector3()
           .crossVectors(camera.up, dir)
           .normalize();
         const up = new THREE.Vector3().crossVectors(dir, right);
         const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-        const xMax = (bedCount - 1) * 1.2 + 1.7,
-          zMax = rowsPerBed * 0.46 + 1.3;
+        const xMax = (bedCount - 1) * 1.2 + 1.85;
+        const zMax = rowsPerBed * 0.46 + 1.35;
         let distance = 0;
         for (const x of [-xMax, xMax])
           for (const z of [-zMax, zMax])
-            for (const y of [-0.6, 1.45]) {
+            for (const y of [-0.2, 1.45]) {
               const corner = new THREE.Vector3(x, y, z).sub(look);
               const size = Math.max(
                 Math.abs(corner.dot(right)) / camera.aspect,
@@ -1150,9 +1162,7 @@ export function FarmPlot3DVisualizer({
             }
         destination
           .copy(dir)
-          .multiplyScalar(
-            distance * (top ? 1.05 : camera.aspect > 1.25 ? 0.923 : 1)
-          )
+          .multiplyScalar(distance * (camera.aspect > 1.25 ? 0.92 : 1.0))
           .add(look);
       }
       flying = animate && !motionOff();
@@ -1173,12 +1183,7 @@ export function FarmPlot3DVisualizer({
         const el = child as HTMLElement;
         const p = activeLayers.placements[Number(el.dataset.index)];
         if (!p) continue;
-        const y =
-          viewRef.current === 'top'
-            ? 0.39
-            : layoutRef.current.slots[p.index]
-              ? 1.55
-              : 0.39;
+        const y = layoutRef.current.slots[p.index] ? 1.55 : 0.39;
         markerPoint.set(p.x, y, p.z).project(camera);
         const x = ((1 + markerPoint.x) * w) / 2,
           screenY = ((1 - markerPoint.y) * h) / 2;
@@ -1194,7 +1199,7 @@ export function FarmPlot3DVisualizer({
           'translate(' +
           x +
           'px,' +
-          Math.max(89, screenY) +
+          Math.max(76, screenY) +
           'px) translate(-50%,-100%)';
       }
     }
@@ -1464,21 +1469,8 @@ export function FarmPlot3DVisualizer({
           });
         });
 
-        const visit = planRef.current.plots[i]?.today;
         colorTmp.setHex(
-          inspectingRef.current
-            ? visit?.outcome === 'changed'
-              ? 0xff942b
-              : visit?.outcome === 'same'
-                ? 0x56efad
-                : visit
-                  ? 0xeba9ff
-                  : 0xffec99
-            : isSelected
-              ? 0xd1ff54
-              : isHovered
-                ? 0xebffb3
-                : vis.ringHex
+          isSelected ? 0xd1ff54 : isHovered ? 0xebffb3 : vis.ringHex
         );
         ringInst.setColorAt(i, colorTmp);
         dummy.position.set(p.x, 0.308, p.z);
@@ -1526,8 +1518,8 @@ export function FarmPlot3DVisualizer({
       const bedWidth = 1.48;
       const bedPitch = 2.4;
 
-      buildDiorama(plotGroup, bedCount, bedLength);
-      const extent = Math.max(5, bedCount * 1.55, bedLength * 0.8);
+      buildDiorama(plotGroup, bedCount, bedLength, livingWorld.shared);
+      const extent = Math.max(8, bedCount * 1.9, bedLength * 1.15);
       Object.assign(sunLight.shadow.camera, {
         left: -extent,
         right: extent,
@@ -1823,7 +1815,7 @@ export function FarmPlot3DVisualizer({
       if (idx === null) return;
 
       setSelectedIndex(idx);
-      if (!inspectingRef.current) setPanelTab('slot');
+      setPanelTab('slot');
       if (viewRef.current === 'close') frame('close', true, idx);
       setFullscreenConfirmClear(false);
       if (isFullscreenRef.current) {
@@ -1872,21 +1864,7 @@ export function FarmPlot3DVisualizer({
       lastFrame = now;
 
 
-      solar.visible = !rainRef.current;
-      solar.position.set(Math.tan(camera.fov * Math.PI / 360) * 10 * camera.aspect * .62, Math.tan(camera.fov * Math.PI / 360) * 10 * .5, -10);
-      solar.scale.setScalar(.72 + Math.sin(windTime * 1.3) * .04);
-      sunRays.rotation.z = windTime * .16;
-      sunOrb.material.color.setHex(eveningRef.current ? 0xffa64d : 0xffd55c);
-      cloud.position.x=2+Math.sin(windTime*.2)*.8;
-      rainLines.visible=rainRef.current;
-      if(rainRef.current){
-        for(let i=0;i<600;i++){
-          const x=((i*7.317)%22)-11,z=((i*3.791)%18)-9;
-          const y=8-((i*.731+windTime*4)%8);
-          rainPositions.set([x,y,z,x+.045,y-.24,z],i*6);
-        }
-        rainGeometry.attributes.position!.needsUpdate=true;
-      }
+      livingWorld.update(windTime);
       wind.time.value = windTime;
       wind.strength.value = blowing ? 1 : 0;
       dirty = false;
@@ -1942,7 +1920,6 @@ export function FarmPlot3DVisualizer({
       controls.removeEventListener('change', invalidate);
       controls.removeEventListener('start', interrupt);
       changeCamera.current = null;
-      relight.current = null;
       cancelAnimationFrame(rafId);
       rebuildPlotRef.current = null;
       syncVisualsRef.current = null;
@@ -1955,12 +1932,9 @@ export function FarmPlot3DVisualizer({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointercancel', cancelPointer);
-      disposeGroupResources(solar);
-      disposeGroupResources(cloud);
-      rainGeometry.dispose();
-      rainMaterial.dispose();
       controls.dispose();
       disposeGroupResources(plotGroup);
+      livingWorld.dispose();
       DISEASED_CLASSES.forEach((cls) => {
         diseaseSpriteMats[cls].map?.dispose();
         diseaseSpriteMats[cls].dispose();
@@ -1983,15 +1957,7 @@ export function FarmPlot3DVisualizer({
   // Sync growth stages, fruits, flowers, hover ring, hit colliders, and disease markers instantaneously
   useEffect(() => {
     syncVisualsRef.current?.();
-  }, [
-    layout.slots,
-    safeSelectedIndex,
-    hoveredIndex,
-    previewDays,
-    rounds.plan,
-    inspecting,
-    rounds.historyDay,
-  ]);
+  }, [layout.slots, safeSelectedIndex, hoveredIndex, previewDays]);
 
   useEffect(() => {
     if (
@@ -2072,11 +2038,21 @@ export function FarmPlot3DVisualizer({
 
   const todayIso = getTodayIsoDate();
   const flat = webglUnsupported || schematic;
-  const shown = rounds.plan.plots[hoveredIndex ?? safeSelectedIndex];
-  const pins =
-    inspecting && !rounds.historyDay ? rounds.plan.route : [selectedPlacement];
-  const selectedVisit = rounds.plan.plots[safeSelectedIndex]?.today;
-  const displayDay = rounds.historyDay || rounds.today;
+  const shownIndex = hoveredIndex ?? safeSelectedIndex;
+  const shownPlacement = getPlantPlacement(
+    shownIndex,
+    layout.bedCount,
+    layout.rowsPerBed
+  );
+  const shownSlot = layout.slots[shownIndex];
+  const allPlacements = useMemo(
+    () =>
+      Array.from({ length: gridMetrics.totalSlots }, (_, idx) =>
+        getPlantPlacement(idx, layout.bedCount, layout.rowsPerBed)
+      ),
+    [gridMetrics.totalSlots, layout.bedCount, layout.rowsPerBed]
+  );
+
   return (
     <Card
       padded={false}
@@ -2098,23 +2074,25 @@ export function FarmPlot3DVisualizer({
                 <Sprout size={15} />
                 {summary.planted}/{summary.total} ditanam
               </span>
-              <button
-                className="farm-primary"
-                aria-pressed={inspecting}
-                onClick={() => showTab(inspecting ? 'slot' : 'round')}
-              >
-                <Footprints size={16} />
-                {inspecting ? 'Tutup ronda' : 'Mulai ronda'}
-              </button>
+              {summary.planted > 0 && (
+                <span
+                  className={cn(
+                    'ml-auto inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold',
+                    summary.diseased > 0
+                      ? 'bg-[#FEF2F2] text-[#B91C1C]'
+                      : 'bg-[#EAF4EE] text-[#174C38]'
+                  )}
+                >
+                  {summary.diseased > 0
+                    ? `${summary.diseased} perlu dicek`
+                    : 'Semua sehat'}
+                </span>
+              )}
             </div>
           )}
           <div
             ref={viewportStageRef}
-            className={cn(
-              'garden-stage',
-              evening && 'evening',
-              isFullscreen && 'full'
-            )}
+            className={cn('garden-stage', isFullscreen && 'full')}
           >
             <div
               ref={mountRef}
@@ -2129,18 +2107,13 @@ export function FarmPlot3DVisualizer({
             />
             {!flat && (
               <div className="plant-markers" ref={markerRef}>
-                {pins.map((p, i) => (
-                  <span
-                    key={p.label}
-                    className={cn(
-                      'plant-pin',
-                      safeSelectedIndex === p.index && 'current'
-                    )}
-                    data-index={p.index}
-                  >
-                    {inspecting && !rounds.historyDay ? i + 1 : p.label}
-                  </span>
-                ))}
+                <span
+                  key={selectedPlacement.label}
+                  className="plant-pin current"
+                  data-index={selectedPlacement.index}
+                >
+                  {selectedPlacement.label}
+                </span>
               </div>
             )}
             {flat && (
@@ -2152,12 +2125,10 @@ export function FarmPlot3DVisualizer({
                   <div key={b}>
                     <b>Bedengan {b + 1}</b>
                     <div className="flat-bed">
-                      {rounds.plan.plots
+                      {allPlacements
                         .filter((p) => p.bedIndex === b)
                         .map((p) => {
-                          const order = rounds.plan.route.findIndex(
-                            (v) => v.index === p.index
-                          );
+                          const slot = layout.slots[p.index];
                           return (
                             <button
                               key={p.label}
@@ -2166,19 +2137,9 @@ export function FarmPlot3DVisualizer({
                             >
                               {p.label}
                               <small>
-                                {!p.slot
-                                  ? 'Kosong'
-                                  : inspecting
-                                    ? p.today
-                                      ? {
-                                          same: 'Dicek',
-                                          changed: 'Berubah',
-                                          later: 'Tunda',
-                                        }[p.today.outcome]
-                                      : order >= 0 && !rounds.historyDay
-                                        ? 'Urutan ' + (order + 1)
-                                        : 'Belum'
-                                    : TOMATO_VARIETIES[p.slot.variety].name}
+                                {slot
+                                  ? TOMATO_VARIETIES[slot.variety].name
+                                  : 'Kosong'}
                               </small>
                             </button>
                           );
@@ -2188,7 +2149,6 @@ export function FarmPlot3DVisualizer({
                 ))}
               </div>
             )}
-            {!flat && <span className="garden-atmosphere">{rain ? "Suasana hujan" : evening ? "Suasana senja" : "Suasana cerah"} · efek visual</span>}
             <div className="garden-tools">
               <div className="view-tools">
                 {!webglUnsupported && (
@@ -2201,15 +2161,6 @@ export function FarmPlot3DVisualizer({
                     >
                       <Box size={17} />
                       <span>Perspektif</span>
-                    </button>
-                    <button
-                      aria-label="Dari atas"
-                      title="Dari atas"
-                      aria-pressed={!flat && view === 'top'}
-                      onClick={() => showView('top')}
-                    >
-                      <Layers3 size={17} />
-                      <span>Atas</span>
                     </button>
                     <button
                       aria-label="Fokus petak"
@@ -2240,39 +2191,18 @@ export function FarmPlot3DVisualizer({
               {!flat && (
                 <div className="view-tools">
                   <button
-                    aria-label={animateAtmosphere ? 'Jeda animasi suasana' : 'Putar animasi suasana'}
-                    title={animateAtmosphere ? 'Jeda animasi suasana' : 'Putar animasi suasana'}
-                    aria-pressed={animateAtmosphere}
-                    onClick={() => setMotionOverride(!animateAtmosphere)}
+                    aria-label={
+                      isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'
+                    }
+                    title={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+                    onClick={handleToggleFullscreen}
                   >
-                    {animateAtmosphere ? <Pause size={17} /> : <Play size={17} />}
+                    {isFullscreen ? (
+                      <Minimize2 size={17} />
+                    ) : (
+                      <Maximize2 size={17} />
+                    )}
                   </button>
-                  <button
-                    aria-label="Cahaya senja"
-                    title="Cahaya senja"
-                    aria-pressed={evening}
-                    onClick={() => {
-                      relight.current?.(!evening);
-                      setEvening(!evening);
-                    }}
-                  >
-                    {evening ? <Sun size={17} /> : <Moon size={17} />}
-                  </button>
-                  {!rounds.historyDay && (
-                    <button
-                      aria-label={
-                        isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'
-                      }
-                      title="Layar penuh"
-                      onClick={handleToggleFullscreen}
-                    >
-                      {isFullscreen ? (
-                        <Minimize2 size={17} />
-                      ) : (
-                        <Maximize2 size={17} />
-                      )}
-                    </button>
-                  )}
                 </div>
               )}
             </div>
@@ -2280,22 +2210,11 @@ export function FarmPlot3DVisualizer({
               <div className="stage-foot">
                 <span className="plot-name">
                   <Map size={15} />
-                  {shown?.label} ·{' '}
-                  {shown?.slot
-                    ? TOMATO_VARIETIES[shown.slot.variety].name
+                  {shownPlacement.label} ·{' '}
+                  {shownSlot
+                    ? TOMATO_VARIETIES[shownSlot.variety].name
                     : 'Kosong'}
                 </span>
-                <div className="view-tools">
-                  <button aria-label="Efek hujan" title="Efek hujan visual" aria-pressed={rain} onClick={() => setRain(!rain)}><CloudRain size={17} /><span>Hujan</span></button>
-                  <button aria-label="Animasi angin" title="Animasi angin" aria-pressed={breeze} onClick={() => setBreeze(!breeze)}><Wind size={17} /><span>Angin</span></button>
-                  <button
-                    title="Atur ulang kamera"
-                    aria-label="Atur ulang kamera"
-                    onClick={() => showView('island')}
-                  >
-                    <RotateCcw size={17} />
-                  </button>
-                </div>
               </div>
             )}
             {/* Fullscreen Floating Right Inspector Overlay (Click any plant in fullscreen) */}
@@ -2596,93 +2515,57 @@ export function FarmPlot3DVisualizer({
             </AnimatePresence>
           </div>
 
-          {!isFullscreen &&
-            (inspecting ? (
-              <div className="garden-time">
-                <div className="flex justify-between gap-2 flex-wrap">
-                  <b className="flex items-center gap-2">
-                    <Eye size={15} /> Cakupan ronda
-                  </b>
-                  <span>
-                    {displayDay} · {rounds.plan.done.length} dicek
-                  </span>
-                </div>
-                <div className="visit-key">
-                  <span>Belum dicek</span>
-                  <span>Tidak berubah</span>
-                  <span>Berubah</span>
-                  <span>Ditunda</span>
-                </div>
-                <p>
-                  {selectedPlacement.label} ·{' '}
-                  {selectedVisit
-                    ? selectedVisit.note || 'Tanpa catatan tambahan'
-                    : selectedSlot
-                      ? 'Belum ada kunjungan'
-                      : 'Kosong'}
-                </p>
-              </div>
-            ) : (
-              <div className="garden-time">
-                <div className="flex items-center justify-between flex-wrap gap-1">
-                  <b className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      className="garden-play"
-                      aria-label={playing ? 'Jeda simulasi' : 'Putar simulasi'}
-                      onClick={() => {
-                        if (previewDays === 75) setPreviewDays(0);
-                        setPlaying(!playing);
-                      }}
-                    >
-                      {playing ? <Pause size={14} /> : <Play size={14} />}
-                    </button>
-                    Simulasi tumbuh
-                  </b>
-                  <span>
-                    {previewDays
-                      ? '+' +
-                        previewDays +
-                        ' hari · ' +
-                        formatShortIdDate(offsetIsoDate(todayIso, previewDays))
-                      : 'Hari ini'}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  aria-label="Geser hari ke depan untuk melihat pertumbuhan"
-                  min={0}
-                  max={75}
-                  value={previewDays}
-                  onChange={(e) => {
-                    setPlaying(false);
-                    setPreviewDays(+e.target.value);
-                  }}
-                />
-                <div className="flex justify-between">
-                  {[0, 15, 30, 45, 60, 75].map((d) => (
-                    <button
-                      key={d}
-                      aria-pressed={previewDays === d}
-                      onClick={() => {
-                        setPlaying(false);
-                        setPreviewDays(d);
-                      }}
-                    >
-                      {d ? '+' + d : 'Kini'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
           {!isFullscreen && (
-            <div className="garden-note">
-              <span>
-                {flat
-                  ? 'Ketuk kode untuk memilih petak.'
-                  : 'Geser untuk memutar · Cubit untuk zoom'}
-              </span>
-              <span>Denah lokal di browser ini</span>
+            <div className="garden-time">
+              <div className="flex items-center justify-between flex-wrap gap-1">
+                <b className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="garden-play"
+                    aria-label={playing ? 'Jeda simulasi' : 'Putar simulasi'}
+                    onClick={() => {
+                      if (previewDays === 75) setPreviewDays(0);
+                      setPlaying(!playing);
+                    }}
+                  >
+                    {playing ? <Pause size={14} /> : <Play size={14} />}
+                  </button>
+                  Simulasi tumbuh
+                </b>
+                <span>
+                  {previewDays
+                    ? '+' +
+                      previewDays +
+                      ' hari · ' +
+                      formatShortIdDate(offsetIsoDate(todayIso, previewDays))
+                    : 'Hari ini'}
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="Geser hari ke depan untuk melihat pertumbuhan"
+                min={0}
+                max={75}
+                value={previewDays}
+                onChange={(e) => {
+                  setPlaying(false);
+                  setPreviewDays(+e.target.value);
+                }}
+              />
+              <div className="flex justify-between">
+                {[0, 15, 30, 45, 60, 75].map((d) => (
+                  <button
+                    key={d}
+                    aria-pressed={previewDays === d}
+                    onClick={() => {
+                      setPlaying(false);
+                      setPreviewDays(d);
+                    }}
+                  >
+                    {d ? '+' + d : 'Kini'}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -2696,25 +2579,13 @@ export function FarmPlot3DVisualizer({
                 <Sprout size={15} /> Petak
               </button>
               <button
-                aria-pressed={inspecting}
-                onClick={() => showTab('round')}
-              >
-                <Footprints size={15} /> Ronda
-              </button>
-              <button
                 aria-pressed={panelTab === 'setup'}
                 onClick={() => showTab('setup')}
               >
                 <Settings2 size={15} /> Atur
               </button>
             </div>
-            {inspecting ? (
-              <FarmRounds
-                rounds={rounds}
-                selected={safeSelectedIndex}
-                select={pick}
-              />
-            ) : panelTab === 'slot' ? (
+            {panelTab === 'slot' ? (
               /* TAB 1: SELECTED PLANT / HOLE INSPECTOR */
               <div className="rounded-2xl border border-[#E2E8DF] bg-[#F7F9F6] p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -2790,7 +2661,7 @@ export function FarmPlot3DVisualizer({
                           className="w-full"
                           options={TOMATO_VARIETY_LIST.map((v) => ({
                             value: v.id,
-                            label: `${v.name} (Buah ~${v.fruitSetDays} HST)`,
+                            label: `${v.name} (Buah ${v.fruitSetDays} HST)`,
                           }))}
                           triggerClassName="h-9 w-full rounded-xl border border-[#DCE3D9] bg-[#F7F9F6] px-3 text-xs font-semibold text-[#18231D]"
                         />
@@ -2860,7 +2731,7 @@ export function FarmPlot3DVisualizer({
                       index={safeSelectedIndex}
                       label={selectedPlacement.label}
                       slot={selectedSlot}
-                      log={rounds.log}
+                      log={[]}
                     />
                     {/* Fruiting & Harvest Prediction Box */}
                     <div className="rounded-2xl border border-[#CBE4D2] bg-white p-3.5">
@@ -2876,7 +2747,7 @@ export function FarmPlot3DVisualizer({
 
                       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E8EFE9]">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#4ADE80] via-[#1D9A5C] to-[#174C38] transition-all duration-300"
+                          className="h-full rounded-full bg-[#1D9A5C] transition-all duration-300"
                           style={{ width: `${selectedPhenology.progressPct}%` }}
                         />
                       </div>
@@ -3051,18 +2922,11 @@ export function FarmPlot3DVisualizer({
                       className="w-full rounded-xl border border-[#DCE3D9] bg-white px-3 py-2 text-xs text-[#18231D] placeholder:text-[#9AA49D] focus:border-[#174C38] focus:outline-none"
                     />
 
-                    <div className="flex items-center justify-between gap-2 border-t border-[#E6E8E3] pt-2.5">
-                      <Link
-                        to={`/diagnosis?farmId=${encodeURIComponent(layout.farmId)}&slot=${safeSelectedIndex}`}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#174C38] hover:underline"
-                      >
-                        <ScanLine className="h-3.5 w-3.5" />
-                        Scan Daun AI
-                      </Link>
+                    <div className="flex items-center justify-end border-t border-[#E6E8E3] pt-2.5">
                       <button
                         type="button"
                         onClick={() => setSlotIndexToClear(safeSelectedIndex)}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#F3C5C4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#F3C5C4] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
                         Cabut Tanaman
@@ -3257,7 +3121,7 @@ export function FarmPlot3DVisualizer({
             )}
 
             {/* Compact Diseased Quick-Jump Card (only shown when diseased > 0, or subtle status) */}
-            {!inspecting && summary.diseased > 0 && (
+            {summary.diseased > 0 && (
               <div className="rounded-2xl border border-[#F3C5C4] bg-[#FEF2F2]/60 p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-xs font-semibold text-[#991B1B]">
@@ -3310,6 +3174,183 @@ export function FarmPlot3DVisualizer({
           </div>
         )}
       </div>
+
+      {/* Ringkasan Kebun Bagian Paling Bawah */}
+      {!isFullscreen && (
+        <section
+          aria-label="Ringkasan Produksi & Kondisi Kebun"
+          className="mt-4 rounded-[22px] border border-[#E6E8E3] bg-white p-4 sm:p-5 shadow-[0_6px_20px_-10px_rgba(20,38,28,0.08)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#18231D]">
+                Ringkasan Kebun · {farmName}
+              </h3>
+              <p className="mt-0.5 text-xs text-[#66766D]">
+                {previewDays > 0
+                  ? `Proyeksi pertumbuhan +${previewDays} hari ke depan (${formatShortIdDate(offsetIsoDate(todayIso, previewDays))}).`
+                  : 'Estimasi jumlah buah, jadwal siap panen, bobot hasil, dan sebaran fase tanaman saat ini.'}
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F5F0] px-3 py-1 text-[11px] font-semibold text-[#174C38] tabular-nums">
+              {layout.bedCount} bedengan · {summary.planted}/{summary.total}{' '}
+              tanaman aktif
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {/* 1. Estimasi Jumlah Buah */}
+            <div className="rounded-2xl border border-[#E6ECE5] bg-[#F8FAF7] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[#5E6D64]">
+                  Estimasi Jumlah Buah
+                </span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
+                  <Sprout className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-2 font-display text-xl font-bold text-[#18231D] tabular-nums">
+                {gardenOverview.activeFruits > 0
+                  ? `${gardenOverview.activeFruits.toLocaleString('id-ID')} buah`
+                  : '0 buah aktif'}
+              </p>
+              <p className="mt-1 text-[11px] text-[#66766D]">
+                {summary.planted === 0
+                  ? 'Tanam bibit di petak untuk mulai menghitung.'
+                  : gardenOverview.activeFruits > 0
+                    ? `Potensi panen penuh ${gardenOverview.projectedFruits.toLocaleString('id-ID')} buah`
+                    : gardenOverview.nextFruitDays !== null
+                      ? `Mulai berbuah ${gardenOverview.nextFruitDays} hr lagi · potensi ${gardenOverview.projectedFruits.toLocaleString('id-ID')} buah`
+                      : `Potensi ${gardenOverview.projectedFruits.toLocaleString('id-ID')} buah`}
+              </p>
+            </div>
+
+            {/* 2. Siap Panen Terdekat */}
+            <div className="rounded-2xl border border-[#E6ECE5] bg-[#F8FAF7] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[#5E6D64]">
+                  Siap Panen Terdekat
+                </span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-2 font-display text-xl font-bold text-[#18231D] tabular-nums">
+                {summary.planted === 0
+                  ? '-'
+                  : gardenOverview.stageCounts.harvest > 0
+                    ? 'Siap Sekarang'
+                    : gardenOverview.nextHarvestDays !== null
+                      ? `${gardenOverview.nextHarvestDays} hari lagi`
+                      : '-'}
+              </p>
+              <p className="mt-1 text-[11px] text-[#66766D]">
+                {summary.planted === 0
+                  ? 'Belum ada jadwal panen aktif.'
+                  : gardenOverview.stageCounts.harvest > 0
+                    ? `${gardenOverview.stageCounts.harvest} pohon sudah masuk fase siap petik`
+                    : gardenOverview.nextHarvestDate
+                      ? `Perkiraan petik ${formatShortIdDate(gardenOverview.nextHarvestDate)}`
+                      : 'Menunggu data tanggal tanam'}
+              </p>
+            </div>
+
+            {/* 3. Estimasi Bobot Panen & Rata-rata HST */}
+            <div className="rounded-2xl border border-[#E6ECE5] bg-[#F8FAF7] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[#5E6D64]">
+                  Potensi Hasil &amp; Umur
+                </span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
+                  <Scale className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-2 font-display text-xl font-bold text-[#18231D] tabular-nums">
+                {summary.planted > 0
+                  ? `${gardenOverview.projectedKg.toLocaleString('id-ID')} kg`
+                  : '0 kg'}
+              </p>
+              <p className="mt-1 text-[11px] text-[#66766D] tabular-nums">
+                {summary.planted > 0
+                  ? `Rata-rata umur ${gardenOverview.avgHst} HST · ${summary.empty} petak kosong`
+                  : `${summary.empty} petak siap ditanami`}
+              </p>
+            </div>
+
+            {/* 4. Kondisi Kesehatan Kebun */}
+            <div className="rounded-2xl border border-[#E6ECE5] bg-[#F8FAF7] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[#5E6D64]">
+                  Kesehatan Tanaman
+                </span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#174C38]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-2 font-display text-xl font-bold text-[#18231D] tabular-nums">
+                {summary.planted > 0 ? `${summary.healthyPct}% Sehat` : '-'}
+              </p>
+              <p className="mt-1 text-[11px] text-[#66766D] tabular-nums">
+                {summary.planted > 0
+                  ? `${summary.healthy} sehat · ${summary.diseased} perlu penanganan`
+                  : 'Belum ada tanaman dipantau'}
+              </p>
+            </div>
+          </div>
+
+          {/* Sebaran Fase Pertumbuhan & Varietas */}
+          {summary.planted > 0 && (
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E6ECE5] pt-3 text-[11.5px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-[#5E6D64] mr-0.5">
+                  Fase:
+                </span>
+                {(
+                  [
+                    ['Bibit', gardenOverview.stageCounts.seedling],
+                    ['Vegetatif', gardenOverview.stageCounts.vegetative],
+                    ['Berbunga', gardenOverview.stageCounts.flowering],
+                    ['Berbuah', gardenOverview.stageCounts.fruiting],
+                    ['Siap Panen', gardenOverview.stageCounts.harvest],
+                  ] as const
+                ).map(([stageName, count]) => (
+                  <span
+                    key={stageName}
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 tabular-nums',
+                      count > 0
+                        ? 'border-[#CBE0D2] bg-[#EAF4EE] font-semibold text-[#174C38]'
+                        : 'border-[#E6E8E3] bg-[#F8FAF7] text-[#8A968E]'
+                    )}
+                  >
+                    <span>{stageName}</span>
+                    <span>{count}</span>
+                  </span>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-[#5E6D64] mr-0.5">
+                  Varietas:
+                </span>
+                {TOMATO_VARIETY_LIST.filter(
+                  (v) => (gardenOverview.varietyCounts[v.id] ?? 0) > 0
+                ).map((v) => (
+                  <span
+                    key={v.id}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#DCE5DA] bg-white px-2.5 py-0.5 font-medium text-[#18231D] tabular-nums"
+                  >
+                    <span>{v.name}</span>
+                    <span className="text-[#174C38] font-semibold">
+                      ({gardenOverview.varietyCounts[v.id]})
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <ConfirmDialog
         open={slotIndexToClear !== null}

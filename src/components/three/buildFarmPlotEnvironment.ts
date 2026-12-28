@@ -154,7 +154,7 @@ export function createSoilTexture(): THREE.CanvasTexture {
 /**
  * Generates furrowed natural tree bark texture.
  */
-function createBarkTexture(): THREE.CanvasTexture {
+export function createBarkTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
@@ -189,7 +189,7 @@ function createBarkTexture(): THREE.CanvasTexture {
 /**
  * Generates dappled botanical leaf cluster texture for realistic tree canopies.
  */
-function createCanopyFoliageTexture(): THREE.CanvasTexture {
+export function createCanopyFoliageTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
@@ -234,7 +234,7 @@ function createCanopyFoliageTexture(): THREE.CanvasTexture {
 /**
  * Sculpts an organic botanical foliage volume with vertex ambient occlusion.
  */
-function createOrganicCrownGeometry(
+export function createOrganicCrownGeometry(
   rx: number,
   ry: number,
   rz: number,
@@ -282,7 +282,7 @@ function createOrganicCrownGeometry(
 /**
  * Sculpts a fluffy volumetric cloud puff with flattened convective base and soft blue shadow shading.
  */
-function createCloudPuffGeometry(): THREE.BufferGeometry {
+export function createCloudPuffGeometry(): THREE.BufferGeometry {
   const geo = new THREE.IcosahedronGeometry(1, 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);

@@ -193,7 +193,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
                         <motion.span
                           layoutId="superadmin-sidebar-active-pill"
                           transition={SPRING_SLIDE}
-                          className="absolute inset-0 rounded-[13px] bg-gradient-to-r from-[#174C38] to-[#1D7A52] shadow-[0_6px_16px_rgba(23,76,56,0.28)]"
+                          className="absolute inset-0 rounded-[13px] bg-[#174C38] shadow-[0_4px_12px_rgba(23,76,56,0.2)]"
                         />
                       )}
                       <motion.span
@@ -248,7 +248,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
                 <motion.span
                   layoutId="superadmin-sidebar-active-pill"
                   transition={SPRING_SLIDE}
-                  className="absolute inset-0 rounded-[13px] bg-gradient-to-r from-[#174C38] to-[#1D7A52] shadow-[0_6px_16px_rgba(23,76,56,0.28)]"
+                  className="absolute inset-0 rounded-[13px] bg-[#174C38] shadow-[0_4px_12px_rgba(23,76,56,0.2)]"
                 />
               )}
               <motion.span
